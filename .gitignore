@@ -151,6 +151,8 @@ activemq-data/
 
 # Environments
 .env
+/.env.compose
+/.odoo-testcontainers.yaml
 .envrc
 .venv
 env/
