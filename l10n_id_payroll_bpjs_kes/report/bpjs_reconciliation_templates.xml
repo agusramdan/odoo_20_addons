@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="bpjs_recon_summary">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-set="o" t-value="doc"/>
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2>BPJS Kesehatan Reconciliation Summary</h2>
+                        <p>
+                            <strong>Company:</strong>
+                            <span t-out="company.name"/>
+                        </p>
+                        <p>
+                            <strong>Reporting Month:</strong>
+                            <span t-out="reporting_month.strftime('%Y-%m')"/>
+                        </p>
+                        <p t-if="is_partial_scope" class="alert alert-warning">
+                            Partial employee scope. Totals include only payslips you can access.
+                        </p>
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>BPJS Share</th>
+                                    <th>Amount due</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Employee contributions</td>
+                                    <td><span t-out="totals['employee']"/> <span t-out="company.currency_id.name"/></td>
+                                </tr>
+                                <tr>
+                                    <td>Employer contributions</td>
+                                    <td><span t-out="totals['employer']"/> <span t-out="company.currency_id.name"/></td>
+                                </tr>
+                                <tr>
+                                    <td>Additional-family contributions</td>
+                                    <td><span t-out="totals['additional_family']"/> <span t-out="company.currency_id.name"/></td>
+                                </tr>
+                                <tr>
+                                    <th t-if="totals['net'] >= 0">Total due</th>
+                                    <th t-if="totals['net'] &lt; 0">Net credit</th>
+                                    <th><span t-out="abs(totals['net'])"/> <span t-out="company.currency_id.name"/></th>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <h3>Confirmed BPJS Activity</h3>
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Employee</th>
+                                    <th>Payslip</th>
+                                    <th>Transaction</th>
+                                    <th>Share</th>
+                                    <th>Original contribution month</th>
+                                    <th>Reverses</th>
+                                    <th>Reason</th>
+                                    <th>Amount due</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="rows" t-as="row">
+                                    <td t-out="row['employee']"/>
+                                    <td t-out="row['payslip']"/>
+                                    <td t-out="row['transaction_label']"/>
+                                    <td t-out="row['share_label']"/>
+                                    <td t-out="row['original_contribution_month'].strftime('%Y-%m')"/>
+                                    <td t-out="row['reverses'] or ''"/>
+                                    <td t-out="row['reason'] or ''"/>
+                                    <td><span t-out="row['amount']"/> <span t-out="company.currency_id.name"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p>Reconcile this summary manually with BPJS. This report does not submit, pay, offset, or refund contributions.</p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

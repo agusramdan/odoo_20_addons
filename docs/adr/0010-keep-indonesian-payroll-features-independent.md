@@ -1,0 +1,3 @@
+# Keep Indonesian payroll features independently installable
+
+The Indonesian payroll suite is expected to include BPJS Kesehatan, BPJS Ketenagakerjaan, PPh 21, and THR, while companies may need different combinations. Each business addon will depend on the shared `l10n_id_payroll` foundation without requiring the other business addons. When PPh 21 is used alongside another payroll feature, it will consume the applicable amounts through integration, with tax-specific classification owned by the PPh 21 addon or an optional bridge. The first release covers the foundation and BPJS Kesehatan; future features receive separate detailed designs.

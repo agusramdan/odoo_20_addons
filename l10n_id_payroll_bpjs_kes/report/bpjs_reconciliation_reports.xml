@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="l10n_id_bpjs_kes_reconciliation_report_action" model="ir.actions.report">
+        <field name="name">BPJS Kesehatan Reconciliation Summary</field>
+        <field name="model">l10n.id.bpjs.kes.reconciliation.wizard</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">l10n_id_payroll_bpjs_kes.bpjs_recon_summary</field>
+    </record>
+</odoo>
