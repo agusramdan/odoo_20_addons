@@ -1,0 +1,7 @@
+id,name,model_id,group_id/id,operation,domain
+access_fixed_allowance_hr_manager,Fixed allowance: HR manager,l10n.id.payroll.fixed.allowance,hr.group_hr_manager,crud,
+restriction_fixed_allowance_read,Fixed allowance: accessible contract and employee,l10n.id.payroll.fixed.allowance,,r,"[('company_id', 'in', company_ids), ('version_id', 'access', 'read'), ('version_id', 'any', ['|', ('employee_id', '=', False), ('employee_id', 'access', 'read')])]"
+restriction_fixed_allowance_change,Fixed allowance: editable contract and accessible employee,l10n.id.payroll.fixed.allowance,,cud,"[('company_id', 'in', company_ids), ('version_id', 'access', 'write'), ('version_id', 'any', ['|', ('employee_id', '=', False), ('employee_id', 'access', 'read')])]"
+access_minimum_wage_user,Regional minimum wage: payroll officer,l10n.id.payroll.minimum.wage,payroll.group_payroll_user,r,
+access_minimum_wage_manager,Regional minimum wage: payroll manager,l10n.id.payroll.minimum.wage,payroll.group_payroll_manager,crud,
+restriction_minimum_wage_company,Regional minimum wage: company,l10n.id.payroll.minimum.wage,,crud,"[('company_id', 'in', company_ids)]"

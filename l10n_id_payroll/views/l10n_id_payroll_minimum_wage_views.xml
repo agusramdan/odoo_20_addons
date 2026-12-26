@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="l10n_id_payroll_minimum_wage_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.minimum.wage.list</field>
+        <field name="model">l10n.id.payroll.minimum.wage</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="work_location_id"/>
+                <field name="reference_type"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="amount"/>
+                <field name="date_start"/>
+                <field name="date_end"/>
+            </list>
+        </field>
+    </record>
+    <record id="l10n_id_payroll_minimum_wage_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.minimum.wage.form</field>
+        <field name="model">l10n.id.payroll.minimum.wage</field>
+        <field name="arch" type="xml">
+            <form string="Applicable Regional Minimum Wage">
+                <sheet>
+                    <group>
+                        <field name="company_id"/>
+                        <field name="work_location_id" domain="[(&quot;company_id&quot;, &quot;parent_of&quot;, company_id)]"/>
+                        <field name="reference_type"/>
+                        <field name="currency_id" invisible="True"/>
+                        <field name="amount"/>
+                        <field name="date_start"/>
+                        <field name="date_end"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="l10n_id_payroll_minimum_wage_action" model="ir.actions.act_window">
+        <field name="name">Regional Minimum Wages</field>
+        <field name="res_model">l10n.id.payroll.minimum.wage</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="l10n_id_payroll_minimum_wage_menu" name="Regional Minimum Wages"
+              parent="payroll.payroll_menu_configuration" action="l10n_id_payroll_minimum_wage_action"
+              groups="payroll.group_payroll_manager"/>
+</odoo>
