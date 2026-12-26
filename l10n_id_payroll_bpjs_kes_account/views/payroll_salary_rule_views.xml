@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="payroll_salary_rule_view_form_bpjs_accounting" model="ir.ui.view">
+        <field name="name">payroll.salary.rule.form.bpjs.accounting</field>
+        <field name="model">payroll.salary.rule</field>
+        <field name="inherit_id" ref="payroll_account.hr_salary_rule_view_form"/>
+        <field name="arch" type="xml">
+            <field name="account_debit" position="before">
+                <field name="l10n_id_bpjs_kes_result_kind" invisible="1"/>
+            </field>
+            <field name="account_debit" position="attributes">
+                <attribute name="invisible">l10n_id_bpjs_kes_result_kind</attribute>
+            </field>
+            <field name="account_credit" position="attributes">
+                <attribute name="invisible">l10n_id_bpjs_kes_result_kind</attribute>
+            </field>
+        </field>
+    </record>
+</odoo>
