@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="salary_rule_adjustment_employee" model="payroll.salary.rule">
+        <field name="name">BPJS Kesehatan Employee Contribution Adjustment</field>
+        <field name="code">BPJS_ADJUSTMENT_EMPLOYEE</field>
+        <field name="sequence">193</field>
+        <field name="category_id" ref="salary_category_bpjs_employee"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_adjustment_employee_by_contract.get(contract.id, 0) != 0</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_adjustment_employee_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_kes_result_kind">adjustment_employee</field>
+        <field name="note">Positive adjustments increase the employee contribution due and reduce net pay.</field>
+    </record>
+    <record id="salary_rule_adjustment_employer" model="payroll.salary.rule">
+        <field name="name">BPJS Kesehatan Employer Contribution Adjustment</field>
+        <field name="code">BPJS_ADJUSTMENT_EMPLOYER</field>
+        <field name="sequence">194</field>
+        <field name="category_id" ref="salary_category_bpjs_employer"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_adjustment_employer_by_contract.get(contract.id, 0) != 0</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_adjustment_employer_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_kes_result_kind">adjustment_employer</field>
+        <field name="note">Positive adjustments increase the employer contribution due.</field>
+    </record>
+    <record id="salary_rule_adjustment_additional_family_employee" model="payroll.salary.rule">
+        <field name="name">BPJS Kesehatan Additional-family Contribution Adjustment</field>
+        <field name="code">BPJS_ADJUSTMENT_ADDITIONAL_FAMILY</field>
+        <field name="sequence">195</field>
+        <field name="category_id" ref="salary_category_bpjs_additional_family"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_adjustment_additional_family_employee_by_contract.get(contract.id, 0) != 0</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_adjustment_additional_family_employee_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_kes_result_kind">adjustment_additional_family_employee</field>
+        <field name="note">Positive adjustments increase the authorized employee additional-family contribution due.</field>
+    </record>
+</odoo>

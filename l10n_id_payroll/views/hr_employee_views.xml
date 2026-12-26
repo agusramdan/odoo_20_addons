@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hr_employee_view_form_fixed_allowance" model="ir.ui.view">
+        <field name="name">hr.employee.form.fixed.allowance</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='payroll_information']/group[@name='payroll_group']" position="after">
+                <group string="Full Monthly Fixed Allowances">
+                    <field name="l10n_id_fixed_allowance_ids" nolabel="1" colspan="2">
+                        <list editable="bottom">
+                            <field name="name"/>
+                            <field name="amount_type"/>
+                            <field name="currency_id" column_invisible="True"/>
+                            <field name="amount" invisible="amount_type != 'fixed'"/>
+                            <field name="percentage" invisible="amount_type != 'percentage'"/>
+                            <field name="monthly_amount"/>
+                        </list>
+                    </field>
+                    <field name="l10n_id_fixed_allowance_total"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

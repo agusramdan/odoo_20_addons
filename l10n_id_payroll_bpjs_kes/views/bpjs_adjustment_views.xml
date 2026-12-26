@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="l10n_id_bpjs_kes_contribution_adjustment_view_form" model="ir.ui.view">
+        <field name="name">payroll.payslip.form.inherit.bpjs.adjustments</field>
+        <field name="model">payroll.payslip</field>
+        <field name="inherit_id" ref="payroll.hr_payslip_view_form"/>
+        <field name="arch" type="xml">
+            <page name="input" position="after">
+                <page name="bpjs_adjustments" string="BPJS Adjustments" invisible="not l10n_id_bpjs_kes_has_regular_result_rules">
+                    <field name="l10n_id_bpjs_kes_has_regular_result_rules" invisible="True"/>
+                    <group>
+                        <field name="l10n_id_bpjs_kes_net_contribution_amount" readonly="True"/>
+                        <field name="l10n_id_bpjs_kes_contribution_is_credit" readonly="True" invisible="not l10n_id_bpjs_kes_contribution_is_credit"/>
+                    </group>
+                    <field name="l10n_id_bpjs_kes_adjustment_ids" readonly="state != 'draft' or credit_note">
+                        <list editable="bottom">
+                            <field name="share"/>
+                            <field name="amount"/>
+                            <field name="currency_id" column_invisible="True"/>
+                            <field name="contribution_month"/>
+                            <field name="reason"/>
+                            <field name="authorization_id" readonly="True" optional="hide"/>
+                            <field name="reversal_of_id" readonly="True" optional="hide"/>
+                        </list>
+                    </field>
+                </page>
+            </page>
+        </field>
+    </record>
+</odoo>

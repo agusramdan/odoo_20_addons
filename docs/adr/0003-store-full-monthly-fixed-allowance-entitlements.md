@@ -1,0 +1,3 @@
+# Store full monthly fixed-allowance entitlements
+
+BPJS Kesehatan contributions use full monthly basic wage and qualifying fixed allowances when a full contribution is due, while payslip rule results can be prorated and cannot always be converted back into full monthly amounts. Named fixed-allowance entitlements will be maintained on employee contract versions by the shared Indonesian payroll foundation and made available to payroll salary rules, so payroll and BPJS can use the same full monthly values. This requires payroll rule configuration but avoids relying on paid amounts to reconstruct the contribution basis.

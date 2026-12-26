@@ -1,0 +1,96 @@
+# Indonesian Payroll
+
+This context covers Indonesian payroll and BPJS Kesehatan contributions processed through employer payroll.
+
+## Language
+
+**PPh 21**:
+Indonesian income tax withheld from domestic individual taxpayers on income related to work, services, or activities.
+
+**TER**:
+Tarif Efektif Rata-rata, an effective rate used to calculate **PPh 21** withholding for eligible tax periods.
+
+**Final tax-period reconciliation**:
+The **PPh 21** calculation for a permanent employee's final tax period that compares tax due for the year or applicable part-year with tax withheld in earlier periods of the same tax year.
+_Avoid_: Tax consolidation
+
+**BPJS Ketenagakerjaan**:
+Indonesia's administrator of employment-related social security programs.
+
+**THR**:
+A religious holiday allowance provided to eligible employees under Indonesian employment rules.
+
+**PPU employee**:
+An employee registered as a wage-earner participant in BPJS Kesehatan through an employer.
+
+**Non-government employer**:
+An employer in the BPJS Kesehatan category for employers other than government institutions, including private, state-owned, and regionally owned companies.
+
+**BPJS Kesehatan contribution**:
+A monthly payment for coverage under Indonesia's national health insurance program.
+
+**Employee contribution**:
+The share of the standard **BPJS Kesehatan contribution** paid by a **PPU employee**.
+
+**Employer contribution**:
+The share of the standard **BPJS Kesehatan contribution** paid by the employer.
+
+**Eligible wage**:
+A **PPU employee**'s monthly basic wage plus **Fixed allowances**.
+
+**Fixed allowance**:
+An allowance paid to an employee without regard to attendance.
+
+**Fixed allowance entitlement**:
+The full monthly amount of a **Fixed allowance** before payroll proration.
+
+**Regional minimum wage**:
+The province-wide or regency/city-wide minimum monthly wage in Indonesia, known respectively as UMP or UMK.
+
+**Applicable regional minimum wage**:
+The **Regional minimum wage** selected for a company's workplace and a given period.
+
+**BPJS wage review**:
+HR's confirmation of the basic wage and **Fixed allowance entitlements** used to determine an employee's **Eligible wage**.
+
+**Contribution base**:
+The amount derived from an **Eligible wage** by applying the applicable wage floor and ceiling, and used to calculate standard employee and employer contributions.
+
+**Contribution month**:
+The calendar month for which a **BPJS Kesehatan contribution** is due.
+
+**Reporting month**:
+The calendar month in which a payroll transaction is included in the BPJS summary. It can differ from the **Contribution month** to which the transaction relates.
+
+**Payroll participation status**:
+The determination of whether a **PPU employee**'s contributions apply through an employer for a **Contribution month**.
+
+**Participation period**:
+A continuous range of **Contribution months** for which a **PPU employee**'s contributions apply through an employer.
+
+**Contribution month review**:
+HR's confirmation of the **Eligible wage** and workplace floor for a **Contribution month** when the wage or workplace changes within that month.
+
+**Contribution parameter review**:
+A Payroll Manager's confirmation of the contribution rates, ceiling, or workplace floor for a **Contribution month** when those values change within that month.
+
+**Wage floor**:
+The minimum amount used as the standard **Contribution base**; it can differ from the **Applicable regional minimum wage** for micro and small employers.
+
+**Wage ceiling**:
+The maximum amount used as the standard **Contribution base**.
+
+**Additional family member**:
+A family member registered under a **PPU employee** outside the standard coverage for one legal spouse and up to three eligible children.
+
+**Additional family contribution**:
+A **BPJS Kesehatan contribution** paid by a **PPU employee** for an **Additional family member**.
+
+**Additional family deduction authorization**:
+A **PPU employee**'s written permission for an employer to deduct **Additional family contributions** from payroll.
+
+**Contribution adjustment**:
+An amount correcting a previously calculated **BPJS Kesehatan contribution** for a specified **Contribution month**.
+
+**Contribution reversal**:
+A transaction that offsets the contribution amounts on a finalized payslip using their original values.

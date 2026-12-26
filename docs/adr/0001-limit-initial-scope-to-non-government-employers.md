@@ -1,0 +1,3 @@
+# Limit the initial scope to non-government employer payroll
+
+The BPJS Kesehatan addon initially covers PPU employees of non-government employers whose contributions are processed through employer payroll, including private, state-owned, and regionally owned companies. It represents both the employee and employer shares. We chose this boundary because other participant segments have different wage bases or payment flows under [Perpres 117/2026](https://perpajakan.ddtc.co.id/id/sumber-hukum/peraturan-pusat/peraturan-presiden-117-tahun-2026), so combining them would add distinct rule branches to the first release.

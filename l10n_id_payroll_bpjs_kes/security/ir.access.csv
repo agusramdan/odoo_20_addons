@@ -1,0 +1,31 @@
+id,name,model_id,group_id/id,operation,domain
+access_bpjs_participation_payroll_user,BPJS participation: payroll user,l10n.id.bpjs.kes.participation,payroll.group_payroll_user,r,
+access_bpjs_participation_hr_user,BPJS participation: HR user,l10n.id.bpjs.kes.participation,hr.group_hr_user,crud,
+access_bpjs_participation_payroll_manager,BPJS participation: payroll manager,l10n.id.bpjs.kes.participation,payroll.group_payroll_manager,crud,
+restriction_bpjs_participation_company,BPJS participation: accessible employer and employee,l10n.id.bpjs.kes.participation,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read')]"
+access_bpjs_additional_family_payroll_user,BPJS additional family: payroll user,l10n.id.bpjs.kes.additional.family,payroll.group_payroll_user,r,
+access_bpjs_additional_family_hr_user,BPJS additional family: HR user,l10n.id.bpjs.kes.additional.family,hr.group_hr_user,crud,
+access_bpjs_additional_family_payroll_manager,BPJS additional family: payroll manager,l10n.id.bpjs.kes.additional.family,payroll.group_payroll_manager,crud,
+restriction_bpjs_additional_family_company,BPJS additional family: accessible employer and employee,l10n.id.bpjs.kes.additional.family,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read')]"
+access_bpjs_adjustment_payroll_user,BPJS adjustment: payroll user,l10n.id.bpjs.kes.contribution.adjustment,payroll.group_payroll_user,crud,
+access_bpjs_adjustment_payroll_manager,BPJS adjustment: payroll manager,l10n.id.bpjs.kes.contribution.adjustment,payroll.group_payroll_manager,crud,
+restriction_bpjs_adjustment_read,BPJS adjustment: accessible payslip,l10n.id.bpjs.kes.contribution.adjustment,,r,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('payslip_id', 'access', 'read')]"
+restriction_bpjs_adjustment_change,BPJS adjustment: editable payslip,l10n.id.bpjs.kes.contribution.adjustment,,cud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('payslip_id', 'access', 'write')]"
+access_bpjs_floor_policy_payroll_user,BPJS floor policy: payroll user,l10n.id.bpjs.kes.floor.policy,payroll.group_payroll_user,r,
+access_bpjs_floor_policy_payroll_manager,BPJS floor policy: payroll manager,l10n.id.bpjs.kes.floor.policy,payroll.group_payroll_manager,crud,
+restriction_bpjs_floor_policy_company,BPJS floor policy: company,l10n.id.bpjs.kes.floor.policy,,crud,"[('company_id', 'in', company_ids)]"
+access_bpjs_parameter_payroll_user,BPJS parameters: payroll user,l10n.id.bpjs.kes.parameter,payroll.group_payroll_user,r,
+access_bpjs_parameter_payroll_manager,BPJS parameters: payroll manager,l10n.id.bpjs.kes.parameter,payroll.group_payroll_manager,crud,
+access_bpjs_parameter_audit_payroll_manager,BPJS parameter audit: payroll manager,l10n.id.bpjs.kes.parameter.audit,payroll.group_payroll_manager,r,
+access_bpjs_reconciliation_wizard_user,BPJS reconciliation: payroll user,l10n.id.bpjs.kes.reconciliation.wizard,payroll.group_payroll_user,cru,
+access_bpjs_reconciliation_wizard_manager,BPJS reconciliation: payroll manager,l10n.id.bpjs.kes.reconciliation.wizard,payroll.group_payroll_manager,cru,
+restriction_bpjs_reconciliation_company,BPJS reconciliation: allowed company,l10n.id.bpjs.kes.reconciliation.wizard,,crud,"[('company_id', 'in', company_ids)]"
+access_bpjs_month_review_payroll_user,BPJS month review: payroll user,l10n.id.bpjs.kes.month.review,payroll.group_payroll_user,r,
+access_bpjs_month_review_hr_user,BPJS month review: HR user,l10n.id.bpjs.kes.month.review,hr.group_hr_user,crud,
+access_bpjs_month_review_payroll_manager,BPJS month review: payroll manager,l10n.id.bpjs.kes.month.review,payroll.group_payroll_manager,crud,
+restriction_bpjs_month_review_employee,BPJS month review: accessible employee,l10n.id.bpjs.kes.month.review,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read')]"
+access_bpjs_parameter_review_payroll_user,BPJS parameter review: payroll user,l10n.id.bpjs.kes.parameter.review,payroll.group_payroll_user,r,
+access_bpjs_parameter_review_payroll_manager,BPJS parameter review: payroll manager,l10n.id.bpjs.kes.parameter.review,payroll.group_payroll_manager,crud,
+restriction_bpjs_parameter_review_payslip,BPJS parameter review: accessible payslip,l10n.id.bpjs.kes.parameter.review,,crud,"[('company_id', 'in', company_ids), ('payslip_id', 'access', 'read')]"
+access_bpjs_snapshot_payroll_user,BPJS calculation snapshot: payroll user,l10n.id.bpjs.kes.calculation.snapshot,payroll.group_payroll_user,r,
+restriction_bpjs_snapshot_payslip,BPJS calculation snapshot: accessible payslip,l10n.id.bpjs.kes.calculation.snapshot,,crud,"[('company_id', 'in', company_ids), ('payslip_id', 'access', 'read')]"
