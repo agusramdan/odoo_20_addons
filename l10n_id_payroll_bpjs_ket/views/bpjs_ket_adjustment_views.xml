@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="payroll_payslip_view_form_bpjs_ket_adjustments" model="ir.ui.view">
+        <field name="name">payroll.payslip.bpjs.ket.adjustments.form</field>
+        <field name="model">payroll.payslip</field>
+        <field name="inherit_id" ref="payroll.hr_payslip_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page name="bpjs_ket_contribution_adjustments" string="BPJS Contribution Adjustments" groups="payroll.group_payroll_user">
+                    <field name="l10n_id_bpjs_ket_contribution_adjustment_ids" readonly="state != 'draft'">
+                        <list editable="bottom" create="1" delete="1">
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="employee_id"/>
+                            <field name="program"/>
+                            <field name="share"/>
+                            <field name="amount"/>
+                            <field name="contribution_month"/>
+                            <field name="reason"/>
+                        </list>
+                        <form string="BPJS Ketenagakerjaan Contribution Adjustment">
+                            <group>
+                                <field name="payslip_id" invisible="1"/>
+                                <field name="employee_id" readonly="1"/>
+                                <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+                                <field name="currency_id" invisible="1"/>
+                                <field name="program"/>
+                                <field name="share"/>
+                                <field name="amount"/>
+                                <field name="contribution_month"/>
+                                <field name="reason"/>
+                            </group>
+                        </form>
+                    </field>
+                    <separator string="Adjustment result lines keep their original contribution records and are recalculated with the payslip."/>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="payroll_payslip_line_tree_bpjs_ket_adjustments" model="ir.ui.view">
+        <field name="name">payroll.payslip.line.bpjs.ket.adjustments.tree</field>
+        <field name="model">payroll.payslip.line</field>
+        <field name="inherit_id" ref="payroll.hr_payslip_line_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="inside">
+                <field name="l10n_id_bpjs_ket_result_kind" optional="hide"/>
+                <field name="l10n_id_bpjs_ket_program" optional="hide"/>
+                <field name="l10n_id_bpjs_ket_share" optional="hide"/>
+                <field name="l10n_id_bpjs_ket_contribution_month" optional="hide"/>
+                <field name="l10n_id_bpjs_ket_adjustment_ids" optional="hide" widget="many2many_tags"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

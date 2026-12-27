@@ -94,3 +94,27 @@ An amount correcting a previously calculated **BPJS Kesehatan contribution** for
 
 **Contribution reversal**:
 A transaction that offsets the contribution amounts on a finalized payslip using their original values.
+
+**BPJS Ketenagakerjaan program participation**:
+An employee's effective-dated applicable or not-applicable status for one employment social-security program through one employer.
+
+**Same-employer JKN PPU enrollment**:
+Effective-dated evidence that an employee is enrolled in JKN as a wage-earner participant through the employer whose BPJS Ketenagakerjaan payroll is being processed.
+
+**JKP actual registration date**:
+The date the employee was registered for Jaminan Kehilangan Pekerjaan, stored separately from the contribution month so age eligibility can be checked on the registration date.
+
+**JKP eligibility**:
+The validated state for Jaminan Kehilangan Pekerjaan based on the employee's nationality and age at registration, active same-employer JKN PPU evidence, employer size, and required program participation. In BPJS Ketenagakerjaan payroll it selects the applicable JKK and JKM rates and creates no separate payable amount.
+
+**JKK risk class**:
+The BPJS-assigned company risk category from Class 1 through Class 5 used to select the JKK rate for an effective period.
+
+**Reviewed BPJS Ketenagakerjaan contribution wage**:
+The HR-reviewed monthly basic wage plus the full monthly fixed allowance entitlements for the applicable contract version. It is used for JHT, JKK, and JKM and is capped at the effective JP wage ceiling for JP.
+
+**BPJS Ketenagakerjaan contribution month**:
+The calendar month for which JHT, JKK, JKM, JP, and JKP eligibility are processed through payroll.
+
+**BPJS Ketenagakerjaan reporting month**:
+The calendar month in which a confirmed BPJS Ketenagakerjaan payroll transaction is included in the reconciliation report. It can differ from the original contribution month for an adjustment or reversal.
