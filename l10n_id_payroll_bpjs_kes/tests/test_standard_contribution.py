@@ -935,6 +935,28 @@ class TestStandardContribution(BaseCommon):
         self.assertEqual(employee_line.l10n_id_bpjs_kes_company_id, case["company"])
         self.assertEqual(employee_line.l10n_id_bpjs_kes_contribution_month, date(2026, 12, 1))
 
+    def test_get_lines_dict_handles_multiple_payslips(self):
+        cases = [
+            self._make_case("Multi Result Company A", 10_000_000),
+            self._make_case("Multi Result Company B", 12_000_000),
+        ]
+        payslips = (cases[0]["payslip"] | cases[1]["payslip"]).with_context(
+            allowed_company_ids=[case["company"].id for case in cases]
+        )
+
+        lines = payslips.get_lines_dict()
+
+        for case in cases:
+            employee_line = lines[f"BPJS_STANDARD_EMPLOYEE-{case['version'].id}"]
+            employer_line = lines[f"BPJS_STANDARD_EMPLOYER-{case['version'].id}"]
+            for line, result_kind in (
+                (employee_line, "standard_employee"),
+                (employer_line, "standard_employer"),
+            ):
+                self.assertEqual(line["l10n_id_bpjs_kes_result_kind"], result_kind)
+                self.assertEqual(line["l10n_id_bpjs_kes_company_id"], case["company"].id)
+                self.assertEqual(line["l10n_id_bpjs_kes_contribution_month"], date(2026, 12, 1))
+
     def test_missing_participation_unreviewed_wage_earlier_parameters_and_non_idr(self):
         cases = [
             (

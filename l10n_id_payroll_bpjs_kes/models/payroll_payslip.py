@@ -130,16 +130,35 @@ class HrPayslip(models.Model):
             )
 
     def get_lines_dict(self):
-        self.ensure_one()
         lines_dict = super().get_lines_dict()
-        rules = {rule.id: rule for rule in self._get_salary_rules()}
+        rules = {
+            rule.id: rule
+            for rule in self.env["payroll.salary.rule"].browse(
+                list({line["salary_rule_id"] for line in lines_dict.values()})
+            )
+        }
+        payslips_by_employee_contract = {}
+        payslips_by_employee = {}
+        for payslip in self:
+            payslips_by_employee[payslip.employee_id.id] = payslip
+            contract_ids = payslip.contract_id.ids or payslip._get_employee_contracts().ids
+            for contract_id in contract_ids:
+                payslips_by_employee_contract[(payslip.employee_id.id, contract_id)] = payslip
+
         for line in lines_dict.values():
             rule = rules.get(line["salary_rule_id"])
             if rule and rule.l10n_id_bpjs_kes_result_kind:
+                payslip = payslips_by_employee_contract.get(
+                    (line["employee_id"], line["contract_id"])
+                ) or payslips_by_employee.get(line["employee_id"])
+                if not payslip:
+                    raise UserError(self.env._(
+                        "Could not identify the payslip for a BPJS Kesehatan result line."
+                    ))
                 line.update({
                     "l10n_id_bpjs_kes_result_kind": rule.l10n_id_bpjs_kes_result_kind,
-                    "l10n_id_bpjs_kes_company_id": self.company_id.id,
-                    "l10n_id_bpjs_kes_contribution_month": self.date_from,
+                    "l10n_id_bpjs_kes_company_id": payslip.company_id.id,
+                    "l10n_id_bpjs_kes_contribution_month": payslip.date_from,
                 })
         return lines_dict
 
