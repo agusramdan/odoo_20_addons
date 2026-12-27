@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="bpjs_ket_employee_month_review_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.bpjs.ket.employee.month.review.list</field>
+        <field name="model">l10n.id.bpjs.ket.employee.month.review</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="employee_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="contribution_month"/>
+                <field name="version_id"/>
+                <field name="contribution_wage"/>
+                <field name="reason"/>
+                <field name="reviewed_by_id"/>
+                <field name="reviewed_at"/>
+            </list>
+        </field>
+    </record>
+    <record id="bpjs_ket_employee_month_review_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bpjs.ket.employee.month.review.form</field>
+        <field name="model">l10n.id.bpjs.ket.employee.month.review</field>
+        <field name="arch" type="xml">
+            <form string="BPJS Employee Contribution Month Review">
+                <sheet>
+                    <group>
+                        <field name="employee_id" readonly="1"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                        <field name="contribution_month"/>
+                        <field name="version_id" domain="[('employee_id', '=', employee_id), ('company_id', '=', company_id)]"/>
+                    </group>
+                    <group string="Reviewed Full-Month Wage">
+                        <field name="currency_id" invisible="True"/>
+                        <field name="monthly_basic_wage" readonly="1"/>
+                        <field name="fixed_allowance_total" readonly="1"/>
+                        <field name="contribution_wage" readonly="1"/>
+                    </group>
+                    <group string="Selected BPJS Ketenagakerjaan State">
+                        <field name="jht_participation_id" domain="[('employee_id', '=', employee_id), ('company_id', '=', company_id), ('program', '=', 'jht')]"/>
+                        <field name="jkk_participation_id" domain="[('employee_id', '=', employee_id), ('company_id', '=', company_id), ('program', '=', 'jkk')]"/>
+                        <field name="jkm_participation_id" domain="[('employee_id', '=', employee_id), ('company_id', '=', company_id), ('program', '=', 'jkm')]"/>
+                        <field name="jp_participation_id" domain="[('employee_id', '=', employee_id), ('company_id', '=', company_id), ('program', '=', 'jp')]"/>
+                        <field name="jkp_participation_id" domain="[('employee_id', '=', employee_id), ('company_id', '=', company_id), ('program', '=', 'jkp')]"/>
+                        <field name="jkn_enrollment_id" domain="[('employee_id', '=', employee_id), ('company_id', '=', company_id)]"/>
+                    </group>
+                    <group>
+                        <field name="reason"/>
+                        <field name="reviewed_by_id" readonly="1"/>
+                        <field name="reviewed_at" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="bpjs_ket_company_month_review_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.bpjs.ket.company.month.review.list</field>
+        <field name="model">l10n.id.bpjs.ket.company.month.review</field>
+        <field name="arch" type="xml">
+            <list create="1" edit="0" delete="0">
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="contribution_month"/>
+                <field name="employer_size_id"/>
+                <field name="risk_class_id"/>
+                <field name="parameter_id"/>
+                <field name="reason"/>
+                <field name="reviewed_by_id"/>
+                <field name="reviewed_at"/>
+            </list>
+        </field>
+    </record>
+    <record id="bpjs_ket_company_month_review_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bpjs.ket.company.month.review.form</field>
+        <field name="model">l10n.id.bpjs.ket.company.month.review</field>
+        <field name="arch" type="xml">
+            <form string="BPJS Company Contribution Month Review">
+                <sheet>
+                    <group>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                        <field name="contribution_month"/>
+                        <field name="employer_size_id" domain="[('company_id', '=', company_id)]"/>
+                        <field name="risk_class_id" domain="[('company_id', '=', company_id)]"/>
+                        <field name="parameter_id"/>
+                        <field name="reason"/>
+                    </group>
+                    <group>
+                        <field name="reviewed_by_id" readonly="1"/>
+                        <field name="reviewed_at" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="bpjs_ket_company_month_review_action" model="ir.actions.act_window">
+        <field name="name">BPJS Contribution Month Reviews</field>
+        <field name="res_model">l10n.id.bpjs.ket.company.month.review</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem
+        id="bpjs_ket_company_month_review_menu"
+        name="BPJS Contribution Month Reviews"
+        parent="payroll.payroll_menu_configuration"
+        action="bpjs_ket_company_month_review_action"
+        groups="payroll.group_payroll_manager"
+    />
+
+    <record id="hr_employee_view_form_bpjs_ket_month_review" model="ir.ui.view">
+        <field name="name">hr.employee.form.bpjs.ket.month.review</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page name="bpjs_ket_month_reviews" string="BPJS Month Reviews" groups="hr.group_hr_user">
+                    <field
+                        name="l10n_id_bpjs_ket_month_review_ids"
+                        context="{'default_employee_id': id, 'default_company_id': company_id}"
+                    >
+                        <list create="1" edit="0" delete="0">
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="contribution_month"/>
+                            <field name="version_id"/>
+                            <field name="contribution_wage"/>
+                            <field name="reason"/>
+                            <field name="reviewed_by_id"/>
+                            <field name="reviewed_at"/>
+                        </list>
+                        <form string="BPJS Employee Contribution Month Review">
+                            <group>
+                                <field name="employee_id" readonly="1"/>
+                                <field name="company_id" groups="base.group_multi_company"/>
+                                <field name="contribution_month"/>
+                                <field name="version_id" domain="[('employee_id', '=', parent.id), ('company_id', '=', company_id)]"/>
+                            </group>
+                            <group string="Reviewed Full-Month Wage">
+                                <field name="currency_id" invisible="True"/>
+                                <field name="monthly_basic_wage" readonly="1"/>
+                                <field name="fixed_allowance_total" readonly="1"/>
+                                <field name="contribution_wage" readonly="1"/>
+                            </group>
+                            <group string="Selected Employee State">
+                                <field name="jht_participation_id" domain="[('employee_id', '=', parent.id), ('company_id', '=', company_id), ('program', '=', 'jht')]"/>
+                                <field name="jkk_participation_id" domain="[('employee_id', '=', parent.id), ('company_id', '=', company_id), ('program', '=', 'jkk')]"/>
+                                <field name="jkm_participation_id" domain="[('employee_id', '=', parent.id), ('company_id', '=', company_id), ('program', '=', 'jkm')]"/>
+                                <field name="jp_participation_id" domain="[('employee_id', '=', parent.id), ('company_id', '=', company_id), ('program', '=', 'jp')]"/>
+                                <field name="jkp_participation_id" domain="[('employee_id', '=', parent.id), ('company_id', '=', company_id), ('program', '=', 'jkp')]"/>
+                                <field name="jkn_enrollment_id" domain="[('employee_id', '=', parent.id), ('company_id', '=', company_id)]"/>
+                            </group>
+                            <group>
+                                <field name="reason"/>
+                                <field name="reviewed_by_id" readonly="1"/>
+                                <field name="reviewed_at" readonly="1"/>
+                            </group>
+                        </form>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="payroll_payslip_view_form_bpjs_ket_snapshot" model="ir.ui.view">
+        <field name="name">payroll.payslip.bpjs.ket.snapshot.form</field>
+        <field name="model">payroll.payslip</field>
+        <field name="inherit_id" ref="payroll.hr_payslip_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page name="bpjs_ket_calculation_history" string="BPJS Ketenagakerjaan History" groups="payroll.group_payroll_user">
+                    <group>
+                        <field name="l10n_id_bpjs_ket_refund_original_id" readonly="1"/>
+                    </group>
+                    <field name="l10n_id_bpjs_ket_snapshot_ids" readonly="1">
+                        <list create="0" edit="0" delete="0">
+                            <field name="state"/>
+                            <field name="contribution_month"/>
+                            <field name="version_id"/>
+                            <field name="employer_size"/>
+                            <field name="risk_class"/>
+                            <field name="monthly_basic_wage"/>
+                            <field name="fixed_allowance_total"/>
+                            <field name="contribution_wage"/>
+                            <field name="jp_wage_ceiling"/>
+                            <field name="calculated_at"/>
+                            <field name="finalized_by_id"/>
+                            <field name="finalized_at"/>
+                        </list>
+                        <form string="BPJS Ketenagakerjaan Calculation Snapshot">
+                            <sheet>
+                                <group>
+                                    <field name="state"/>
+                                    <field name="employee_review_id"/>
+                                    <field name="company_review_id"/>
+                                    <field name="version_id"/>
+                                    <field name="employer_size_id"/>
+                                    <field name="risk_class_id"/>
+                                    <field name="parameter_id"/>
+                                    <field name="monthly_basic_wage"/>
+                                    <field name="fixed_allowance_total"/>
+                                    <field name="contribution_wage"/>
+                                    <field name="jp_wage_ceiling"/>
+                                    <field name="rates"/>
+                                    <field name="contribution_bases"/>
+                                    <field name="amounts"/>
+                                    <field name="source_values"/>
+                                    <field name="calculated_at"/>
+                                    <field name="finalized_by_id"/>
+                                    <field name="finalized_at"/>
+                                </group>
+                                <field name="line_ids" readonly="1">
+                                    <list create="0" edit="0" delete="0">
+                                        <field name="program"/>
+                                        <field name="share"/>
+                                        <field name="contribution_base"/>
+                                        <field name="rate"/>
+                                        <field name="amount"/>
+                                    </list>
+                                </field>
+                            </sheet>
+                        </form>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
