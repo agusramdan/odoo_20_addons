@@ -1,7 +1,19 @@
+from dateutil.relativedelta import relativedelta
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 from .l10n_id_payroll_thr_calculation_snapshot import _SNAPSHOT_CREATE_TOKEN
+
+
+def _completed_service_months(start_date, end_date):
+    if not start_date or not end_date or end_date < start_date:
+        return 0
+    months = (end_date.year - start_date.year) * 12
+    months += end_date.month - start_date.month
+    if start_date + relativedelta(months=months) > end_date:
+        months -= 1
+    return max(months, 0)
 
 
 class PayrollPayslip(models.Model):
@@ -35,6 +47,84 @@ class PayrollPayslip(models.Model):
         readonly=True,
         copy=False,
     )
+    l10n_id_thr_contract_type = fields.Selection(
+        [("pkwtt", "PKWTT"), ("pkwt", "PKWT")],
+        compute="_compute_l10n_id_thr_service",
+        string="THR Contract Type",
+    )
+    l10n_id_thr_contract_start_date = fields.Date(
+        compute="_compute_l10n_id_thr_service", string="Contract Start Date"
+    )
+    l10n_id_thr_contract_end_date = fields.Date(
+        compute="_compute_l10n_id_thr_service", string="Contract End Date"
+    )
+    l10n_id_thr_termination_date = fields.Date(
+        compute="_compute_l10n_id_thr_service", string="Termination Date"
+    )
+    l10n_id_thr_service_start_date = fields.Date(
+        compute="_compute_l10n_id_thr_service", string="THR Service Start"
+    )
+    l10n_id_thr_service_end_date = fields.Date(
+        compute="_compute_l10n_id_thr_service", string="THR Service End"
+    )
+    l10n_id_thr_completed_service_months = fields.Integer(
+        compute="_compute_l10n_id_thr_service",
+        string="Completed THR Service Months",
+    )
+
+    @api.depends(
+        "l10n_id_thr_event_id.event_date",
+        "contract_id.contract_date_start",
+        "contract_id.contract_date_end",
+        "contract_id.fixed_term",
+        "contract_id.departure_date",
+    )
+    def _compute_l10n_id_thr_service(self):
+        for payslip in self:
+            details = payslip._l10n_id_thr_service_values()
+            payslip.l10n_id_thr_contract_type = details["contract_type"]
+            payslip.l10n_id_thr_contract_start_date = details["contract_start_date"]
+            payslip.l10n_id_thr_contract_end_date = details["contract_end_date"]
+            payslip.l10n_id_thr_termination_date = details["termination_date"]
+            payslip.l10n_id_thr_service_start_date = details["service_start_date"]
+            payslip.l10n_id_thr_service_end_date = details["service_end_date"]
+            payslip.l10n_id_thr_completed_service_months = details[
+                "completed_service_months"
+            ]
+
+    def _l10n_id_thr_service_values(self):
+        self.ensure_one()
+        contract = self.contract_id
+        event = self.l10n_id_thr_event_id
+        contract_start_date = contract.contract_date_start if contract else False
+        contract_end_date = contract.contract_date_end if contract else False
+        termination_date = contract.departure_date if contract else False
+        contract_type = False
+        service_end_date = event.event_date if event else False
+        if contract:
+            contract_type = "pkwt" if contract.fixed_term else "pkwtt"
+            if contract.fixed_term:
+                end_dates = [
+                    end_date
+                    for end_date in (contract_end_date, termination_date)
+                    if end_date
+                    and (not service_end_date or end_date < service_end_date)
+                ]
+                if end_dates:
+                    service_end_date = min(end_dates)
+            elif termination_date and event and termination_date < event.event_date:
+                service_end_date = termination_date
+        return {
+            "contract_type": contract_type,
+            "contract_start_date": contract_start_date,
+            "contract_end_date": contract_end_date,
+            "termination_date": termination_date,
+            "service_start_date": contract_start_date,
+            "service_end_date": service_end_date,
+            "completed_service_months": _completed_service_months(
+                contract_start_date, service_end_date
+            ),
+        }
 
     @api.constrains(
         "l10n_id_thr_event_id",
@@ -97,17 +187,68 @@ class PayrollPayslip(models.Model):
                     )
                 )
 
-    def _l10n_id_thr_completed_service_months(self):
+    def _l10n_id_thr_validate_service(self):
         self.ensure_one()
-        start_date = self.contract_id.contract_date_start
+        contract = self.contract_id
         event_date = self.l10n_id_thr_event_id.event_date
-        if not start_date or start_date > event_date:
-            return 0
-        months = (event_date.year - start_date.year) * 12
-        months += event_date.month - start_date.month
-        if event_date.day < start_date.day:
-            months -= 1
-        return months
+        if not contract or not contract.contract_date_start:
+            raise UserError(
+                self.env._(
+                    "Enter a contract start date before calculating THR eligibility."
+                )
+            )
+        if contract.contract_date_start > event_date:
+            raise UserError(
+                self.env._(
+                    "The contract cannot start after the THR holiday occurrence."
+                )
+            )
+        termination_date = contract.departure_date
+        if termination_date and termination_date < contract.contract_date_start:
+            raise UserError(
+                self.env._(
+                    "The termination date cannot be before the contract start date."
+                )
+            )
+        if contract.fixed_term:
+            if not contract.contract_date_end:
+                raise UserError(
+                    self.env._("Enter the end date for this PKWT contract.")
+                )
+            if contract.contract_date_end < event_date or (
+                termination_date and termination_date < event_date
+            ):
+                raise UserError(
+                    self.env._(
+                        "A PKWT contract that ends before the holiday is not eligible "
+                        "for the PKWTT termination exception."
+                    )
+                )
+        elif contract.contract_date_end:
+            raise UserError(
+                self.env._(
+                    "The contract type and contract end date conflict. Review the "
+                    "contract as PKWT or clear its end date before calculating THR."
+                )
+            )
+        elif termination_date and termination_date < event_date:
+            days_before_event = (event_date - termination_date).days
+            if days_before_event > 30:
+                raise UserError(
+                    self.env._(
+                        "A PKWTT termination more than 30 days before the holiday "
+                        "is not eligible for THR."
+                    )
+                )
+        details = self._l10n_id_thr_service_values()
+        if details["completed_service_months"] < 1:
+            raise UserError(
+                self.env._(
+                    "A worker must complete at least one month of continuous service "
+                    "to be eligible for THR."
+                )
+            )
+        return details
 
     def _l10n_id_thr_validate_for_confirmation(self):
         self.ensure_one()
@@ -146,14 +287,7 @@ class PayrollPayslip(models.Model):
                     "The payslip period must include the THR holiday occurrence date."
                 )
             )
-        service_months = self._l10n_id_thr_completed_service_months()
-        if service_months < 12:
-            raise UserError(
-                self.env._(
-                    "This first THR workflow requires at least 12 completed months "
-                    "of service by the holiday date."
-                )
-            )
+        service_details = self._l10n_id_thr_validate_service()
         rules = self._get_salary_rules().filtered(
             lambda rule: rule.l10n_id_thr_result_kind == "thr_amount"
         )
@@ -163,19 +297,19 @@ class PayrollPayslip(models.Model):
                     "The payslip structure must contain exactly one THR result rule."
                 )
             )
-        return rules
+        return rules, service_details
 
     def action_payslip_done(self):
         thr_payslips = self.filtered("l10n_id_thr_event_id")
-        thr_rules_by_payslip = {}
+        thr_rules_and_service_by_payslip = {}
         for payslip in thr_payslips:
-            thr_rules_by_payslip[payslip.id] = (
+            thr_rules_and_service_by_payslip[payslip.id] = (
                 payslip._l10n_id_thr_validate_for_confirmation()
             )
 
         result = super().action_payslip_done()
         for payslip in thr_payslips:
-            rule = thr_rules_by_payslip[payslip.id]
+            rule, service_details = thr_rules_and_service_by_payslip[payslip.id]
             result_lines = payslip.line_ids.filtered(
                 lambda line: line.salary_rule_id == rule
             )
@@ -215,10 +349,16 @@ class PayrollPayslip(models.Model):
                     "company_id": payslip.company_id.id,
                     "wage_review_id": review.id,
                     "monthly_wage": review.monthly_wage,
-                    "completed_service_months": (
-                        payslip._l10n_id_thr_completed_service_months()
-                    ),
-                    "formula_version": "thr-monthly-v1",
+                    "contract_type": service_details["contract_type"],
+                    "contract_start_date": service_details["contract_start_date"],
+                    "contract_end_date": service_details["contract_end_date"],
+                    "termination_date": service_details["termination_date"],
+                    "service_start_date": service_details["service_start_date"],
+                    "service_end_date": service_details["service_end_date"],
+                    "completed_service_months": service_details[
+                        "completed_service_months"
+                    ],
+                    "formula_version": "thr-service-month-v2",
                     "result_amount": result_lines.total,
                     "created_by_id": self.env.user.id,
                     "confirmed_at": fields.Datetime.now(),

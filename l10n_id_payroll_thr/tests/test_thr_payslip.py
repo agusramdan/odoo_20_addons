@@ -34,7 +34,8 @@ class TestThrPayslip(BaseCommon):
             {
                 "contract_date_start": date(2025, 1, 1),
                 "contract_date_end": False,
-                "wage": 10_000_000,
+                "fixed_term": False,
+                "wage": 12_000_000,
             }
         )
         self.event = self._make_event("THR Test Holiday", date(2026, 12, 25))
@@ -44,7 +45,7 @@ class TestThrPayslip(BaseCommon):
         ) as review_form:
             review_form.employee_id = self.employee
             review_form.contract_id = self.contract
-            review_form.monthly_wage = 10_000_000
+            review_form.monthly_wage = 12_000_000
             review = review_form.save()
         review.action_review()
         self.wage_review = review
@@ -110,6 +111,27 @@ class TestThrPayslip(BaseCommon):
             assignment.action_review()
         return assignment
 
+    def _set_contract_dates(
+        self, start_date, end_date=False, fixed_term=False, departure_date=False
+    ):
+        contract_values = {
+            "date_version": start_date or date(2025, 1, 1),
+            "contract_date_start": start_date,
+            "contract_date_end": end_date,
+            "fixed_term": fixed_term,
+            "departure_id": False,
+        }
+        self.contract.write(contract_values)
+        if departure_date:
+            departure = self.env["hr.employee.departure"].create(
+                {
+                    "employee_id": self.employee.id,
+                    "departure_reason_id": self.env.ref("hr.departure_resigned").id,
+                    "dismissal_date": departure_date,
+                }
+            )
+            self.contract.write({"departure_id": departure.id})
+
     def _make_payslip(self, event=None, assignment=None):
         event = event or self.event
         if assignment is None:
@@ -138,7 +160,7 @@ class TestThrPayslip(BaseCommon):
         )
         self.assertEqual(payslip.state, "done")
         self.assertEqual(len(thr_line), 1)
-        self.assertEqual(thr_line.total, 10_000_000)
+        self.assertEqual(thr_line.total, 12_000_000)
         self.assertEqual(payslip.company_id.currency_id.name, "IDR")
 
         snapshot = payslip.l10n_id_thr_snapshot_ids
@@ -163,10 +185,14 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(snapshot.contract_id, self.contract)
         self.assertEqual(snapshot.company_id, self.company)
         self.assertEqual(snapshot.wage_review_id, self.wage_review)
-        self.assertEqual(snapshot.monthly_wage, 10_000_000)
+        self.assertEqual(snapshot.monthly_wage, 12_000_000)
         self.assertGreaterEqual(snapshot.completed_service_months, 12)
-        self.assertEqual(snapshot.result_amount, 10_000_000)
-        self.assertEqual(snapshot.formula_version, "thr-monthly-v1")
+        self.assertEqual(snapshot.result_amount, 12_000_000)
+        self.assertEqual(snapshot.formula_version, "thr-service-month-v2")
+        self.assertEqual(snapshot.contract_type, "pkwtt")
+        self.assertEqual(snapshot.service_start_date, date(2025, 1, 1))
+        self.assertEqual(snapshot.service_end_date, self.event.event_date)
+        self.assertFalse(snapshot.termination_date)
 
         with self.assertRaises(UserError):
             snapshot.write({"result_amount": 1})
@@ -178,8 +204,49 @@ class TestThrPayslip(BaseCommon):
         with self.assertRaises(ValidationError):
             self._make_payslip()
 
-    def test_less_than_twelve_completed_service_months_cannot_be_confirmed(self):
-        self.contract.write({"contract_date_start": date(2026, 1, 1)})
+    def test_service_of_one_completed_month_is_prorated(self):
+        self._set_contract_dates(date(2026, 11, 25))
+        payslip = self._make_payslip()
+
+        payslip.action_payslip_done()
+
+        result_line = payslip.line_ids.filtered(
+            lambda line: line.salary_rule_id.l10n_id_thr_result_kind == "thr_amount"
+        )
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(result_line.total, 1_000_000)
+        self.assertEqual(snapshot.completed_service_months, 1)
+        self.assertEqual(snapshot.service_start_date, date(2026, 11, 25))
+        self.assertEqual(snapshot.service_end_date, self.event.event_date)
+
+    def test_residual_days_do_not_create_fractional_service_months(self):
+        self._set_contract_dates(date(2026, 1, 26))
+        payslip = self._make_payslip()
+
+        payslip.action_payslip_done()
+
+        result_line = payslip.line_ids.filtered(
+            lambda line: line.salary_rule_id.l10n_id_thr_result_kind == "thr_amount"
+        )
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(snapshot.completed_service_months, 10)
+        self.assertEqual(result_line.total, 10_000_000)
+
+    def test_twelve_completed_months_receive_one_month_wage(self):
+        self._set_contract_dates(date(2025, 12, 25))
+        payslip = self._make_payslip()
+
+        payslip.action_payslip_done()
+
+        result_line = payslip.line_ids.filtered(
+            lambda line: line.salary_rule_id.l10n_id_thr_result_kind == "thr_amount"
+        )
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(snapshot.completed_service_months, 12)
+        self.assertEqual(result_line.total, 12_000_000)
+
+    def test_less_than_one_completed_month_is_ineligible(self):
+        self._set_contract_dates(date(2026, 12, 1))
         payslip = self._make_payslip()
 
         with self.assertRaises(UserError):
@@ -187,6 +254,85 @@ class TestThrPayslip(BaseCommon):
 
         self.assertEqual(payslip.state, "draft")
         self.assertFalse(payslip.l10n_id_thr_snapshot_ids)
+
+    def test_pkwtt_termination_within_thirty_days_remains_eligible(self):
+        self._set_contract_dates(
+            date(2025, 12, 5), departure_date=date(2026, 12, 5)
+        )
+        payslip = self._make_payslip()
+
+        payslip.action_payslip_done()
+
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(snapshot.contract_type, "pkwtt")
+        self.assertEqual(snapshot.service_start_date, date(2025, 12, 5))
+        self.assertEqual(snapshot.service_end_date, date(2026, 12, 5))
+        self.assertEqual(snapshot.termination_date, date(2026, 12, 5))
+        self.assertEqual(snapshot.completed_service_months, 12)
+        self.assertEqual(snapshot.result_amount, 12_000_000)
+
+    def test_pkwtt_termination_more_than_thirty_days_before_event_is_ineligible(self):
+        self._set_contract_dates(
+            date(2025, 11, 24), departure_date=date(2026, 11, 24)
+        )
+        payslip = self._make_payslip()
+
+        with self.assertRaises(UserError):
+            payslip.action_payslip_done()
+
+        self.assertEqual(payslip.state, "draft")
+
+    def test_pkwt_ending_before_event_does_not_get_pkwtt_exception(self):
+        self._set_contract_dates(
+            date(2025, 12, 15),
+            end_date=date(2026, 12, 15),
+            fixed_term=True,
+        )
+        payslip = self._make_payslip()
+
+        with self.assertRaises(UserError):
+            payslip.action_payslip_done()
+
+        self.assertEqual(payslip.state, "draft")
+        self.assertFalse(payslip.l10n_id_thr_snapshot_ids)
+
+    def test_pkwt_active_on_event_uses_pkwt_contract_type(self):
+        self._set_contract_dates(
+            date(2025, 12, 25),
+            end_date=date(2026, 12, 30),
+            fixed_term=True,
+        )
+        payslip = self._make_payslip()
+
+        payslip.action_payslip_done()
+
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(snapshot.contract_type, "pkwt")
+        self.assertEqual(snapshot.completed_service_months, 12)
+        self.assertEqual(snapshot.result_amount, 12_000_000)
+
+    def test_missing_contract_start_date_blocks_calculation(self):
+        self._set_contract_dates(False)
+        payslip = self._make_payslip()
+
+        with self.assertRaises(UserError):
+            payslip.action_payslip_done()
+
+    def test_missing_pkwt_end_date_blocks_calculation(self):
+        self._set_contract_dates(date(2025, 12, 25), fixed_term=True)
+        payslip = self._make_payslip()
+
+        with self.assertRaises(UserError):
+            payslip.action_payslip_done()
+
+    def test_pkwtt_with_contract_end_date_is_ambiguous(self):
+        self._set_contract_dates(
+            date(2025, 12, 25), end_date=date(2026, 12, 30), fixed_term=False
+        )
+        payslip = self._make_payslip()
+
+        with self.assertRaises(UserError):
+            payslip.action_payslip_done()
 
     def test_non_idr_company_cannot_confirm_thr(self):
         eur = self.env.ref("base.EUR")

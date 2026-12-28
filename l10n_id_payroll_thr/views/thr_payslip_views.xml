@@ -21,6 +21,41 @@
                     domain="[('company_id', '=', company_id), ('employee_id', '=', employee_id), ('contract_id', '=', contract_id), ('state', '=', 'reviewed')]"
                     readonly="state != 'draft'"
                 />
+                <field
+                    name="l10n_id_thr_contract_type"
+                    invisible="not l10n_id_thr_event_id"
+                    readonly="1"
+                />
+                <field
+                    name="l10n_id_thr_contract_start_date"
+                    invisible="not l10n_id_thr_event_id"
+                    readonly="1"
+                />
+                <field
+                    name="l10n_id_thr_contract_end_date"
+                    invisible="not l10n_id_thr_event_id or not l10n_id_thr_contract_end_date"
+                    readonly="1"
+                />
+                <field
+                    name="l10n_id_thr_termination_date"
+                    invisible="not l10n_id_thr_event_id or not l10n_id_thr_termination_date"
+                    readonly="1"
+                />
+                <field
+                    name="l10n_id_thr_service_start_date"
+                    invisible="not l10n_id_thr_event_id"
+                    readonly="1"
+                />
+                <field
+                    name="l10n_id_thr_service_end_date"
+                    invisible="not l10n_id_thr_event_id"
+                    readonly="1"
+                />
+                <field
+                    name="l10n_id_thr_completed_service_months"
+                    invisible="not l10n_id_thr_event_id"
+                    readonly="1"
+                />
             </xpath>
             <xpath expr="//notebook" position="inside">
                 <page name="thr_snapshot" string="THR" invisible="not l10n_id_thr_event_id">
@@ -32,6 +67,12 @@
                             <field name="payment_deadline" />
                             <field name="assignment_id" />
                             <field name="assignment_alternate_date" />
+                            <field name="contract_type" />
+                            <field name="contract_start_date" />
+                            <field name="contract_end_date" />
+                            <field name="termination_date" />
+                            <field name="service_start_date" />
+                            <field name="service_end_date" />
                             <field name="completed_service_months" />
                             <field name="monthly_wage" />
                             <field name="formula_version" />
