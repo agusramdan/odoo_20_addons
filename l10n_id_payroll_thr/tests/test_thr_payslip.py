@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+from dateutil.relativedelta import relativedelta
 from psycopg2 import IntegrityError
 
 from odoo import Command
@@ -1102,6 +1103,268 @@ class TestThrPayslip(BaseCommon):
         )
         review.action_review()
         return review
+
+    def _make_daily_wage_rule(self):
+        category = self.env["payroll.salary.rule.category"].with_company(
+            self.company
+        ).create(
+            {
+                "name": "Daily Wage History Test",
+                "code": "THR_DAILY_HISTORY_TEST",
+            }
+        )
+        return self.env["payroll.salary.rule"].with_company(self.company).create(
+            {
+                "name": "Daily Wage History",
+                "code": "THR_DAILY_HISTORY_TEST",
+                "category_id": category.id,
+                "condition_select": "none",
+                "amount_select": "code",
+                "amount_python_compute": (
+                    "result = payslip.date_from.month * 100000"
+                ),
+            }
+        )
+
+    def _make_daily_wage_history(self, rule, periods):
+        structure = self.env["payroll.structure"].with_company(self.company).create(
+            {
+                "name": "Daily Wage History Test Structure",
+                "code": "THR_DAILY_HISTORY_TEST",
+                "company_id": self.company.id,
+                "rule_ids": [Command.set([rule.id])],
+            }
+        )
+        payslip_model = self.env["payroll.payslip"].with_company(self.company)
+        payslips = self.env["payroll.payslip"]
+        for index, (period_start, period_end) in enumerate(periods, start=1):
+            payslip = payslip_model.create(
+                {
+                    "name": f"Daily Wage History {index}",
+                    "employee_id": self.employee.id,
+                    "contract_id": self.contract.id,
+                    "struct_id": structure.id,
+                    "company_id": self.company.id,
+                    "date_from": period_start,
+                    "date_to": period_end,
+                }
+            )
+            payslip.action_payslip_done()
+            payslips |= payslip
+        return payslips
+
+    def _make_daily_wage_review(
+        self,
+        event,
+        *,
+        source="confirmed_payslips",
+        rules=(),
+        manual_monthly_wage=0,
+        manual_period_start=False,
+        manual_period_end=False,
+        manual_reason="",
+        manual_evidence="",
+        do_review=True,
+    ):
+        review = self.env["l10n.id.payroll.thr.wage.review"].with_user(
+            self.hr_user
+        ).create(
+            {
+                "employee_id": self.employee.id,
+                "contract_id": self.contract.id,
+                "company_id": self.company.id,
+                "event_id": event.id,
+                "wage_basis_method": "daily_average",
+                "daily_history_source": source,
+                "daily_wage_rule_ids": [Command.set([rule.id for rule in rules])],
+                "manual_monthly_wage": manual_monthly_wage,
+                "manual_period_start": manual_period_start,
+                "manual_period_end": manual_period_end,
+                "manual_reason": manual_reason,
+                "manual_evidence": manual_evidence,
+            }
+        )
+        if do_review:
+            review.action_review()
+        return review
+
+    def _daily_wage_periods(self, start_date, count):
+        periods = []
+        period_start = start_date
+        for _index in range(count):
+            next_start = period_start + relativedelta(months=1)
+            periods.append((period_start, next_start - timedelta(days=1)))
+            period_start = next_start
+        return periods
+
+    def test_daily_wage_basis_averages_twelve_months_and_snapshots_sources(self):
+        rule = self._make_daily_wage_rule()
+        source_payslips = self._make_daily_wage_history(
+            rule, self._daily_wage_periods(date(2025, 12, 1), 12)
+        )
+        review = self._make_daily_wage_review(
+            self.event, rules=[rule]
+        )
+
+        self.assertEqual(review.monthly_wage, 650_000)
+        self.assertEqual(review.source_values["observation_months"], 12)
+        self.assertEqual(
+            review.source_values["legal_service_period_start"], "2025-12-25"
+        )
+        self.assertEqual(
+            review.source_values["legal_service_period_end"], "2026-12-24"
+        )
+        self.assertEqual(review.source_values["source_period_start"], "2025-12-01")
+        self.assertEqual(review.source_values["source_period_end"], "2026-11-30")
+        self.assertEqual(len(review.source_values["source_payslips"]), 12)
+        self.assertEqual(
+            review.source_values["source_payslips"][0]["payslip_id"],
+            source_payslips[0].id,
+        )
+        self.assertEqual(
+            review.source_values["source_payslips"][0]["wage_lines"][0][
+                "salary_rule_id"
+            ],
+            rule.id,
+        )
+
+        payslip = self._make_payslip(wage_review=review)
+        payslip.action_payslip_done()
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        source_values = snapshot.wage_source_values
+        self.assertEqual(snapshot.monthly_wage, 650_000)
+        self.assertEqual(source_values, review.source_values)
+
+        rule.write({"name": "Renamed Daily Wage History"})
+        self.assertEqual(snapshot.wage_source_values, source_values)
+        self.assertEqual(
+            snapshot.wage_source_values["source_payslips"][0]["wage_lines"][0][
+                "salary_rule_name"
+            ],
+            "Daily Wage History",
+        )
+
+    def test_daily_wage_basis_averages_the_shorter_service_period(self):
+        self._set_contract_dates(date(2026, 1, 31))
+        rule = self._make_daily_wage_rule()
+        self._make_daily_wage_history(
+            rule, self._daily_wage_periods(date(2026, 1, 1), 11)
+        )
+
+        review = self._make_daily_wage_review(self.event, rules=[rule])
+
+        self.assertEqual(review.monthly_wage, 600_000)
+        self.assertEqual(review.source_values["observation_months"], 11)
+        self.assertEqual(review.source_values["completed_service_months"], 10)
+        self.assertEqual(
+            review.source_values["legal_service_period_start"], "2026-01-31"
+        )
+        self.assertEqual(
+            review.source_values["legal_service_period_end"], "2026-12-24"
+        )
+        self.assertEqual(review.source_values["source_period_start"], "2026-01-01")
+        self.assertEqual(review.source_values["source_period_end"], "2026-11-30")
+
+        payslip = self._make_payslip(wage_review=review)
+        payslip.action_payslip_done()
+        self.assertEqual(payslip.l10n_id_thr_snapshot_ids.completed_service_months, 10)
+        self.assertEqual(payslip.l10n_id_thr_snapshot_ids.result_amount, 500_000)
+
+    def test_manual_daily_wage_history_requires_evidence_and_is_snapshotted(self):
+        review = self._make_daily_wage_review(
+            self.event,
+            source="manual",
+            manual_monthly_wage=725_000,
+            manual_period_start=date(2025, 12, 1),
+            manual_period_end=date(2026, 11, 30),
+            manual_reason="Source payslips are unavailable for the old payroll system.",
+            manual_evidence="HR case THR-HISTORY-2026-11.",
+        )
+
+        self.assertEqual(review.monthly_wage, 725_000)
+        self.assertEqual(review.source_values["source"], "manual")
+        self.assertEqual(review.source_values["reason"], review.manual_reason)
+        self.assertEqual(review.source_values["evidence"], review.manual_evidence)
+        payslip = self._make_payslip(wage_review=review)
+        payslip.action_payslip_done()
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(snapshot.wage_source_values, review.source_values)
+        self.assertEqual(
+            snapshot.wage_source_values["source_period_start"], "2025-12-01"
+        )
+
+    def test_daily_wage_review_blocks_incomplete_confirmed_history(self):
+        rule = self._make_daily_wage_rule()
+        periods = self._daily_wage_periods(date(2025, 12, 1), 12)
+        del periods[5]
+        self._make_daily_wage_history(rule, periods)
+        review = self._make_daily_wage_review(
+            self.event, rules=[rule], do_review=False
+        )
+
+        with self.assertRaisesRegex(UserError, "missing period"):
+            review.action_review()
+
+        self.assertEqual(review.state, "draft")
+        self.assertFalse(review.monthly_wage)
+
+    def test_daily_wage_review_blocks_overlapping_confirmed_history(self):
+        rule = self._make_daily_wage_rule()
+        periods = self._daily_wage_periods(date(2025, 12, 1), 12)
+        periods[1] = (periods[0][1], periods[1][1])
+        self._make_daily_wage_history(rule, periods)
+        review = self._make_daily_wage_review(
+            self.event, rules=[rule], do_review=False
+        )
+
+        with self.assertRaisesRegex(UserError, "overlapping payslip periods"):
+            review.action_review()
+
+        self.assertEqual(review.state, "draft")
+        self.assertFalse(review.monthly_wage)
+
+    def test_daily_wage_history_review_requires_an_hr_manager(self):
+        review = self._make_daily_wage_review(
+            self.event,
+            source="manual",
+            manual_monthly_wage=725_000,
+            manual_period_start=date(2025, 12, 1),
+            manual_period_end=date(2026, 11, 30),
+            manual_reason="Legacy payslips are unavailable.",
+            manual_evidence="HR case THR-HISTORY-2026-13.",
+            do_review=False,
+        )
+        user = new_test_user(
+            self.env,
+            login="thr_daily_review_non_hr_user",
+            groups="payroll.group_payroll_user",
+            company_id=self.company.id,
+            company_ids=[Command.set([self.company.id])],
+        )
+        self.env.invalidate_all()
+
+        with self.assertRaisesRegex(UserError, "HR Manager must review daily wage"):
+            review.with_user(user).action_review()
+
+        self.assertEqual(review.state, "draft")
+
+    def test_manual_daily_wage_review_requires_complete_period_and_reason(self):
+        review = self._make_daily_wage_review(
+            self.event,
+            source="manual",
+            manual_monthly_wage=725_000,
+            manual_period_start=date(2025, 12, 1),
+            manual_period_end=date(2026, 11, 30),
+            manual_reason="",
+            manual_evidence="HR case THR-HISTORY-2026-12.",
+            do_review=False,
+        )
+
+        with self.assertRaisesRegex(ValidationError, "period, a reason, and evidence"):
+            review.action_review()
+
+        self.assertEqual(review.state, "draft")
+        self.assertFalse(review.monthly_wage)
 
     def _make_policy(
         self,

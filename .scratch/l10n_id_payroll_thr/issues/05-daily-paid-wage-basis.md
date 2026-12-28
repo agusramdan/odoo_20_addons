@@ -6,11 +6,15 @@
 - 03: Monthly wage basis and more generous policy
 - 04: PKWTT and PKWT eligibility and pro-rata service
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Daily-paid workers with at least 12 months of continuous service use the average monthly wages from the 12 months before the holiday.
-- [ ] Daily-paid workers with less than 12 months of service use the average monthly wages over their service period.
-- [ ] HR can enter a reviewed historical amount with its observation period, reason, and evidence when confirmed payslips are unavailable.
-- [ ] Incomplete source history without an approved manual basis blocks calculation; the system does not infer missing months as zero or fabricate wages.
-- [ ] The payslip snapshot identifies the observed period and source records or reviewed manual evidence.
-- [ ] Public workflow tests cover full-year and shorter-service averages, manual history, incomplete history, and snapshot stability.
+- [x] Daily-paid workers with at least 12 months of continuous service use the average monthly wages from the 12 calendar months before the event month.
+- [x] Daily-paid workers with less than 12 months of service use the contract-start payroll month through the last full month before the event month; the average uses source-month bucket count while THR pro-rata keeps the T04 completed-month count.
+- [x] HR can enter a reviewed historical amount with its observation period, reason, and evidence when confirmed payslips are unavailable.
+- [x] Incomplete or overlapping source history, including periods that cross observation boundaries, blocks calculation; missing periods are never treated as zero.
+- [x] The payslip snapshot identifies the legal service interval, source-period interval, mapped salary rules, source payslips, wage lines, amounts, or reviewed manual evidence.
+- [x] Public workflow tests cover full-year and shorter-service averages, manual history, incomplete history, and snapshot stability.
+
+## Answer
+
+Added an event-linked daily wage review with an HR-reviewed salary-rule mapping and an optional manual historical monthly average. For workers with at least 12 months of service, source history covers the 12 complete calendar months before the event month. For shorter service, source history covers the contract-start payroll month through the last full month before the event month. Confirmed non-THR payslip periods must cover that source window continuously without overlap or boundary-crossing periods; otherwise the review blocks and payroll can use an evidenced manual basis. The average divides by observed payroll-month buckets, separately from the completed-service-month divisor used for THR proration. Snapshots retain both intervals and the mapped rule, payslip, line, and amount provenance. Public workflow tests cover full-year, short-service, manual, incomplete, and stable snapshot behavior.
