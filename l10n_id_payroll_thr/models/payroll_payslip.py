@@ -47,6 +47,25 @@ class PayrollPayslip(models.Model):
         readonly=True,
         copy=False,
     )
+    l10n_id_thr_payment_deadline = fields.Date(
+        compute="_compute_l10n_id_thr_payment_tracking",
+        string="THR Payment Deadline",
+    )
+    l10n_id_thr_paid_date = fields.Date(
+        string="Full THR Payment Date",
+        copy=False,
+        help="Recording this date confirms that the full THR amount was paid once.",
+    )
+    l10n_id_thr_payment_status = fields.Selection(
+        [
+            ("unpaid", "Unpaid"),
+            ("paid_on_time", "Paid on Time"),
+            ("paid_late", "Paid Late"),
+        ],
+        compute="_compute_l10n_id_thr_payment_tracking",
+        store=True,
+        string="THR Payment Status",
+    )
     l10n_id_thr_contract_type = fields.Selection(
         [("pkwtt", "PKWTT"), ("pkwt", "PKWT")],
         compute="_compute_l10n_id_thr_service",
@@ -91,6 +110,29 @@ class PayrollPayslip(models.Model):
             payslip.l10n_id_thr_completed_service_months = details[
                 "completed_service_months"
             ]
+
+    @api.depends(
+        "l10n_id_thr_event_id.payment_deadline",
+        "l10n_id_thr_snapshot_ids.payment_deadline",
+        "l10n_id_thr_paid_date",
+    )
+    def _compute_l10n_id_thr_payment_tracking(self):
+        for payslip in self:
+            snapshot = payslip.l10n_id_thr_snapshot_ids[:1]
+            deadline = (
+                snapshot.payment_deadline
+                if snapshot
+                else payslip.l10n_id_thr_event_id.payment_deadline
+            )
+            payslip.l10n_id_thr_payment_deadline = deadline
+            if not payslip.l10n_id_thr_event_id:
+                payslip.l10n_id_thr_payment_status = False
+            elif not payslip.l10n_id_thr_paid_date:
+                payslip.l10n_id_thr_payment_status = "unpaid"
+            elif payslip.l10n_id_thr_paid_date <= deadline:
+                payslip.l10n_id_thr_payment_status = "paid_on_time"
+            else:
+                payslip.l10n_id_thr_payment_status = "paid_late"
 
     def _l10n_id_thr_service_values(self):
         self.ensure_one()
@@ -223,6 +265,10 @@ class PayrollPayslip(models.Model):
 
     def _prepare_create_values(self, vals_list):
         vals_list = super()._prepare_create_values(vals_list)
+        if any(values.get("l10n_id_thr_paid_date") for values in vals_list):
+            raise UserError(
+                self.env._("Record a full payment date on a confirmed THR payslip.")
+            )
         pairs = [
             (values.get("l10n_id_thr_event_id"), values.get("employee_id"))
             for values in vals_list
@@ -232,6 +278,50 @@ class PayrollPayslip(models.Model):
         return vals_list
 
     def write(self, values):
+        if {"company_id", "employee_id", "l10n_id_thr_event_id"}.intersection(
+            values
+        ) and any(payslip.l10n_id_thr_paid_date for payslip in self):
+            raise UserError(
+                self.env._(
+                    "A paid THR payslip cannot change its company, worker, or holiday "
+                    "occurrence."
+                )
+            )
+        if "l10n_id_thr_paid_date" in values:
+            paid_date = fields.Date.to_date(values["l10n_id_thr_paid_date"])
+            for payslip in self:
+                if not paid_date:
+                    if payslip.l10n_id_thr_paid_date:
+                        raise UserError(
+                            self.env._(
+                                "The full THR payment is already recorded and cannot "
+                                "be cleared."
+                            )
+                        )
+                    continue
+                if not payslip.l10n_id_thr_event_id:
+                    raise UserError(
+                        self.env._(
+                            "A full payment date is only valid on a THR payslip."
+                        )
+                    )
+                if payslip.state != "done":
+                    raise UserError(
+                        self.env._(
+                            "Record a full payment date only on a confirmed THR "
+                            "payslip."
+                        )
+                    )
+                if (
+                    payslip.l10n_id_thr_paid_date
+                    and payslip.l10n_id_thr_paid_date != paid_date
+                ):
+                    raise UserError(
+                        self.env._(
+                            "The full THR payment is already recorded and cannot be "
+                            "changed."
+                        )
+                    )
         if {"l10n_id_thr_event_id", "employee_id", "state"}.intersection(values):
             pairs = []
             for payslip in self:

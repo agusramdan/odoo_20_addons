@@ -232,6 +232,80 @@ class TestThrPayslip(BaseCommon):
         with self.assertRaises(UserError):
             snapshot.write({"result_amount": 1})
 
+    def test_event_deadline_defaults_to_seven_days_before_occurrence(self):
+        event_date = date(2027, 3, 31)
+        with Form(
+            self.env["l10n.id.payroll.thr.event"].with_company(self.company)
+        ) as event_form:
+            event_form.name = "THR Deadline Test Holiday"
+            event_form.event_date = event_date
+            event = event_form.save()
+
+        self.assertEqual(event.payment_deadline, date(2027, 3, 24))
+
+    def test_event_deadline_cannot_be_later_than_seven_days_before_occurrence(self):
+        event_date = date(2027, 3, 31)
+        with self.assertRaisesRegex(
+            ValidationError, "at least seven days before the holiday"
+        ):
+            self.env["l10n.id.payroll.thr.event"].create(
+                {
+                    "name": "THR Invalid Deadline Holiday",
+                    "event_date": event_date,
+                    "payment_deadline": event_date - timedelta(days=6),
+                    "company_id": self.company.id,
+                }
+            )
+
+    def test_full_payment_date_sets_on_time_status(self):
+        payslip = self._make_payslip()
+        payslip.action_payslip_done()
+
+        self.assertEqual(payslip.l10n_id_thr_payment_deadline, date(2026, 12, 18))
+        self.assertEqual(payslip.l10n_id_thr_payment_status, "unpaid")
+        payslip.write({"l10n_id_thr_paid_date": date(2026, 12, 18)})
+
+        self.assertEqual(payslip.l10n_id_thr_payment_status, "paid_on_time")
+
+    def test_full_payment_date_sets_late_status_for_its_event(self):
+        event = self._make_event("THR Late Payment Holiday", date(2026, 12, 26))
+        assignment = self._make_assignment(self.employee, event)
+        payslip = self._make_payslip(event=event, assignment=assignment)
+        payslip.action_payslip_done()
+
+        self.assertEqual(payslip.l10n_id_thr_payment_deadline, date(2026, 12, 19))
+        payslip.write({"l10n_id_thr_paid_date": date(2026, 12, 20)})
+
+        self.assertEqual(payslip.l10n_id_thr_payment_status, "paid_late")
+
+    def test_missing_full_payment_date_stays_unpaid(self):
+        payslip = self._make_payslip()
+        payslip.action_payslip_done()
+
+        self.assertFalse(payslip.l10n_id_thr_paid_date)
+        self.assertEqual(payslip.l10n_id_thr_payment_status, "unpaid")
+
+    def test_full_payment_date_requires_a_confirmed_thr_payslip(self):
+        payslip = self._make_payslip()
+
+        with self.assertRaisesRegex(UserError, "confirmed THR payslip"):
+            payslip.write({"l10n_id_thr_paid_date": date(2026, 12, 18)})
+
+    def test_full_payment_can_only_be_recorded_once(self):
+        payslip = self._make_payslip()
+        payslip.action_payslip_done()
+        paid_date = date(2026, 12, 18)
+        payslip.write({"l10n_id_thr_paid_date": paid_date})
+
+        with self.assertRaisesRegex(UserError, "full THR payment is already recorded"):
+            payslip.write({"l10n_id_thr_paid_date": date(2026, 12, 19)})
+        with self.assertRaisesRegex(UserError, "full THR payment is already recorded"):
+            payslip.write({"l10n_id_thr_paid_date": False})
+        with self.assertRaisesRegex(UserError, "cannot change its company, worker"):
+            payslip.write({"l10n_id_thr_event_id": False})
+
+        self.assertEqual(payslip.l10n_id_thr_paid_date, paid_date)
+
     def test_second_active_payslip_for_employee_and_event_is_rejected(self):
         payslip = self._make_payslip()
         payslip.action_payslip_done()
