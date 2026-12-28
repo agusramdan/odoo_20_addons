@@ -8,7 +8,8 @@ class HrVersion(models.Model):
         "l10n.id.payroll.fixed.allowance",
         "version_id",
         string="Fixed Allowance Entitlements",
-        help="Full monthly entitlements before proration. The wage is the basic wage, excluding these allowances.",
+        help="Full monthly entitlements before proration. The wage is the basic wage, "
+        "excluding these allowances.",
         copy=True,
         groups="hr.group_hr_manager",
     )

@@ -6,8 +6,12 @@ class L10nIdPayrollFixedAllowance(models.Model):
     _description = "Indonesian Payroll Fixed Allowance Entitlement"
 
     name = fields.Char(required=True, copy=True)
-    version_id = fields.Many2one("hr.version", required=True, ondelete="cascade", index=True)
-    company_id = fields.Many2one(related="version_id.company_id", store=True, index=True)
+    version_id = fields.Many2one(
+        "hr.version", required=True, ondelete="cascade", index=True
+    )
+    company_id = fields.Many2one(
+        related="version_id.company_id", store=True, index=True
+    )
     currency_id = fields.Many2one(related="version_id.currency_id")
     amount_type = fields.Selection(
         [("fixed", "Fixed Amount"), ("percentage", "Percentage of Basic Wage")],
@@ -22,7 +26,9 @@ class L10nIdPayrollFixedAllowance(models.Model):
     def _compute_monthly_amount(self):
         for allowance in self:
             if allowance.amount_type == "percentage":
-                allowance.monthly_amount = allowance.version_id.wage * allowance.percentage / 100
+                allowance.monthly_amount = (
+                    allowance.version_id.wage * allowance.percentage / 100
+                )
             else:
                 allowance.monthly_amount = allowance.amount
 
@@ -34,9 +40,9 @@ class L10nIdPayrollFixedAllowance(models.Model):
 
     def _prepare_create_values(self, vals_list):
         vals_list = super()._prepare_create_values(vals_list)
-        versions = self.env["hr.version"].browse([
-            values["version_id"] for values in vals_list if values.get("version_id")
-        ])
+        versions = self.env["hr.version"].browse(
+            [values["version_id"] for values in vals_list if values.get("version_id")]
+        )
         self._check_version_access(versions)
         return vals_list
 
