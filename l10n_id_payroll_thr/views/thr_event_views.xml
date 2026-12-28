@@ -6,7 +6,10 @@
         <field name="arch" type="xml">
             <list>
                 <field name="name" />
+                <field name="holiday_year" />
                 <field name="event_date" />
+                <field name="payment_deadline" />
+                <field name="state" />
                 <field name="company_id" groups="base.group_multi_company" />
             </list>
         </field>
@@ -16,12 +19,44 @@
         <field name="model">l10n.id.payroll.thr.event</field>
         <field name="arch" type="xml">
             <form string="THR Holiday Occurrence">
+                <header>
+                    <button
+                        name="action_review"
+                        type="object"
+                        string="Review Occurrence"
+                        class="oe_highlight"
+                        invisible="state != 'draft'"
+                    />
+                    <field name="state" widget="statusbar" statusbar_visible="draft,reviewed" />
+                </header>
                 <sheet>
                     <group>
-                        <field name="name" />
-                        <field name="event_date" />
-                        <field name="company_id" groups="base.group_multi_company" />
+                        <group>
+                            <field name="name" readonly="state == 'reviewed'" />
+                            <field name="holiday_year" readonly="state == 'reviewed'" />
+                            <field name="event_date" readonly="state == 'reviewed'" />
+                            <field name="payment_deadline" readonly="state == 'reviewed'" />
+                        </group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company" readonly="state == 'reviewed'" />
+                            <field name="review_evidence" readonly="state == 'reviewed'" />
+                            <field name="reviewed_by_id" invisible="state != 'reviewed'" />
+                            <field name="reviewed_at" invisible="state != 'reviewed'" />
+                        </group>
                     </group>
+                    <notebook>
+                        <page string="Worker Assignments" name="assignments">
+                            <field name="assignment_ids" readonly="state != 'reviewed'">
+                                <list>
+                                    <field name="employee_id" />
+                                    <field name="alternate_date" />
+                                    <field name="state" />
+                                    <field name="needs_review" />
+                                    <field name="reviewed_by_id" />
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
@@ -37,6 +72,6 @@
         parent="payroll.payroll_menu_root"
         action="thr_event_action"
         sequence="70"
-        groups="payroll.group_payroll_user"
+        groups="payroll.group_payroll_user,payroll.group_payroll_manager,hr.group_hr_manager"
     />
 </odoo>
