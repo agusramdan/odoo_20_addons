@@ -913,6 +913,16 @@ class PayrollPayslip(models.Model):
                         "The daily wage review must use this THR holiday occurrence."
                     )
                 )
+            if (
+                review.wage_basis_method == "unit_result_average"
+                and review.event_id != event
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "The unit-result wage review must use this THR holiday "
+                        "occurrence."
+                    )
+                )
             if assignment and (
                 assignment.event_id != event
                 or assignment.employee_id != payslip.employee_id
@@ -1035,6 +1045,16 @@ class PayrollPayslip(models.Model):
                 self.env._(
                     "Review the daily wage basis again after the THR occurrence "
                     "changes."
+                )
+            )
+        if review.wage_basis_method == "unit_result_average" and (
+            review.event_id != event
+            or review.source_values.get("event_revision") != event.revision
+        ):
+            raise UserError(
+                self.env._(
+                    "Review the unit-result wage history again after the THR "
+                    "occurrence changes."
                 )
             )
         if review.wage_basis_method == "hourly_part_time":

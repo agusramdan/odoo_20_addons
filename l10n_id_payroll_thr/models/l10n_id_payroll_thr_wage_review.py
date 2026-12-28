@@ -43,6 +43,7 @@ class L10nIdPayrollThrWageReview(models.Model):
             ("monthly_without_allowances", "Monthly Wages Without Allowances"),
             ("basic_plus_fixed_allowances", "Basic Wages Plus Fixed Allowances"),
             ("daily_average", "Daily Wages Averaged Over Service Period"),
+            ("unit_result_average", "Unit-Result Wage Average"),
             ("hourly_part_time", "Part-Time Hourly Wage"),
         ],
         required=True,
@@ -72,6 +73,34 @@ class L10nIdPayrollThrWageReview(models.Model):
         column1="wage_review_id",
         column2="salary_rule_id",
         string="Daily Wage Salary Rules",
+        groups="hr.group_hr_manager",
+        copy=False,
+    )
+    unit_result_history_source = fields.Selection(
+        [
+            ("confirmed_payslips", "Confirmed Payslips"),
+            ("manual", "Approved Manual Exception"),
+        ],
+        required=True,
+        default="confirmed_payslips",
+        copy=False,
+    )
+    unit_result_wage_rule_ids = fields.Many2many(
+        "payroll.salary.rule",
+        relation="l10n_id_thr_unit_wage_rule_rel",
+        column1="wage_review_id",
+        column2="salary_rule_id",
+        string="Unit-Result Wage Salary Rules",
+        groups="hr.group_hr_manager",
+        copy=False,
+    )
+    unit_result_legal_review_reference = fields.Char(
+        string="Legal Review Reference", groups="hr.group_hr_manager", copy=False
+    )
+    unit_result_legal_reviewer_id = fields.Many2one(
+        "res.users",
+        string="Legal Reviewer",
+        ondelete="restrict",
         groups="hr.group_hr_manager",
         copy=False,
     )
@@ -161,17 +190,17 @@ class L10nIdPayrollThrWageReview(models.Model):
                         "The contract and employee must belong to the review company."
                     )
                 )
-            if review.wage_basis_method == "daily_average":
+            if review.wage_basis_method in ("daily_average", "unit_result_average"):
                 if not review.event_id:
                     raise ValidationError(
                         self.env._(
-                            "Select the THR occurrence for a daily wage history review."
+                            "Select the THR occurrence for this historical wage review."
                         )
                     )
                 if review.event_id.company_id != review.company_id:
                     raise ValidationError(
                         self.env._(
-                            "The daily wage review event must belong to the review "
+                            "The historical wage review event must belong to the "
                             "company."
                         )
                     )
@@ -450,6 +479,194 @@ class L10nIdPayrollThrWageReview(models.Model):
         }
         return monthly_wage, source_values
 
+    def _l10n_id_thr_unit_result_observation_period(self):
+        self.ensure_one()
+        event = self.event_id
+        if event.state != "reviewed":
+            raise UserError(
+                self.env._(
+                    "Review the holiday occurrence before reviewing unit-result wage "
+                    "history."
+                )
+            )
+        event_month_start = event.event_date.replace(day=1)
+        period_start = event_month_start - relativedelta(months=12)
+        period_end = event_month_start - timedelta(days=1)
+        return {
+            "event": event,
+            "event_revision": event.revision,
+            "period_start": period_start,
+            "period_end": period_end,
+            "observation_months": 12,
+        }
+
+    def _l10n_id_thr_unit_result_source_values(self):
+        self.ensure_one()
+        if not self.env.user.has_group("hr.group_hr_manager"):
+            raise UserError(
+                self.env._("An HR Manager must review unit-result wage history.")
+            )
+        period = self._l10n_id_thr_unit_result_observation_period()
+        period_start = period["period_start"]
+        period_end = period["period_end"]
+        currency = self.company_id.currency_id
+        if self.unit_result_history_source == "manual":
+            if self.unit_result_wage_rule_ids:
+                raise ValidationError(
+                    self.env._(
+                        "Remove unit-result salary rules when using a manual "
+                        "historical exception."
+                    )
+                )
+            if (
+                self.manual_monthly_wage <= 0
+                or not self.manual_period_start
+                or not self.manual_period_end
+                or self.manual_period_start > self.manual_period_end
+                or self.manual_period_start < period_start
+                or self.manual_period_end > period_end
+                or not (self.manual_reason or "").strip()
+                or not (self.manual_evidence or "").strip()
+                or not (self.unit_result_legal_review_reference or "").strip()
+                or not self.unit_result_legal_reviewer_id
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "An approved unit-result exception needs a positive average, "
+                        "an observed period inside the 12-month window, a reason, "
+                        "HR evidence, a legal review reference, and a named legal "
+                        "reviewer."
+                    )
+                )
+            monthly_wage = currency.round(self.manual_monthly_wage)
+            source_values = {
+                "method": "unit_result_average",
+                "source": "manual_legal_exception",
+                "event_id": self.event_id.id,
+                "event_revision": period["event_revision"],
+                "contract_version_id": self.contract_id.id,
+                "observation_months": period["observation_months"],
+                "required_period_start": fields.Date.to_string(period_start),
+                "required_period_end": fields.Date.to_string(period_end),
+                "source_period_start": fields.Date.to_string(period_start),
+                "source_period_end": fields.Date.to_string(period_end),
+                "observed_period_start": fields.Date.to_string(
+                    self.manual_period_start
+                ),
+                "observed_period_end": fields.Date.to_string(self.manual_period_end),
+                "monthly_wage": monthly_wage,
+                "reason": self.manual_reason.strip(),
+                "hr_evidence": self.manual_evidence.strip(),
+                "legal_review_reference": (
+                    self.unit_result_legal_review_reference.strip()
+                ),
+                "legal_review_reviewer_id": self.unit_result_legal_reviewer_id.id,
+                "legal_review_reviewer_name": self.unit_result_legal_reviewer_id.name,
+                "currency": currency.name,
+            }
+            return monthly_wage, source_values
+
+        if not self.unit_result_wage_rule_ids:
+            raise ValidationError(
+                self.env._(
+                    "Select the salary rules that contain unit-result wage history."
+                )
+            )
+        payslips = self.env["payroll.payslip"].search_fetch(
+            [
+                ("employee_id", "=", self.employee_id.id),
+                ("company_id", "=", self.company_id.id),
+                ("state", "=", "done"),
+                ("l10n_id_thr_event_id", "=", False),
+                ("date_from", "<=", period_end),
+                ("date_to", ">=", period_start),
+            ],
+            ["date_from", "date_to", "line_ids"],
+            order="date_from, date_to, id",
+        )
+        source_payslips = []
+        covered_until = period_start
+        for payslip in payslips:
+            if payslip.date_from < period_start or payslip.date_to > period_end:
+                raise UserError(
+                    self.env._(
+                        "A confirmed payslip period crosses the 12-month unit-result "
+                        "window. Use an approved manual legal exception."
+                    )
+                )
+            if payslip.date_from < covered_until:
+                raise UserError(
+                    self.env._(
+                        "Confirmed unit-result history has overlapping payslip "
+                        "periods. Use an approved manual legal exception."
+                    )
+                )
+            if payslip.date_from > covered_until:
+                raise UserError(
+                    self.env._(
+                        "Confirmed unit-result history has a missing period. The "
+                        "full 12 months are required; use an approved manual legal "
+                        "exception if a different period is legally supported."
+                    )
+                )
+            wage_lines = payslip.line_ids.filtered(
+                lambda line: line.salary_rule_id in self.unit_result_wage_rule_ids
+            )
+            line_values = [
+                {
+                    "line_id": line.id,
+                    "salary_rule_id": line.salary_rule_id.id,
+                    "salary_rule_name": line.salary_rule_id.name,
+                    "amount": line.total,
+                }
+                for line in wage_lines
+            ]
+            source_payslips.append(
+                {
+                    "payslip_id": payslip.id,
+                    "date_from": fields.Date.to_string(payslip.date_from),
+                    "date_to": fields.Date.to_string(payslip.date_to),
+                    "wage_lines": line_values,
+                    "amount": sum(line["amount"] for line in line_values),
+                }
+            )
+            covered_until = payslip.date_to + timedelta(days=1)
+        if covered_until <= period_end:
+            raise UserError(
+                self.env._(
+                    "Confirmed unit-result history does not cover all 12 months. "
+                    "Automatic averaging is blocked; use an approved manual legal "
+                    "exception only when another period is legally supported."
+                )
+            )
+
+        source_total = sum(source["amount"] for source in source_payslips)
+        monthly_wage = currency.round(source_total / period["observation_months"])
+        source_values = {
+            "method": "unit_result_average",
+            "source": "confirmed_payslips",
+            "event_id": self.event_id.id,
+            "event_revision": period["event_revision"],
+            "contract_version_id": self.contract_id.id,
+            "salary_rule_ids": self.unit_result_wage_rule_ids.ids,
+            "mapped_salary_rules": [
+                {"id": rule.id, "code": rule.code, "name": rule.name}
+                for rule in self.unit_result_wage_rule_ids
+            ],
+            "required_period_start": fields.Date.to_string(period_start),
+            "required_period_end": fields.Date.to_string(period_end),
+            "source_period_start": fields.Date.to_string(period_start),
+            "source_period_end": fields.Date.to_string(period_end),
+            "observed_period_start": fields.Date.to_string(period_start),
+            "observed_period_end": fields.Date.to_string(period_end),
+            "observation_months": period["observation_months"],
+            "source_payslips": source_payslips,
+            "source_total": source_total,
+            "monthly_wage": monthly_wage,
+            "currency": currency.name,
+        }
+        return monthly_wage, source_values
+
     def _l10n_id_thr_hourly_source_values(self):
         self.ensure_one()
         if not self.env.user.has_group("hr.group_hr_manager"):
@@ -514,6 +731,8 @@ class L10nIdPayrollThrWageReview(models.Model):
         self.ensure_one()
         if self.wage_basis_method == "daily_average":
             return self._l10n_id_thr_daily_source_values()
+        if self.wage_basis_method == "unit_result_average":
+            return self._l10n_id_thr_unit_result_source_values()
         if self.wage_basis_method == "hourly_part_time":
             return self._l10n_id_thr_hourly_source_values()
         contract = self.contract_id
