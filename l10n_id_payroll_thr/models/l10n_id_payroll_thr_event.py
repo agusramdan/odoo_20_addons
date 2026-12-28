@@ -83,9 +83,12 @@ class L10nIdPayrollThrEvent(models.Model):
                 raise ValidationError(
                     self.env._("The holiday year must match the occurrence date year.")
                 )
-            if event.payment_deadline > event.event_date:
+            if event.payment_deadline > event.event_date - timedelta(days=7):
                 raise ValidationError(
-                    self.env._("The THR payment deadline cannot be after the holiday.")
+                    self.env._(
+                        "The THR payment deadline must be at least seven days before "
+                        "the holiday."
+                    )
                 )
 
     def write(self, values):

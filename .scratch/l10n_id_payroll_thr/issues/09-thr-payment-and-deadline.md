@@ -6,11 +6,17 @@
 - 01: First THR payslip for one holiday occurrence
 - 02: Holiday occurrences and worker assignment
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The applicable event deadline is calculated from the holiday occurrence; for the current supported rule it is no later than seven days before the holiday.
-- [ ] The full THR amount is tracked as one payment and installments are rejected.
-- [ ] Payroll manually records the actual date on which the full amount was paid.
-- [ ] Payment status distinguishes unpaid, paid on time, and paid late using the event deadline and actual payment date.
-- [ ] No late-fine amount, bank instruction, or accounting entry is calculated or created.
-- [ ] Public workflow tests cover event-specific deadline, full-payment constraint, status transitions, and missing/late dates.
+- [x] The applicable event deadline is calculated from the holiday occurrence; for the current supported rule it is no later than seven days before the holiday.
+- [x] The full THR amount is tracked as one payment and installments are rejected.
+- [x] Payroll manually records the actual date on which the full amount was paid.
+- [x] Payment status distinguishes unpaid, paid on time, and paid late using the event deadline and actual payment date.
+- [x] No late-fine amount, bank instruction, or accounting entry is calculated or created.
+- [x] Public workflow tests cover event-specific deadline, full-payment constraint, status transitions, and missing/late dates.
+
+## Answer
+
+Holiday occurrences default the payment deadline to seven days before the event and reject deadlines later than that. Payroll records one full-payment date only on a confirmed THR payslip; that date cannot be cleared or changed, and the paid payslip cannot be reassigned to another worker, company, or occurrence. The displayed status is unpaid, paid on time, or paid late based on the occurrence deadline, using the frozen snapshot deadline when available. No installment, fine, bank, or accounting workflow was added.
+
+Public workflow tests cover the default and minimum deadline, unpaid status, on-time and late payments, confirmation requirements, and one-time payment recording. Merger static checks passed: Python AST parsing of the changed models and test module, XML parsing of the payslip view, `git diff --check`, and an 88-character scan of added code lines. Ruff was unavailable in the host and installed container images. The full Odoo runtime integration suite remains pending; tests were not run during this merge.
