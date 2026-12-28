@@ -1,0 +1,13 @@
+id,name,model_id/id,group_id/id,operation,domain
+access_thr_event_payroll_user,THR event: payroll user,model_l10n_id_payroll_thr_event,payroll.group_payroll_user,crud,
+access_thr_event_payroll_manager,THR event: payroll manager,model_l10n_id_payroll_thr_event,payroll.group_payroll_manager,crud,
+access_thr_event_hr_manager,THR event: HR manager,model_l10n_id_payroll_thr_event,hr.group_hr_manager,crud,
+restriction_thr_event_company,THR event: allowed company,model_l10n_id_payroll_thr_event,,crud,"[('company_id', 'in', company_ids)]"
+access_thr_wage_review_payroll_user,THR wage review: payroll user,model_l10n_id_payroll_thr_wage_review,payroll.group_payroll_user,crud,
+access_thr_wage_review_payroll_manager,THR wage review: payroll manager,model_l10n_id_payroll_thr_wage_review,payroll.group_payroll_manager,crud,
+access_thr_wage_review_hr_manager,THR wage review: HR manager,model_l10n_id_payroll_thr_wage_review,hr.group_hr_manager,crud,
+restriction_thr_wage_review_employee,THR wage review: accessible employee and company,model_l10n_id_payroll_thr_wage_review,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('contract_id', 'access', 'read')]"
+access_thr_snapshot_payroll_user,THR snapshot: payroll user,model_l10n_id_payroll_thr_calculation_snapshot,payroll.group_payroll_user,cr,
+access_thr_snapshot_payroll_manager,THR snapshot: payroll manager,model_l10n_id_payroll_thr_calculation_snapshot,payroll.group_payroll_manager,cr,
+access_thr_snapshot_hr_manager,THR snapshot: HR manager,model_l10n_id_payroll_thr_calculation_snapshot,hr.group_hr_manager,cr,
+restriction_thr_snapshot_payslip,THR snapshot: accessible payslip and company,model_l10n_id_payroll_thr_calculation_snapshot,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('payslip_id', 'access', 'read')]"

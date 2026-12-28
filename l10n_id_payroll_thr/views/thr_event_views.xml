@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="thr_event_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.thr.event.list</field>
+        <field name="model">l10n.id.payroll.thr.event</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name" />
+                <field name="event_date" />
+                <field name="company_id" groups="base.group_multi_company" />
+            </list>
+        </field>
+    </record>
+    <record id="thr_event_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.thr.event.form</field>
+        <field name="model">l10n.id.payroll.thr.event</field>
+        <field name="arch" type="xml">
+            <form string="THR Holiday Occurrence">
+                <sheet>
+                    <group>
+                        <field name="name" />
+                        <field name="event_date" />
+                        <field name="company_id" groups="base.group_multi_company" />
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="thr_event_action" model="ir.actions.act_window">
+        <field name="name">Holiday Occurrences</field>
+        <field name="res_model">l10n.id.payroll.thr.event</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem
+        id="thr_event_menu"
+        name="THR Holiday Occurrences"
+        parent="payroll.payroll_menu_root"
+        action="thr_event_action"
+        sequence="70"
+        groups="payroll.group_payroll_user"
+    />
+</odoo>
