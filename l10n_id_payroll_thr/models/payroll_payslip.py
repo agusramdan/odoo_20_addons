@@ -126,6 +126,76 @@ class PayrollPayslip(models.Model):
             ),
         }
 
+    def _l10n_id_thr_policy_for_calculation(self):
+        self.ensure_one()
+        event_date = self.l10n_id_thr_event_id.event_date
+        Policy = self.env["l10n.id.payroll.thr.employer.policy"]
+        domain = (
+            fields.Domain("company_id", "=", self.company_id.id)
+            & fields.Domain("active", "=", True)
+            & fields.Domain("effective_from", "<=", event_date)
+            & (
+                fields.Domain("effective_to", "=", False)
+                | fields.Domain("effective_to", ">=", event_date)
+            )
+            & (
+                fields.Domain("contract_id", "=", False)
+                | fields.Domain("contract_id", "=", self.contract_id.id)
+            )
+        )
+        candidates = Policy.search(domain)
+        contract_policies = candidates.filtered(
+            lambda policy: policy.contract_id == self.contract_id
+        )
+        applicable = contract_policies or candidates.filtered(
+            lambda policy: not policy.contract_id
+        )
+        if not applicable:
+            raise UserError(
+                self.env._(
+                    "No active THR employer policy covers this holiday date. "
+                    "Review a statutory or more-generous policy first."
+                )
+            )
+        if len(applicable) != 1:
+            raise UserError(
+                self.env._(
+                    "Several THR employer policies apply to this contract and "
+                    "holiday date. Resolve overlapping policies before calculation."
+                )
+            )
+        policy = applicable
+        if policy.state != "reviewed":
+            raise UserError(
+                self.env._(
+                    "Review the effective THR employer policy before calculation."
+                )
+            )
+        return policy
+
+    def _l10n_id_thr_calculation_details(self):
+        self.ensure_one()
+        policy = self._l10n_id_thr_policy_for_calculation()
+        service_months = min(
+            self._l10n_id_thr_service_values()["completed_service_months"], 12
+        )
+        service_ratio = service_months / 12
+        currency = self.company_id.currency_id
+        statutory_amount = currency.round(
+            self.l10n_id_thr_wage_review_id.monthly_wage * service_ratio
+        )
+        policy_amount = currency.round(policy.monthly_thr_amount * service_ratio)
+        return {
+            "policy": policy,
+            "statutory_amount": statutory_amount,
+            "policy_amount": policy_amount,
+            "result_amount": max(statutory_amount, policy_amount),
+        }
+
+    def _l10n_id_thr_result_amount(self):
+        self.ensure_one()
+        return self._l10n_id_thr_calculation_details()["result_amount"]
+
     def _l10n_id_thr_check_active_pairs(self, pairs, excluded_ids=()):
         pairs = [
             (event_id, employee_id)
@@ -319,6 +389,7 @@ class PayrollPayslip(models.Model):
                     "Review the monthly THR wage basis before confirming the payslip."
                 )
             )
+        self._l10n_id_thr_policy_for_calculation()
         if not (self.date_from <= event.event_date <= self.date_to):
             raise ValidationError(
                 self.env._(
@@ -360,6 +431,8 @@ class PayrollPayslip(models.Model):
             event = payslip.l10n_id_thr_event_id
             assignment = payslip.l10n_id_thr_assignment_id
             review = payslip.l10n_id_thr_wage_review_id
+            calculation_details = payslip._l10n_id_thr_calculation_details()
+            policy = calculation_details["policy"]
             payslip.env["l10n.id.payroll.thr.calculation.snapshot"].with_context(
                 _l10n_id_thr_snapshot_create_token=_SNAPSHOT_CREATE_TOKEN
             ).create(
@@ -386,7 +459,21 @@ class PayrollPayslip(models.Model):
                     "contract_id": payslip.contract_id.id,
                     "company_id": payslip.company_id.id,
                     "wage_review_id": review.id,
+                    "wage_reviewed_by_id": review.reviewed_by_id.id,
+                    "wage_reviewed_at": review.reviewed_at,
                     "monthly_wage": review.monthly_wage,
+                    "wage_basis_method": review.wage_basis_method,
+                    "wage_source_values": review.source_values,
+                    "policy_id": policy.id,
+                    "policy_name": policy.name,
+                    "policy_source_type": policy.source_type,
+                    "policy_source_reference": policy.source_reference,
+                    "policy_version": policy.version,
+                    "policy_reviewed_by_id": policy.reviewed_by_id.id,
+                    "policy_reviewed_at": policy.reviewed_at,
+                    "policy_effective_from": policy.effective_from,
+                    "policy_effective_to": policy.effective_to,
+                    "policy_monthly_thr_amount": policy.monthly_thr_amount,
                     "contract_type": service_details["contract_type"],
                     "contract_start_date": service_details["contract_start_date"],
                     "contract_end_date": service_details["contract_end_date"],
@@ -396,7 +483,9 @@ class PayrollPayslip(models.Model):
                     "completed_service_months": service_details[
                         "completed_service_months"
                     ],
-                    "formula_version": "thr-service-month-v2",
+                    "statutory_amount": calculation_details["statutory_amount"],
+                    "policy_amount": calculation_details["policy_amount"],
+                    "formula_version": "thr-service-policy-v3",
                     "result_amount": result_lines.total,
                     "created_by_id": self.env.user.id,
                     "confirmed_at": fields.Datetime.now(),
