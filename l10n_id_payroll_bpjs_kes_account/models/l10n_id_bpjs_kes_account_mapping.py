@@ -20,10 +20,18 @@ class L10nIdBpjsKesAccountMapping(models.Model):
         domain=[("l10n_id_bpjs_kes_result_kind", "!=", False)],
     )
     debit_account_id = fields.Many2one(
-        "account.account", string="Debit Account", required=True, ondelete="restrict", check_company=True
+        "account.account",
+        string="Debit Account",
+        required=True,
+        ondelete="restrict",
+        check_company=True,
     )
     credit_account_id = fields.Many2one(
-        "account.account", string="Credit Account", required=True, ondelete="restrict", check_company=True
+        "account.account",
+        string="Credit Account",
+        required=True,
+        ondelete="restrict",
+        check_company=True,
     )
 
     _one_mapping_per_company_rule = models.UniqueIndex(
@@ -31,11 +39,17 @@ class L10nIdBpjsKesAccountMapping(models.Model):
         "A BPJS salary rule can have only one account mapping per company.",
     )
 
-    @api.constrains("company_id", "salary_rule_id", "debit_account_id", "credit_account_id")
+    @api.constrains(
+        "company_id", "salary_rule_id", "debit_account_id", "credit_account_id"
+    )
     def _check_bpjs_rule_company_accounts(self):
         for mapping in self:
             rule_company = mapping.salary_rule_id.company_id
             if not mapping.salary_rule_id.l10n_id_bpjs_kes_result_kind:
-                raise ValidationError(self.env._("Select a BPJS Kesehatan salary rule."))
+                raise ValidationError(
+                    self.env._("Select a BPJS Kesehatan salary rule.")
+                )
             if rule_company and rule_company != mapping.company_id:
-                raise ValidationError(self.env._("The BPJS salary rule belongs to another company."))
+                raise ValidationError(
+                    self.env._("The BPJS salary rule belongs to another company.")
+                )
