@@ -14,8 +14,8 @@
         <field name="condition_select">python</field>
         <field name="condition_python">result = bool(payslip.l10n_id_thr_event_id and payslip.l10n_id_thr_wage_review_id and payslip.l10n_id_thr_wage_review_id.state == 'reviewed')</field>
         <field name="amount_select">code</field>
-        <field name="amount_python_compute">result = payslip.l10n_id_thr_wage_review_id.monthly_wage</field>
+        <field name="amount_python_compute">result = payslip._l10n_id_thr_result_amount()</field>
         <field name="l10n_id_thr_result_kind">thr_amount</field>
-        <field name="note">One monthly wage basis for the first full-service THR workflow. Include this rule only in a separate THR payslip structure.</field>
+        <field name="note">Uses the reviewed monthly wage basis and the effective reviewed THR employer policy. Include this rule only in a separate THR payslip structure.</field>
     </record>
 </odoo>
