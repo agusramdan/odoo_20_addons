@@ -1,0 +1,17 @@
+[project]
+name = "odoo-addons-l10n-id-payroll"
+version = "20.0.20261227.0"
+dependencies = [
+    "odoo-addon-l10n_id_payroll==20.0.*",
+    "odoo-addon-l10n_id_payroll_bpjs_kes==20.0.*",
+    "odoo-addon-l10n_id_payroll_bpjs_kes_account==20.0.*",
+    "odoo-addon-l10n_id_payroll_bpjs_ket==20.0.*",
+    "odoo-addon-l10n_id_payroll_pph21==20.0.*",
+    "odoo-addon-l10n_id_payroll_pph21_bpjs_kes==20.0.*",
+    "odoo-addon-l10n_id_payroll_pph21_bpjs_ket==20.0.*",
+]
+classifiers = [
+    "Programming Language :: Python",
+    "Framework :: Odoo",
+    "Framework :: Odoo :: 20.0",
+]
