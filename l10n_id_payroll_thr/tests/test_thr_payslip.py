@@ -1,0 +1,157 @@
+from datetime import date
+
+from odoo import Command
+from odoo.exceptions import UserError, ValidationError
+from odoo.tests import Form, tagged
+
+from odoo.addons.base.tests.common import BaseCommon
+
+
+@tagged("-at_install", "post_install")
+class TestThrPayslip(BaseCommon):
+    _test_user_groups = (
+        "base.group_user",
+        "base.group_system",
+        "hr.group_hr_manager",
+        "payroll.group_payroll_manager",
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.company = self.env.company
+        idr = self.env.ref("base.IDR")
+        idr.sudo().rounding = 1.0
+        self.company.sudo().currency_id = idr
+
+        self.employee = self.env["hr.employee"].create(
+            {"name": "THR Monthly Employee", "company_id": self.company.id}
+        )
+        self.contract = self.employee.version_id
+        self.contract.write(
+            {
+                "contract_date_start": date(2025, 1, 1),
+                "contract_date_end": False,
+                "wage": 10_000_000,
+            }
+        )
+        with Form(
+            self.env["l10n.id.payroll.thr.event"].with_company(self.company)
+        ) as event_form:
+            event_form.name = "THR Test Holiday"
+            event_form.event_date = date(2026, 12, 25)
+            event = event_form.save()
+        self.event = event
+
+        with Form(
+            self.env["l10n.id.payroll.thr.wage.review"].with_company(self.company)
+        ) as review_form:
+            review_form.employee_id = self.employee
+            review_form.contract_id = self.contract
+            review_form.monthly_wage = 10_000_000
+            review = review_form.save()
+        review.action_review()
+        self.wage_review = review
+
+        self.structure = (
+            self.env["payroll.structure"].with_company(self.company).create(
+                {
+                    "name": "THR Test Structure",
+                    "code": "THR_TEST",
+                    "company_id": self.company.id,
+                    "rule_ids": [
+                        Command.set(
+                            [self.env.ref("l10n_id_payroll_thr.salary_rule_thr").id]
+                        )
+                    ],
+                }
+            )
+        )
+        self.contract.write({"payroll_struct_id": self.structure.id})
+
+    def _make_payslip(self, event=None):
+        event = event or self.event
+        return self.env["payroll.payslip"].with_company(self.company).create(
+            {
+                "name": "THR December 2026",
+                "employee_id": self.employee.id,
+                "contract_id": self.contract.id,
+                "struct_id": self.structure.id,
+                "company_id": self.company.id,
+                "date_from": date(2026, 12, 1),
+                "date_to": date(2026, 12, 31),
+                "l10n_id_thr_event_id": event.id,
+                "l10n_id_thr_wage_review_id": self.wage_review.id,
+            }
+        )
+
+    def test_confirmation_creates_one_thr_payslip_and_frozen_snapshot(self):
+        payslip = self._make_payslip()
+        payslip.action_payslip_done()
+
+        thr_line = payslip.line_ids.filtered(
+            lambda line: line.salary_rule_id.l10n_id_thr_result_kind == "thr_amount"
+        )
+        self.assertEqual(payslip.state, "done")
+        self.assertEqual(len(thr_line), 1)
+        self.assertEqual(thr_line.total, 10_000_000)
+        self.assertEqual(payslip.company_id.currency_id.name, "IDR")
+
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(len(snapshot), 1)
+        self.assertEqual(snapshot.event_id, self.event)
+        self.assertEqual(snapshot.event_name, self.event.name)
+        self.assertEqual(snapshot.event_date, self.event.event_date)
+        self.assertEqual(snapshot.employee_id, self.employee)
+        self.assertEqual(snapshot.contract_id, self.contract)
+        self.assertEqual(snapshot.company_id, self.company)
+        self.assertEqual(snapshot.wage_review_id, self.wage_review)
+        self.assertEqual(snapshot.monthly_wage, 10_000_000)
+        self.assertGreaterEqual(snapshot.completed_service_months, 12)
+        self.assertEqual(snapshot.result_amount, 10_000_000)
+        self.assertEqual(snapshot.formula_version, "thr-monthly-v1")
+
+        with self.assertRaises(UserError):
+            snapshot.write({"result_amount": 1})
+
+    def test_second_active_payslip_for_employee_and_event_is_rejected(self):
+        payslip = self._make_payslip()
+        payslip.action_payslip_done()
+
+        with self.assertRaises(ValidationError):
+            self._make_payslip()
+
+    def test_less_than_twelve_completed_service_months_cannot_be_confirmed(self):
+        self.contract.write({"contract_date_start": date(2026, 1, 1)})
+        payslip = self._make_payslip()
+
+        with self.assertRaises(UserError):
+            payslip.action_payslip_done()
+
+        self.assertEqual(payslip.state, "draft")
+        self.assertFalse(payslip.l10n_id_thr_snapshot_ids)
+
+    def test_non_idr_company_cannot_confirm_thr(self):
+        eur = self.env.ref("base.EUR")
+        self.company.sudo().currency_id = eur
+        payslip = self._make_payslip()
+
+        with self.assertRaises(UserError):
+            payslip.action_payslip_done()
+
+        self.assertEqual(payslip.state, "draft")
+        self.assertFalse(payslip.l10n_id_thr_snapshot_ids)
+
+    def test_payslip_cannot_use_another_companys_holiday(self):
+        other_company = self.env["res.company"].create(
+            {"name": "Other THR Company", "currency_id": self.env.ref("base.IDR").id}
+        )
+        other_event = self.env["l10n.id.payroll.thr.event"].sudo().create(
+            {
+                "name": "Other Company Holiday",
+                "event_date": date(2026, 12, 25),
+                "company_id": other_company.id,
+            }
+        )
+
+        with self.assertRaises(ValidationError):
+            self._make_payslip(event=other_event)

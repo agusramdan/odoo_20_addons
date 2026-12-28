@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="rule_thr_event_company" model="ir.rule">
+        <field name="name">THR holiday occurrence company access</field>
+        <field name="model_id" ref="model_l10n_id_payroll_thr_event" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_thr_wage_review_company" model="ir.rule">
+        <field name="name">THR wage review company access</field>
+        <field name="model_id" ref="model_l10n_id_payroll_thr_wage_review" />
+        <field name="domain_force">[('company_id', 'in', company_ids), ('employee_id', 'access', 'read')]</field>
+    </record>
+    <record id="rule_thr_snapshot_company" model="ir.rule">
+        <field name="name">THR calculation snapshot company access</field>
+        <field name="model_id" ref="model_l10n_id_payroll_thr_calculation_snapshot" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>
