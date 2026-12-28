@@ -1,5 +1,6 @@
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from odoo.fields import Domain
 
 _ASSIGNMENT_REVIEW_WRITE_TOKEN = object()
 
@@ -91,7 +92,54 @@ class L10nIdPayrollThrAssignment(models.Model):
                     "Create a draft worker assignment and review it explicitly."
                 )
             )
+        self._check_unique_event_employee(
+            [
+                (values.get("event_id"), values.get("employee_id"))
+                for values in vals_list
+            ]
+        )
         return vals_list
+
+    @api.model
+    def _check_unique_event_employee(self, pairs, exclude_ids=None):
+        pairs = [
+            (
+                event_id.id if hasattr(event_id, "id") else event_id,
+                employee_id.id if hasattr(employee_id, "id") else employee_id,
+            )
+            for event_id, employee_id in pairs
+            if event_id and employee_id
+        ]
+        if not pairs:
+            return
+
+        unique_pairs = set(pairs)
+        if len(unique_pairs) != len(pairs):
+            raise ValidationError(
+                self.env._(
+                    "A worker can only have one assignment for a holiday occurrence."
+                )
+            )
+
+        domain = Domain.OR(
+            [
+                [("event_id", "=", event_id), ("employee_id", "=", employee_id)]
+                for event_id, employee_id in pairs
+            ]
+        )
+        if exclude_ids:
+            domain = Domain.AND([domain, [("id", "not in", exclude_ids)]])
+        assignments = self.sudo().search(domain)
+        occupied_pairs = {
+            (assignment.event_id.id, assignment.employee_id.id)
+            for assignment in assignments
+        }
+        if unique_pairs & occupied_pairs:
+            raise ValidationError(
+                self.env._(
+                    "A worker can only have one assignment for a holiday occurrence."
+                )
+            )
 
     def write(self, values):
         has_review_token = (
@@ -116,6 +164,17 @@ class L10nIdPayrollThrAssignment(models.Model):
                     "Reviewed worker assignments are frozen. Review the assignment "
                     "again after its holiday occurrence changes."
                 )
+            )
+        if {"event_id", "employee_id"}.intersection(values):
+            self._check_unique_event_employee(
+                [
+                    (
+                        values.get("event_id", assignment.event_id.id),
+                        values.get("employee_id", assignment.employee_id.id),
+                    )
+                    for assignment in self
+                ],
+                exclude_ids=self.ids,
             )
         return super().write(values)
 
