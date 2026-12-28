@@ -1,3 +1,7 @@
+from datetime import timedelta
+
+from dateutil.relativedelta import relativedelta
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
@@ -6,7 +10,7 @@ _REVIEW_WRITE_TOKEN = object()
 
 class L10nIdPayrollThrWageReview(models.Model):
     _name = "l10n.id.payroll.thr.wage.review"
-    _description = "Reviewed Monthly THR Wage Basis"
+    _description = "Reviewed THR Wage Basis"
     _order = "id desc"
 
     name = fields.Char(compute="_compute_name")
@@ -23,6 +27,13 @@ class L10nIdPayrollThrWageReview(models.Model):
         index=True,
         ondelete="restrict",
     )
+    event_id = fields.Many2one(
+        "l10n.id.payroll.thr.event",
+        string="THR Holiday Occurrence",
+        index=True,
+        ondelete="restrict",
+        copy=False,
+    )
     currency_id = fields.Many2one(
         related="company_id.currency_id", readonly=True, related_sudo=False
     )
@@ -30,6 +41,7 @@ class L10nIdPayrollThrWageReview(models.Model):
         [
             ("monthly_without_allowances", "Monthly Wages Without Allowances"),
             ("basic_plus_fixed_allowances", "Basic Wages Plus Fixed Allowances"),
+            ("daily_average", "Daily Wages Averaged Over Service Period"),
         ],
         required=True,
         default="monthly_without_allowances",
@@ -43,6 +55,38 @@ class L10nIdPayrollThrWageReview(models.Model):
         groups="hr.group_hr_manager",
         copy=False,
     )
+    daily_history_source = fields.Selection(
+        [
+            ("confirmed_payslips", "Confirmed Payslips"),
+            ("manual", "Manual Historical Basis"),
+        ],
+        required=True,
+        default="confirmed_payslips",
+        copy=False,
+    )
+    daily_wage_rule_ids = fields.Many2many(
+        "payroll.salary.rule",
+        relation="l10n_id_thr_daily_wage_rule_rel",
+        column1="wage_review_id",
+        column2="salary_rule_id",
+        string="Daily Wage Salary Rules",
+        groups="hr.group_hr_manager",
+        copy=False,
+    )
+    manual_monthly_wage = fields.Monetary(
+        string="Reviewed Historical Monthly Average",
+        currency_field="currency_id",
+        groups="hr.group_hr_manager",
+        copy=False,
+    )
+    manual_period_start = fields.Date(
+        string="Observed Period Start", groups="hr.group_hr_manager", copy=False
+    )
+    manual_period_end = fields.Date(
+        string="Observed Period End", groups="hr.group_hr_manager", copy=False
+    )
+    manual_reason = fields.Text(groups="hr.group_hr_manager", copy=False)
+    manual_evidence = fields.Text(groups="hr.group_hr_manager", copy=False)
     fixed_allowance_mapping_reviewed = fields.Boolean(
         string="I reviewed the fixed allowance mapping",
         groups="hr.group_hr_manager",
@@ -69,7 +113,7 @@ class L10nIdPayrollThrWageReview(models.Model):
     def _compute_name(self):
         for review in self:
             review.name = self.env._(
-                "%(employee)s · %(wage)s monthly THR basis",
+                "%(employee)s · %(wage)s THR wage basis",
                 employee=review.employee_id.name or "New",
                 wage=review.monthly_wage,
             )
@@ -78,6 +122,8 @@ class L10nIdPayrollThrWageReview(models.Model):
         "employee_id",
         "contract_id",
         "company_id",
+        "event_id",
+        "wage_basis_method",
         "included_fixed_allowance_ids",
     )
     def _check_employee_contract_company(self):
@@ -93,6 +139,26 @@ class L10nIdPayrollThrWageReview(models.Model):
                 raise ValidationError(
                     self.env._(
                         "The contract and employee must belong to the review company."
+                    )
+                )
+            if review.wage_basis_method == "daily_average":
+                if not review.event_id:
+                    raise ValidationError(
+                        self.env._(
+                            "Select the THR occurrence for a daily wage history review."
+                        )
+                    )
+                if review.event_id.company_id != review.company_id:
+                    raise ValidationError(
+                        self.env._(
+                            "The daily wage review event must belong to the review "
+                            "company."
+                        )
+                    )
+            elif review.event_id:
+                raise ValidationError(
+                    self.env._(
+                        "Only a daily wage review can be linked to a THR occurrence."
                     )
                 )
             if (
@@ -146,8 +212,228 @@ class L10nIdPayrollThrWageReview(models.Model):
             )
         return super().write(values)
 
+    def _l10n_id_thr_daily_observation_period(self):
+        self.ensure_one()
+        event = self.event_id
+        contract_start = self.contract_id.contract_date_start
+        event_date = event.event_date
+        if event.state != "reviewed":
+            raise UserError(
+                self.env._(
+                    "Review the holiday occurrence before reviewing daily wage history."
+                )
+            )
+        if not contract_start or event_date <= contract_start:
+            raise ValidationError(
+                self.env._(
+                    "The contract must start before the THR event to review daily "
+                    "wage history."
+                )
+            )
+
+        service_months = (event_date.year - contract_start.year) * 12
+        service_months += event_date.month - contract_start.month
+        if contract_start + relativedelta(months=service_months) > event_date:
+            service_months -= 1
+        service_months = max(service_months, 0)
+        if service_months < 1:
+            raise ValidationError(
+                self.env._(
+                    "A daily wage basis needs at least one completed service month."
+                )
+            )
+
+        legal_period_start = max(
+            contract_start, event_date - relativedelta(months=12)
+        )
+        legal_period_end = event_date - timedelta(days=1)
+        event_month_start = event_date.replace(day=1)
+        source_period_start = (
+            event_month_start - relativedelta(months=12)
+            if service_months >= 12
+            else contract_start.replace(day=1)
+        )
+        source_period_end = event_month_start - timedelta(days=1)
+        if source_period_end < source_period_start:
+            raise ValidationError(
+                self.env._("The daily wage observation period is empty.")
+            )
+        observation_months = (source_period_end.year - source_period_start.year) * 12
+        observation_months += source_period_end.month - source_period_start.month + 1
+        return {
+            "event": event,
+            "event_date": event_date,
+            "event_revision": event.revision,
+            "completed_service_months": service_months,
+            "legal_period_start": legal_period_start,
+            "legal_period_end": legal_period_end,
+            "source_period_start": source_period_start,
+            "source_period_end": source_period_end,
+            "observation_months": observation_months,
+        }
+
+    def _l10n_id_thr_daily_source_values(self):
+        self.ensure_one()
+        if not self.env.user.has_group("hr.group_hr_manager"):
+            raise UserError(
+                self.env._("An HR Manager must review daily wage history.")
+            )
+        period = self._l10n_id_thr_daily_observation_period()
+        currency = self.company_id.currency_id
+        period_start = period["source_period_start"]
+        period_end = period["source_period_end"]
+        if self.daily_history_source == "manual":
+            if self.daily_wage_rule_ids:
+                raise ValidationError(
+                    self.env._(
+                        "Remove daily wage salary rules when using a manual historical "
+                        "basis."
+                    )
+                )
+            if (
+                self.manual_monthly_wage <= 0
+                or self.manual_period_start != period_start
+                or self.manual_period_end != period_end
+                or not (self.manual_reason or "").strip()
+                or not (self.manual_evidence or "").strip()
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "A manual daily wage basis needs a positive monthly average, "
+                        "the full observed period, a reason, and evidence."
+                    )
+                )
+            monthly_wage = currency.round(self.manual_monthly_wage)
+            source_values = {
+                "method": "daily_average",
+                "source": "manual",
+                "event_id": self.event_id.id,
+                "event_revision": period["event_revision"],
+                "contract_version_id": self.contract_id.id,
+                "legal_service_period_start": fields.Date.to_string(
+                    period["legal_period_start"]
+                ),
+                "legal_service_period_end": fields.Date.to_string(
+                    period["legal_period_end"]
+                ),
+                "source_period_start": fields.Date.to_string(period_start),
+                "source_period_end": fields.Date.to_string(period_end),
+                "observed_period_start": fields.Date.to_string(period_start),
+                "observed_period_end": fields.Date.to_string(period_end),
+                "completed_service_months": period["completed_service_months"],
+                "observation_months": period["observation_months"],
+                "monthly_wage": monthly_wage,
+                "reason": self.manual_reason.strip(),
+                "evidence": self.manual_evidence.strip(),
+                "currency": currency.name,
+            }
+            return monthly_wage, source_values
+
+        if not self.daily_wage_rule_ids:
+            raise ValidationError(
+                self.env._(
+                    "Select the salary rules that contain the daily wage history."
+                )
+            )
+        payslips = self.env["payroll.payslip"].search_fetch(
+            [
+                ("employee_id", "=", self.employee_id.id),
+                ("company_id", "=", self.company_id.id),
+                ("state", "=", "done"),
+                ("l10n_id_thr_event_id", "=", False),
+                ("date_from", "<=", period_end),
+                ("date_to", ">=", period_start),
+            ],
+            ["date_from", "date_to", "line_ids"],
+            order="date_from, date_to, id",
+        )
+        source_payslips = []
+        covered_until = period_start
+        for payslip in payslips:
+            if payslip.date_from < period_start or payslip.date_to > period_end:
+                raise UserError(
+                    self.env._(
+                        "A confirmed payslip period crosses the daily wage observation "
+                        "boundary. Use a reviewed manual historical basis."
+                    )
+                )
+            if payslip.date_from < covered_until:
+                raise UserError(
+                    self.env._(
+                        "Confirmed daily wage history has overlapping payslip periods. "
+                        "Use a reviewed manual historical basis."
+                    )
+                )
+            if payslip.date_from > covered_until:
+                raise UserError(
+                    self.env._(
+                        "Confirmed daily wage history has a missing period. Use a "
+                        "reviewed manual historical basis instead of treating it as "
+                        "zero."
+                    )
+                )
+            wage_lines = payslip.line_ids.filtered(
+                lambda line: line.salary_rule_id in self.daily_wage_rule_ids
+            )
+            line_values = [
+                {
+                    "line_id": line.id,
+                    "salary_rule_id": line.salary_rule_id.id,
+                    "salary_rule_name": line.salary_rule_id.name,
+                    "amount": line.total,
+                }
+                for line in wage_lines
+            ]
+            source_payslips.append(
+                {
+                    "payslip_id": payslip.id,
+                    "date_from": fields.Date.to_string(payslip.date_from),
+                    "date_to": fields.Date.to_string(payslip.date_to),
+                    "wage_lines": line_values,
+                    "amount": sum(line["amount"] for line in line_values),
+                }
+            )
+            covered_until = payslip.date_to + timedelta(days=1)
+        if covered_until <= period_end:
+            raise UserError(
+                self.env._(
+                    "Confirmed daily wage history does not cover the full observation "
+                    "period. Use a reviewed manual historical basis instead of "
+                    "treating missing periods as zero."
+                )
+            )
+        source_total = sum(source["amount"] for source in source_payslips)
+        monthly_wage = currency.round(source_total / period["observation_months"])
+        source_values = {
+            "method": "daily_average",
+            "source": "confirmed_payslips",
+            "event_id": self.event_id.id,
+            "event_revision": period["event_revision"],
+            "contract_version_id": self.contract_id.id,
+            "salary_rule_ids": self.daily_wage_rule_ids.ids,
+            "legal_service_period_start": fields.Date.to_string(
+                period["legal_period_start"]
+            ),
+            "legal_service_period_end": fields.Date.to_string(
+                period["legal_period_end"]
+            ),
+            "source_period_start": fields.Date.to_string(period_start),
+            "source_period_end": fields.Date.to_string(period_end),
+            "observed_period_start": fields.Date.to_string(period_start),
+            "observed_period_end": fields.Date.to_string(period_end),
+            "completed_service_months": period["completed_service_months"],
+            "observation_months": period["observation_months"],
+            "source_payslips": source_payslips,
+            "source_total": source_total,
+            "monthly_wage": monthly_wage,
+            "currency": currency.name,
+        }
+        return monthly_wage, source_values
+
     def _l10n_id_thr_source_values(self):
         self.ensure_one()
+        if self.wage_basis_method == "daily_average":
+            return self._l10n_id_thr_daily_source_values()
         contract = self.contract_id
         basic_wage = contract.wage
         if basic_wage <= 0:

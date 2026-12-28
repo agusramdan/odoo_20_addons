@@ -7,6 +7,7 @@
             <list decoration-success="state == 'reviewed'">
                 <field name="employee_id" />
                 <field name="contract_id" />
+                <field name="event_id" optional="hide" />
                 <field name="wage_basis_method" />
                 <field name="monthly_wage" />
                 <field name="state" widget="badge" />
@@ -39,6 +40,55 @@
                         />
                         <field name="company_id" groups="base.group_multi_company" readonly="state == 'reviewed'" />
                         <field name="wage_basis_method" readonly="state == 'reviewed'" />
+                        <field
+                            name="event_id"
+                            domain="[('company_id', '=', company_id), ('state', '=', 'reviewed')]"
+                            invisible="wage_basis_method != 'daily_average'"
+                            readonly="state == 'reviewed'"
+                        />
+                        <field
+                            name="daily_history_source"
+                            invisible="wage_basis_method != 'daily_average'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
+                            name="daily_wage_rule_ids"
+                            widget="many2many_tags"
+                            invisible="wage_basis_method != 'daily_average' or daily_history_source != 'confirmed_payslips'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
+                            name="manual_monthly_wage"
+                            invisible="wage_basis_method != 'daily_average' or daily_history_source != 'manual'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
+                            name="manual_period_start"
+                            invisible="wage_basis_method != 'daily_average' or daily_history_source != 'manual'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
+                            name="manual_period_end"
+                            invisible="wage_basis_method != 'daily_average' or daily_history_source != 'manual'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
+                            name="manual_reason"
+                            invisible="wage_basis_method != 'daily_average' or daily_history_source != 'manual'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
+                            name="manual_evidence"
+                            invisible="wage_basis_method != 'daily_average' or daily_history_source != 'manual'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
                         <field
                             name="included_fixed_allowance_ids"
                             domain="[('version_id', '=', contract_id)]"

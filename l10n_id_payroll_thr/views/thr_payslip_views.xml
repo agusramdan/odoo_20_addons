@@ -18,7 +18,7 @@
                 />
                 <field
                     name="l10n_id_thr_wage_review_id"
-                    domain="[('company_id', '=', company_id), ('employee_id', '=', employee_id), ('contract_id', '=', contract_id), ('state', '=', 'reviewed')]"
+                    domain="[('company_id', '=', company_id), ('employee_id', '=', employee_id), ('contract_id', '=', contract_id), ('state', '=', 'reviewed'), '|', ('wage_basis_method', '!=', 'daily_average'), ('event_id', '=', l10n_id_thr_event_id)]"
                     readonly="state != 'draft'"
                 />
                 <field

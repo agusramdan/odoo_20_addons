@@ -904,6 +904,15 @@ class PayrollPayslip(models.Model):
                         "must belong to the same company and worker."
                     )
                 )
+            if (
+                review.wage_basis_method == "daily_average"
+                and review.event_id != event
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "The daily wage review must use this THR holiday occurrence."
+                    )
+                )
             if assignment and (
                 assignment.event_id != event
                 or assignment.employee_id != payslip.employee_id
@@ -1016,6 +1025,16 @@ class PayrollPayslip(models.Model):
             raise UserError(
                 self.env._(
                     "Review the monthly THR wage basis before confirming the payslip."
+                )
+            )
+        if review.wage_basis_method == "daily_average" and (
+            review.event_id != event
+            or review.source_values.get("event_revision") != event.revision
+        ):
+            raise UserError(
+                self.env._(
+                    "Review the daily wage basis again after the THR occurrence "
+                    "changes."
                 )
             )
         self._l10n_id_thr_policy_for_calculation()
