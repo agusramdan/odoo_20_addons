@@ -1323,7 +1323,7 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(review.state, "draft")
         self.assertFalse(review.monthly_wage)
 
-    def test_daily_wage_history_review_requires_an_hr_manager(self):
+    def test_non_hr_user_cannot_review_daily_wage_history(self):
         review = self._make_daily_wage_review(
             self.event,
             source="manual",
@@ -1337,14 +1337,15 @@ class TestThrPayslip(BaseCommon):
         user = new_test_user(
             self.env,
             login="thr_daily_review_non_hr_user",
-            groups="payroll.group_payroll_user",
+            groups="base.group_user",
             company_id=self.company.id,
             company_ids=[Command.set([self.company.id])],
         )
+        self.assertFalse(user.has_group("hr.group_hr_manager"))
         self.env.invalidate_all()
 
         with self.assertRaisesRegex(UserError, "HR Manager must review daily wage"):
-            review.with_user(user).action_review()
+            review.with_user(user).sudo().action_review()
 
         self.assertEqual(review.state, "draft")
 
