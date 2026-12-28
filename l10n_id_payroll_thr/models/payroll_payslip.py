@@ -140,6 +140,12 @@ class PayrollPayslip(models.Model):
     )
 
     @api.depends(
+        "l10n_id_thr_assignment_id.continued_service_transfer",
+        "l10n_id_thr_assignment_id.needs_review",
+        "l10n_id_thr_assignment_id.reviewed_event_revision",
+        "l10n_id_thr_assignment_id.state",
+        "l10n_id_thr_assignment_id.transfer_prior_service_start_date",
+        "l10n_id_thr_assignment_id.transfer_prior_service_end_date",
         "l10n_id_thr_event_id.event_date",
         "contract_id.contract_date_start",
         "contract_id.contract_date_end",
@@ -191,6 +197,9 @@ class PayrollPayslip(models.Model):
         termination_date = contract.departure_date if contract else False
         contract_type = False
         service_end_date = event.event_date if event else False
+        assignment = self.l10n_id_thr_assignment_id
+        service_start_date = contract_start_date
+        transfer_service_values = {"continued_service_transfer": False}
         if contract:
             contract_type = "pkwt" if contract.fixed_term else "pkwtt"
             if contract.fixed_term:
@@ -204,15 +213,55 @@ class PayrollPayslip(models.Model):
                     service_end_date = min(end_dates)
             elif termination_date and event and termination_date < event.event_date:
                 service_end_date = termination_date
+        if (
+            assignment
+            and assignment.continued_service_transfer
+            and not assignment.needs_review
+        ):
+            service_start_date = assignment.transfer_prior_service_start_date
+            transfer_service_values = {
+                "continued_service_transfer": True,
+                "assignment_id": assignment.id,
+                "event_id": event.id,
+                "event_revision": assignment.reviewed_event_revision,
+                "receiving_company_id": self.company_id.id,
+                "receiving_company_name": self.company_id.name,
+                "current_contract_start_date": fields.Date.to_string(
+                    contract_start_date
+                ),
+                "prior_employer": assignment.transfer_prior_employer,
+                "prior_service_start_date": fields.Date.to_string(
+                    assignment.transfer_prior_service_start_date
+                ),
+                "prior_service_end_date": fields.Date.to_string(
+                    assignment.transfer_prior_service_end_date
+                ),
+                "continuity_evidence": assignment.transfer_continuity_evidence,
+                "prior_thr_paid": assignment.transfer_prior_thr_paid,
+                "prior_thr_payment_date": (
+                    fields.Date.to_string(assignment.transfer_prior_thr_payment_date)
+                    if assignment.transfer_prior_thr_payment_date
+                    else False
+                ),
+                "prior_thr_payment_reference": (
+                    assignment.transfer_prior_thr_payment_reference
+                ),
+                "prior_thr_payment_evidence": (
+                    assignment.transfer_prior_thr_payment_evidence
+                ),
+                "reviewed_by_id": assignment.reviewed_by_id.id,
+                "reviewed_at": fields.Datetime.to_string(assignment.reviewed_at),
+            }
         return {
             "contract_type": contract_type,
             "contract_start_date": contract_start_date,
             "contract_end_date": contract_end_date,
             "termination_date": termination_date,
-            "service_start_date": contract_start_date,
+            "service_start_date": service_start_date,
             "service_end_date": service_end_date,
+            "transfer_service_values": transfer_service_values,
             "completed_service_months": _completed_service_months(
-                contract_start_date, service_end_date
+                service_start_date, service_end_date
             ),
         }
 
@@ -343,6 +392,24 @@ class PayrollPayslip(models.Model):
                 )
             if not event_id:
                 continue
+            assignment_id = values.get("l10n_id_thr_assignment_id")
+            if assignment_id:
+                assignment = self.env[
+                    "l10n.id.payroll.thr.assignment"
+                ].browse(assignment_id)
+                if (
+                    assignment.event_id.id == event_id
+                    and assignment.employee_id.id == employee_id
+                    and assignment.continued_service_transfer
+                    and assignment.transfer_prior_thr_paid
+                ):
+                    raise ValidationError(
+                        self.env._(
+                            "Transfer evidence shows that the prior employer already "
+                            "paid THR for this holiday occurrence. Do not create "
+                            "another entitlement."
+                        )
+                    )
             if values.get("state") != "draft":
                 raise UserError(
                     self.env._(
@@ -1030,6 +1097,28 @@ class PayrollPayslip(models.Model):
                     "details change."
                 )
             )
+        if (
+            assignment.continued_service_transfer
+            and self.contract_id.contract_date_start
+            and (
+                assignment.transfer_prior_service_end_date
+                >= self.contract_id.contract_date_start
+            )
+        ):
+            raise UserError(
+                self.env._(
+                    "The verified prior service period must end before the current "
+                    "company contract starts."
+                )
+            )
+        if assignment.continued_service_transfer and assignment.transfer_prior_thr_paid:
+            raise UserError(
+                self.env._(
+                    "Transfer evidence shows that the prior employer already paid "
+                    "THR for this holiday occurrence. Do not create another "
+                    "entitlement."
+                )
+            )
         review = self.l10n_id_thr_wage_review_id
         if not review or review.state != "reviewed":
             raise UserError(
@@ -1208,12 +1297,21 @@ class PayrollPayslip(models.Model):
                     "termination_date": service_details["termination_date"],
                     "service_start_date": service_details["service_start_date"],
                     "service_end_date": service_details["service_end_date"],
+                    "transfer_service_values": service_details[
+                        "transfer_service_values"
+                    ],
                     "completed_service_months": service_details[
                         "completed_service_months"
                     ],
                     "statutory_amount": calculation_details["statutory_amount"],
                     "policy_amount": calculation_details["policy_amount"],
-                    "formula_version": "thr-service-policy-v3",
+                    "formula_version": (
+                        "thr-service-policy-v4"
+                        if service_details["transfer_service_values"].get(
+                            "continued_service_transfer"
+                        )
+                        else "thr-service-policy-v3"
+                    ),
                     "result_amount": result_lines.total,
                     "created_by_id": self.env.user.id,
                     "confirmed_at": fields.Datetime.now(),

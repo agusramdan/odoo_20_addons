@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from dateutil.relativedelta import relativedelta
 from psycopg2 import IntegrityError
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import Form, tagged
 from odoo.tests.common import new_test_user
@@ -114,6 +114,7 @@ class TestThrPayslip(BaseCommon):
         alternate_date=None,
         agreement_evidence=None,
         user=None,
+        transfer_values=None,
     ):
         company = company or event.company_id
         assignment_model = self.env["l10n.id.payroll.thr.assignment"]
@@ -124,6 +125,33 @@ class TestThrPayslip(BaseCommon):
             assignment_form.event_id = event
             assignment_form.employee_id = employee
             assignment_form.assignment_evidence = "HR verified this assignment."
+            if transfer_values:
+                assignment_form.continued_service_transfer = True
+                assignment_form.transfer_prior_employer = transfer_values[
+                    "prior_employer"
+                ]
+                assignment_form.transfer_prior_service_start_date = transfer_values[
+                    "service_start_date"
+                ]
+                assignment_form.transfer_prior_service_end_date = transfer_values[
+                    "service_end_date"
+                ]
+                assignment_form.transfer_continuity_evidence = transfer_values[
+                    "continuity_evidence"
+                ]
+                assignment_form.transfer_prior_thr_paid = transfer_values.get(
+                    "prior_thr_paid", False
+                )
+                if transfer_values.get("prior_thr_paid"):
+                    assignment_form.transfer_prior_thr_payment_date = (
+                        transfer_values["prior_thr_payment_date"]
+                    )
+                    assignment_form.transfer_prior_thr_payment_reference = (
+                        transfer_values["prior_thr_payment_reference"]
+                    )
+                    assignment_form.transfer_prior_thr_payment_evidence = (
+                        transfer_values["prior_thr_payment_evidence"]
+                    )
             if alternate_date:
                 assignment_form.alternate_date = alternate_date
             if agreement_evidence:
@@ -914,6 +942,97 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(missing_assignment_payslip.state, "draft")
         self.assertFalse(missing_assignment_payslip.l10n_id_thr_snapshot_ids)
 
+    def test_continued_service_transfer_uses_prior_service_and_snapshots_evidence(self):
+        self._set_contract_dates(date(2026, 7, 1))
+        event = self._make_event("THR Transfer Continuity", date(2026, 12, 25))
+        assignment = self._make_assignment(
+            self.employee,
+            event,
+            transfer_values={
+                "prior_employer": "Former Employer Ltd.",
+                "service_start_date": date(2026, 1, 1),
+                "service_end_date": date(2026, 6, 30),
+                "continuity_evidence": "Transfer certificate HR-THR-2026-014.",
+            },
+        )
+        payslip = self._make_payslip(event=event, assignment=assignment)
+
+        payslip.action_payslip_done()
+
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(snapshot.service_start_date, date(2026, 1, 1))
+        self.assertEqual(snapshot.service_end_date, date(2026, 12, 25))
+        self.assertEqual(snapshot.completed_service_months, 11)
+        self.assertEqual(snapshot.result_amount, 9_166_667)
+        self.assertEqual(snapshot.formula_version, "thr-service-policy-v4")
+        self.assertEqual(
+            snapshot.transfer_service_values,
+            {
+                "continued_service_transfer": True,
+                "assignment_id": assignment.id,
+                "event_id": event.id,
+                "event_revision": event.revision,
+                "receiving_company_id": self.company.id,
+                "receiving_company_name": self.company.name,
+                "current_contract_start_date": "2026-07-01",
+                "prior_employer": "Former Employer Ltd.",
+                "prior_service_start_date": "2026-01-01",
+                "prior_service_end_date": "2026-06-30",
+                "continuity_evidence": "Transfer certificate HR-THR-2026-014.",
+                "prior_thr_paid": False,
+                "prior_thr_payment_date": False,
+                "prior_thr_payment_reference": False,
+                "prior_thr_payment_evidence": False,
+                "reviewed_by_id": assignment.reviewed_by_id.id,
+                "reviewed_at": fields.Datetime.to_string(assignment.reviewed_at),
+            },
+        )
+
+    def test_continued_service_transfer_below_one_month_is_ineligible(self):
+        self._set_contract_dates(date(2026, 12, 1))
+        event = self._make_event("THR Short Transfer Service", date(2026, 12, 25))
+        assignment = self._make_assignment(
+            self.employee,
+            event,
+            transfer_values={
+                "prior_employer": "Former Employer Ltd.",
+                "service_start_date": date(2026, 11, 26),
+                "service_end_date": date(2026, 11, 30),
+                "continuity_evidence": "Transfer certificate HR-THR-2026-015.",
+            },
+        )
+        payslip = self._make_payslip(event=event, assignment=assignment)
+
+        with self.assertRaisesRegex(UserError, "complete at least one month"):
+            payslip.action_payslip_done()
+
+        self.assertEqual(payslip.state, "draft")
+        self.assertFalse(payslip.l10n_id_thr_snapshot_ids)
+
+    def test_prior_thr_payment_evidence_prevents_duplicate_entitlement(self):
+        event = self._make_event("THR Already Paid Transfer", date(2026, 12, 25))
+        assignment = self._make_assignment(
+            self.employee,
+            event,
+            transfer_values={
+                "prior_employer": "Former Employer Ltd.",
+                "service_start_date": date(2026, 1, 1),
+                "service_end_date": date(2026, 6, 30),
+                "continuity_evidence": "Transfer certificate HR-THR-2026-016.",
+                "prior_thr_paid": True,
+                "prior_thr_payment_date": date(2026, 12, 10),
+                "prior_thr_payment_reference": "Bukti THR 2026-044.",
+                "prior_thr_payment_evidence": (
+                    "Former employer payment receipt HR-THR-2026-016."
+                ),
+            },
+        )
+
+        with self.assertRaisesRegex(
+            ValidationError, "prior employer already paid THR"
+        ):
+            self._make_payslip(event=event, assignment=assignment)
+
     def test_event_date_is_editable_before_review_and_frozen_after_confirmation(self):
         event = self.event
         assignment = self.assignment
@@ -953,7 +1072,15 @@ class TestThrPayslip(BaseCommon):
             "Other Company Holiday", date(2026, 12, 25), company=other_company
         )
         other_assignment = self._make_assignment(
-            other_employee, other_event, company=other_company
+            other_employee,
+            other_event,
+            company=other_company,
+            transfer_values={
+                "prior_employer": "Former Employer in Other Company Ltd.",
+                "service_start_date": date(2026, 1, 1),
+                "service_end_date": date(2026, 6, 30),
+                "continuity_evidence": "Transfer certificate HR-THR-OTHER-017.",
+            },
         )
         single_company_user = new_test_user(
             self.env,
@@ -986,6 +1113,10 @@ class TestThrPayslip(BaseCommon):
         )
         with self.assertRaises(AccessError):
             single_company_model.browse(other_assignment.id).read(["event_id"])
+        with self.assertRaises(AccessError):
+            single_company_model.browse(other_assignment.id).read(
+                ["transfer_prior_employer"]
+            )
         with self.assertRaises(AccessError):
             single_company_model.browse(other_assignment.id).write(
                 {"assignment_evidence": "Changed by a user outside the company."}

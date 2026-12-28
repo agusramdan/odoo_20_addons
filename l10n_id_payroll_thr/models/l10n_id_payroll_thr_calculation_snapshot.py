@@ -93,6 +93,7 @@ class L10nIdPayrollThrCalculationSnapshot(models.Model):
     termination_date = fields.Date(readonly=True)
     service_start_date = fields.Date(required=True, readonly=True)
     service_end_date = fields.Date(required=True, readonly=True)
+    transfer_service_values = fields.Json(required=True, readonly=True)
     monthly_wage = fields.Monetary(currency_field="currency_id", readonly=True)
     wage_basis_method = fields.Char(required=True, readonly=True)
     wage_source_values = fields.Json(required=True, readonly=True)

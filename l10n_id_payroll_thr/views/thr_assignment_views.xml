@@ -8,6 +8,7 @@
                 <field name="event_id" />
                 <field name="employee_id" />
                 <field name="alternate_date" />
+                <field name="continued_service_transfer" />
                 <field name="state" />
                 <field name="needs_review" />
                 <field name="company_id" groups="base.group_multi_company" />
@@ -44,12 +45,60 @@
                             <field name="employee_id" domain="[('company_id', '=', company_id)]" readonly="state == 'reviewed' and not needs_review" />
                             <field name="company_id" readonly="state == 'reviewed' and not needs_review" />
                             <field name="alternate_date" readonly="state == 'reviewed' and not needs_review" />
+                            <field
+                                name="continued_service_transfer"
+                                readonly="state == 'reviewed' and not needs_review"
+                            />
                         </group>
                         <group>
                             <field name="assignment_evidence" readonly="state == 'reviewed' and not needs_review" />
                             <field name="agreement_evidence" invisible="not alternate_date" readonly="state == 'reviewed' and not needs_review" />
                             <field name="reviewed_by_id" invisible="state != 'reviewed'" />
                             <field name="reviewed_at" invisible="state != 'reviewed'" />
+                        </group>
+                    </group>
+                    <group
+                        string="Continued-Service Transfer"
+                        invisible="not continued_service_transfer"
+                    >
+                        <group>
+                            <field
+                                name="transfer_prior_employer"
+                                readonly="state == 'reviewed' and not needs_review"
+                            />
+                            <field
+                                name="transfer_prior_service_start_date"
+                                readonly="state == 'reviewed' and not needs_review"
+                            />
+                            <field
+                                name="transfer_prior_service_end_date"
+                                readonly="state == 'reviewed' and not needs_review"
+                            />
+                            <field
+                                name="transfer_continuity_evidence"
+                                readonly="state == 'reviewed' and not needs_review"
+                            />
+                        </group>
+                        <group>
+                            <field
+                                name="transfer_prior_thr_paid"
+                                readonly="state == 'reviewed' and not needs_review"
+                            />
+                            <field
+                                name="transfer_prior_thr_payment_date"
+                                invisible="not transfer_prior_thr_paid"
+                                readonly="state == 'reviewed' and not needs_review"
+                            />
+                            <field
+                                name="transfer_prior_thr_payment_reference"
+                                invisible="not transfer_prior_thr_paid"
+                                readonly="state == 'reviewed' and not needs_review"
+                            />
+                            <field
+                                name="transfer_prior_thr_payment_evidence"
+                                invisible="not transfer_prior_thr_paid"
+                                readonly="state == 'reviewed' and not needs_review"
+                            />
                         </group>
                     </group>
                 </sheet>

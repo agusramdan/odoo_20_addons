@@ -36,6 +36,15 @@ class L10nIdPayrollThrAssignment(models.Model):
     alternate_date = fields.Date(copy=False)
     assignment_evidence = fields.Text(copy=False)
     agreement_evidence = fields.Text(copy=False)
+    continued_service_transfer = fields.Boolean(copy=False)
+    transfer_prior_employer = fields.Char(copy=False)
+    transfer_prior_service_start_date = fields.Date(copy=False)
+    transfer_prior_service_end_date = fields.Date(copy=False)
+    transfer_continuity_evidence = fields.Text(copy=False)
+    transfer_prior_thr_paid = fields.Boolean(copy=False)
+    transfer_prior_thr_payment_date = fields.Date(copy=False)
+    transfer_prior_thr_payment_reference = fields.Char(copy=False)
+    transfer_prior_thr_payment_evidence = fields.Text(copy=False)
     reviewed_by_id = fields.Many2one("res.users", readonly=True, copy=False)
     reviewed_at = fields.Datetime(readonly=True, copy=False)
     reviewed_event_revision = fields.Integer(readonly=True, copy=False)
@@ -222,6 +231,69 @@ class L10nIdPayrollThrAssignment(models.Model):
                 raise ValidationError(
                     self.env._(
                         "Agreement evidence requires an alternate holiday date."
+                    )
+                )
+            transfer_fields = (
+                assignment.transfer_prior_employer,
+                assignment.transfer_prior_service_start_date,
+                assignment.transfer_prior_service_end_date,
+                assignment.transfer_continuity_evidence,
+                assignment.transfer_prior_thr_paid,
+                assignment.transfer_prior_thr_payment_date,
+                assignment.transfer_prior_thr_payment_reference,
+                assignment.transfer_prior_thr_payment_evidence,
+            )
+            if assignment.continued_service_transfer:
+                if (
+                    not (assignment.transfer_prior_employer or "").strip()
+                    or not assignment.transfer_prior_service_start_date
+                    or not assignment.transfer_prior_service_end_date
+                    or assignment.transfer_prior_service_start_date
+                    > assignment.transfer_prior_service_end_date
+                    or assignment.transfer_prior_service_end_date >= event.event_date
+                    or not (assignment.transfer_continuity_evidence or "").strip()
+                ):
+                    raise ValidationError(
+                        self.env._(
+                            "A continued-service transfer needs the prior employer, "
+                            "a valid prior service period before the holiday, and "
+                            "evidence that service continued."
+                        )
+                    )
+                if assignment.transfer_prior_thr_paid and (
+                    not assignment.transfer_prior_thr_payment_date
+                    or not (
+                        assignment.transfer_prior_thr_payment_reference or ""
+                    ).strip()
+                    or not (
+                        assignment.transfer_prior_thr_payment_evidence or ""
+                    ).strip()
+                ):
+                    raise ValidationError(
+                        self.env._(
+                            "Record the prior THR payment date, reference, and "
+                            "evidence when the prior employer already paid this "
+                            "holiday occurrence."
+                        )
+                    )
+                if not assignment.transfer_prior_thr_paid and any(
+                    (
+                        assignment.transfer_prior_thr_payment_date,
+                        assignment.transfer_prior_thr_payment_reference,
+                        assignment.transfer_prior_thr_payment_evidence,
+                    )
+                ):
+                    raise ValidationError(
+                        self.env._(
+                            "Prior THR payment details require a confirmed prior "
+                            "payment for this holiday occurrence."
+                        )
+                    )
+            elif any(transfer_fields):
+                raise ValidationError(
+                    self.env._(
+                        "Transfer history details require a continued-service "
+                        "transfer."
                     )
                 )
             assignment.with_context(
