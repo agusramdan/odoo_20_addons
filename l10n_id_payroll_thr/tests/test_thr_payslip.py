@@ -202,6 +202,8 @@ class TestThrPayslip(BaseCommon):
         self._set_contract_dates(
             date(2025, 12, 5), departure_date=date(2026, 12, 5)
         )
+        # Odoo HR departure sets the active version end date to the departure date.
+        self.assertEqual(self.contract.contract_date_end, date(2026, 12, 5))
         payslip = self._make_payslip()
 
         payslip.action_payslip_done()
