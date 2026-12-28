@@ -17,3 +17,9 @@
 ## Answer
 
 Added a part-time hourly wage review tied to the selected contract version. An HR manager records whether the worker is part-time and a positive hourly rate; the review stores that version's contract start/end as the rate period and calculates the monthly equivalent with a multiplier of 126. Unreviewed status, a full-time status, a missing rate, a missing/invalid contract period, or a changed period at payslip confirmation stops the workflow with an actionable error. Confirmed snapshots retain the rate, multiplier, period, reviewer, monthly equivalent, and THR result. Public workflow tests cover valid calculation, review state, invalid inputs, snapshot provenance, and changed-period blocking.
+
+## Comments
+
+- 2026-12-28: Fresh Odoo 20/PostgreSQL 16 run passed all 64
+  `l10n_id_payroll_thr` tests with 0 failures and 0 errors, including hourly
+  rate review, 126× conversion, snapshot provenance, and changed-period blocking.
