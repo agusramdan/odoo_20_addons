@@ -43,7 +43,7 @@
                         <field
                             name="event_id"
                             domain="[('company_id', '=', company_id), ('state', '=', 'reviewed')]"
-                            invisible="wage_basis_method != 'daily_average'"
+                            invisible="wage_basis_method != 'daily_average' and wage_basis_method != 'unit_result_average'"
                             readonly="state == 'reviewed'"
                         />
                         <field
@@ -60,32 +60,57 @@
                             groups="hr.group_hr_manager"
                         />
                         <field
+                            name="unit_result_history_source"
+                            invisible="wage_basis_method != 'unit_result_average'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
+                            name="unit_result_wage_rule_ids"
+                            widget="many2many_tags"
+                            invisible="wage_basis_method != 'unit_result_average' or unit_result_history_source != 'confirmed_payslips'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
                             name="manual_monthly_wage"
-                            invisible="wage_basis_method != 'daily_average' or daily_history_source != 'manual'"
+                            invisible="(wage_basis_method != 'daily_average' or daily_history_source != 'manual') and (wage_basis_method != 'unit_result_average' or unit_result_history_source != 'manual')"
                             readonly="state == 'reviewed'"
                             groups="hr.group_hr_manager"
                         />
                         <field
                             name="manual_period_start"
-                            invisible="wage_basis_method != 'daily_average' or daily_history_source != 'manual'"
+                            invisible="(wage_basis_method != 'daily_average' or daily_history_source != 'manual') and (wage_basis_method != 'unit_result_average' or unit_result_history_source != 'manual')"
                             readonly="state == 'reviewed'"
                             groups="hr.group_hr_manager"
                         />
                         <field
                             name="manual_period_end"
-                            invisible="wage_basis_method != 'daily_average' or daily_history_source != 'manual'"
+                            invisible="(wage_basis_method != 'daily_average' or daily_history_source != 'manual') and (wage_basis_method != 'unit_result_average' or unit_result_history_source != 'manual')"
                             readonly="state == 'reviewed'"
                             groups="hr.group_hr_manager"
                         />
                         <field
                             name="manual_reason"
-                            invisible="wage_basis_method != 'daily_average' or daily_history_source != 'manual'"
+                            invisible="(wage_basis_method != 'daily_average' or daily_history_source != 'manual') and (wage_basis_method != 'unit_result_average' or unit_result_history_source != 'manual')"
                             readonly="state == 'reviewed'"
                             groups="hr.group_hr_manager"
                         />
                         <field
                             name="manual_evidence"
-                            invisible="wage_basis_method != 'daily_average' or daily_history_source != 'manual'"
+                            invisible="(wage_basis_method != 'daily_average' or daily_history_source != 'manual') and (wage_basis_method != 'unit_result_average' or unit_result_history_source != 'manual')"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
+                            name="unit_result_legal_review_reference"
+                            invisible="wage_basis_method != 'unit_result_average' or unit_result_history_source != 'manual'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
+                            name="unit_result_legal_reviewer_id"
+                            invisible="wage_basis_method != 'unit_result_average' or unit_result_history_source != 'manual'"
                             readonly="state == 'reviewed'"
                             groups="hr.group_hr_manager"
                         />

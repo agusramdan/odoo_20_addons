@@ -1207,6 +1207,69 @@ class TestThrPayslip(BaseCommon):
             review.action_review()
         return review
 
+    def _make_unit_result_rule(self):
+        category = self.env["payroll.salary.rule.category"].with_company(
+            self.company
+        ).create(
+            {
+                "name": "Unit Result History Test",
+                "code": "THR_UNIT_HISTORY_TEST",
+            }
+        )
+        return self.env["payroll.salary.rule"].with_company(self.company).create(
+            {
+                "name": "Unit Result History",
+                "code": "THR_UNIT_HISTORY_TEST",
+                "category_id": category.id,
+                "condition_select": "none",
+                "amount_select": "code",
+                "amount_python_compute": (
+                    "result = payslip.date_from.month * 100000"
+                ),
+            }
+        )
+
+    def _make_unit_result_wage_review(
+        self,
+        event,
+        *,
+        source="confirmed_payslips",
+        rules=(),
+        manual_monthly_wage=0,
+        manual_period_start=False,
+        manual_period_end=False,
+        manual_reason="",
+        manual_evidence="",
+        legal_review_reference="",
+        legal_reviewer=False,
+        do_review=True,
+    ):
+        review = self.env["l10n.id.payroll.thr.wage.review"].with_user(
+            self.hr_user
+        ).create(
+            {
+                "employee_id": self.employee.id,
+                "contract_id": self.contract.id,
+                "company_id": self.company.id,
+                "event_id": event.id,
+                "wage_basis_method": "unit_result_average",
+                "unit_result_history_source": source,
+                "unit_result_wage_rule_ids": [
+                    Command.set([rule.id for rule in rules])
+                ],
+                "manual_monthly_wage": manual_monthly_wage,
+                "manual_period_start": manual_period_start,
+                "manual_period_end": manual_period_end,
+                "manual_reason": manual_reason,
+                "manual_evidence": manual_evidence,
+                "unit_result_legal_review_reference": legal_review_reference,
+                "unit_result_legal_reviewer_id": legal_reviewer.id,
+            }
+        )
+        if do_review:
+            review.action_review()
+        return review
+
     def _daily_wage_periods(self, start_date, count):
         periods = []
         period_start = start_date
@@ -1456,6 +1519,153 @@ class TestThrPayslip(BaseCommon):
             payslip.action_payslip_done()
 
         self.assertEqual(payslip.state, "draft")
+
+    def test_unit_result_average_uses_all_twelve_months_and_snapshots_sources(self):
+        rule = self._make_unit_result_rule()
+        source_payslips = self._make_daily_wage_history(
+            rule, self._daily_wage_periods(date(2025, 12, 1), 12)
+        )
+        review = self._make_unit_result_wage_review(
+            self.event, rules=[rule], do_review=False
+        )
+
+        self.assertEqual(review.state, "draft")
+        review.action_review()
+
+        self.assertEqual(review.state, "reviewed")
+        self.assertEqual(review.monthly_wage, 650_000)
+        source_values = review.source_values
+        self.assertEqual(source_values["observation_months"], 12)
+        self.assertEqual(source_values["required_period_start"], "2025-12-01")
+        self.assertEqual(source_values["required_period_end"], "2026-11-30")
+        self.assertEqual(source_values["source_total"], 7_800_000)
+        self.assertEqual(len(source_values["source_payslips"]), 12)
+        self.assertEqual(source_values["mapped_salary_rules"][0]["id"], rule.id)
+        self.assertEqual(
+            source_values["source_payslips"][0]["payslip_id"], source_payslips[0].id
+        )
+        self.assertEqual(
+            source_values["source_payslips"][0]["wage_lines"][0]["salary_rule_id"],
+            rule.id,
+        )
+
+        payslip = self._make_payslip(wage_review=review)
+        payslip.action_payslip_done()
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(snapshot.monthly_wage, 650_000)
+        self.assertEqual(snapshot.result_amount, 650_000)
+        self.assertEqual(snapshot.wage_source_values, source_values)
+
+        rule.write({"name": "Renamed Unit Result History"})
+        self.assertEqual(snapshot.wage_source_values, source_values)
+        self.assertEqual(
+            snapshot.wage_source_values["source_payslips"][0]["wage_lines"][0][
+                "salary_rule_name"
+            ],
+            "Unit Result History",
+        )
+
+    def test_unit_result_average_blocks_short_contract_history(self):
+        self._set_contract_dates(date(2026, 3, 1))
+        rule = self._make_unit_result_rule()
+        self._make_daily_wage_history(
+            rule, self._daily_wage_periods(date(2026, 3, 1), 9)
+        )
+        review = self._make_unit_result_wage_review(
+            self.event, rules=[rule], do_review=False
+        )
+
+        with self.assertRaisesRegex(UserError, "full 12 months are required"):
+            review.action_review()
+
+        self.assertEqual(review.state, "draft")
+        self.assertFalse(review.monthly_wage)
+
+    def test_unit_result_average_blocks_absent_history(self):
+        rule = self._make_unit_result_rule()
+        review = self._make_unit_result_wage_review(
+            self.event, rules=[rule], do_review=False
+        )
+
+        with self.assertRaisesRegex(UserError, "does not cover all 12 months"):
+            review.action_review()
+
+        self.assertEqual(review.state, "draft")
+        self.assertFalse(review.monthly_wage)
+
+    def test_unit_result_average_blocks_missing_history_period(self):
+        rule = self._make_unit_result_rule()
+        periods = self._daily_wage_periods(date(2025, 12, 1), 12)
+        del periods[5]
+        self._make_daily_wage_history(rule, periods)
+        review = self._make_unit_result_wage_review(
+            self.event, rules=[rule], do_review=False
+        )
+
+        with self.assertRaisesRegex(UserError, "has a missing period"):
+            review.action_review()
+
+        self.assertEqual(review.state, "draft")
+        self.assertFalse(review.monthly_wage)
+
+    def test_unit_result_manual_exception_requires_legal_review_provenance(self):
+        review = self._make_unit_result_wage_review(
+            self.event,
+            source="manual",
+            manual_monthly_wage=725_000,
+            manual_period_start=date(2026, 3, 1),
+            manual_period_end=date(2026, 11, 30),
+            manual_reason=(
+                "Only nine months of confirmed service history are available."
+            ),
+            manual_evidence="HR case THR-UNIT-2026-04.",
+            legal_review_reference="Legal memo THR-UNIT-2026-04, section 2.",
+            legal_reviewer=self.hr_user,
+        )
+
+        self.assertEqual(review.monthly_wage, 725_000)
+        source_values = review.source_values
+        self.assertEqual(source_values["source"], "manual_legal_exception")
+        self.assertEqual(source_values["required_period_start"], "2025-12-01")
+        self.assertEqual(source_values["required_period_end"], "2026-11-30")
+        self.assertEqual(source_values["observed_period_start"], "2026-03-01")
+        self.assertEqual(source_values["observed_period_end"], "2026-11-30")
+        self.assertEqual(
+            source_values["legal_review_reviewer_id"], self.hr_user.id
+        )
+        self.assertEqual(
+            source_values["legal_review_reference"],
+            "Legal memo THR-UNIT-2026-04, section 2.",
+        )
+
+        payslip = self._make_payslip(wage_review=review)
+        payslip.action_payslip_done()
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(snapshot.wage_source_values, source_values)
+        self.assertEqual(snapshot.wage_reviewed_by_id, self.hr_user)
+        self.assertEqual(snapshot.result_amount, 725_000)
+
+    def test_unit_result_manual_exception_blocks_without_legal_review(self):
+        review = self._make_unit_result_wage_review(
+            self.event,
+            source="manual",
+            manual_monthly_wage=725_000,
+            manual_period_start=date(2026, 3, 1),
+            manual_period_end=date(2026, 11, 30),
+            manual_reason="Legacy payslips are unavailable.",
+            manual_evidence="HR case THR-UNIT-2026-05.",
+            legal_review_reference="",
+            legal_reviewer=False,
+            do_review=False,
+        )
+
+        with self.assertRaisesRegex(
+            ValidationError, "legal review reference, and a named legal reviewer"
+        ):
+            review.action_review()
+
+        self.assertEqual(review.state, "draft")
+        self.assertFalse(review.monthly_wage)
 
     def _make_policy(
         self,
