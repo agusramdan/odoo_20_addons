@@ -1188,6 +1188,25 @@ class TestThrPayslip(BaseCommon):
             review.action_review()
         return review
 
+    def _make_hourly_wage_review(
+        self, *, part_time_status="part_time", hourly_rate=25_000, do_review=True
+    ):
+        review = self.env["l10n.id.payroll.thr.wage.review"].with_user(
+            self.hr_user
+        ).create(
+            {
+                "employee_id": self.employee.id,
+                "contract_id": self.contract.id,
+                "company_id": self.company.id,
+                "wage_basis_method": "hourly_part_time",
+                "part_time_status": part_time_status,
+                "hourly_rate": hourly_rate,
+            }
+        )
+        if do_review:
+            review.action_review()
+        return review
+
     def _daily_wage_periods(self, start_date, count):
         periods = []
         period_start = start_date
@@ -1366,6 +1385,77 @@ class TestThrPayslip(BaseCommon):
 
         self.assertEqual(review.state, "draft")
         self.assertFalse(review.monthly_wage)
+
+    def test_hourly_wage_basis_uses_rate_times_126_and_snapshots_review(self):
+        review = self._make_hourly_wage_review(do_review=False)
+
+        self.assertEqual(review.state, "draft")
+        review.action_review()
+
+        self.assertEqual(review.state, "reviewed")
+        self.assertEqual(review.reviewed_by_id, self.hr_user)
+        self.assertEqual(review.monthly_wage, 3_150_000)
+        self.assertEqual(review.source_values["part_time_status"], "part_time")
+        self.assertEqual(review.source_values["hourly_rate"], 25_000)
+        self.assertEqual(review.source_values["monthly_equivalent_multiplier"], 126)
+        self.assertEqual(review.source_values["rate_period_start"], "2025-01-01")
+        self.assertFalse(review.source_values["rate_period_end"])
+        self.assertEqual(review.source_values["monthly_equivalent_wage"], 3_150_000)
+
+        payslip = self._make_payslip(wage_review=review)
+        payslip.action_payslip_done()
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(snapshot.wage_reviewed_by_id, self.hr_user)
+        self.assertEqual(snapshot.wage_source_values, review.source_values)
+        self.assertEqual(snapshot.monthly_wage, 3_150_000)
+        self.assertEqual(snapshot.result_amount, 3_150_000)
+
+        with self.assertRaises(UserError):
+            review.write({"hourly_rate": 30_000})
+
+    def test_hourly_wage_basis_requires_reviewed_part_time_status(self):
+        review = self._make_hourly_wage_review(
+            part_time_status="unreviewed", do_review=False
+        )
+
+        with self.assertRaisesRegex(UserError, "Review and confirm.*part-time status"):
+            review.action_review()
+
+        self.assertEqual(review.state, "draft")
+
+    def test_hourly_wage_basis_rejects_a_reviewed_non_part_time_contract(self):
+        review = self._make_hourly_wage_review(
+            part_time_status="not_part_time", do_review=False
+        )
+
+        with self.assertRaisesRegex(UserError, "only to a reviewed part-time"):
+            review.action_review()
+
+        self.assertEqual(review.state, "draft")
+
+    def test_hourly_wage_basis_requires_a_positive_rate_and_contract_period(self):
+        review_without_rate = self._make_hourly_wage_review(
+            hourly_rate=0, do_review=False
+        )
+        with self.assertRaisesRegex(ValidationError, "positive hourly rate"):
+            review_without_rate.action_review()
+        self.assertEqual(review_without_rate.state, "draft")
+
+        self._set_contract_dates(False)
+        review_without_period = self._make_hourly_wage_review(do_review=False)
+        with self.assertRaisesRegex(UserError, "contract start date"):
+            review_without_period.action_review()
+        self.assertEqual(review_without_period.state, "draft")
+
+    def test_hourly_wage_review_blocks_confirmation_after_contract_period_changes(self):
+        review = self._make_hourly_wage_review()
+        self._set_contract_dates(date(2025, 1, 2))
+        payslip = self._make_payslip(wage_review=review)
+
+        with self.assertRaisesRegex(UserError, "contract period changed"):
+            payslip.action_payslip_done()
+
+        self.assertEqual(payslip.state, "draft")
 
     def _make_policy(
         self,

@@ -90,6 +90,18 @@
                             groups="hr.group_hr_manager"
                         />
                         <field
+                            name="part_time_status"
+                            invisible="wage_basis_method != 'hourly_part_time'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
+                            name="hourly_rate"
+                            invisible="wage_basis_method != 'hourly_part_time'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
                             name="included_fixed_allowance_ids"
                             domain="[('version_id', '=', contract_id)]"
                             widget="many2many_tags"
