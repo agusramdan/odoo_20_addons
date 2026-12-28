@@ -31,7 +31,8 @@ class HrVersion(models.Model):
         copy=False,
         groups="hr.group_hr_user,payroll.group_payroll_user",
         help=(
-            "Confirms the monthly basic wage and every full monthly fixed allowance entitlement, "
+            "Confirms the monthly basic wage and every full monthly fixed allowance "
+            "entitlement, "
             "including that there are no fixed allowances."
         ),
     )
@@ -56,7 +57,8 @@ class HrVersion(models.Model):
     )
 
     _nonnegative_monthly_basic_wage = models.Constraint(
-        "CHECK (l10n_id_bpjs_ket_monthly_basic_wage >= 0 AND l10n_id_bpjs_ket_monthly_basic_wage < 'Infinity')",
+        "CHECK (l10n_id_bpjs_ket_monthly_basic_wage >= 0 AND "
+        "l10n_id_bpjs_ket_monthly_basic_wage < 'Infinity')",
         "The reviewed monthly basic wage must be a nonnegative finite amount.",
     )
 
@@ -70,7 +72,8 @@ class HrVersion(models.Model):
         "l10n_id_bpjs_ket_monthly_wage_confirmed",
     )
     def _compute_l10n_id_bpjs_ket_allowance_totals(self):
-        # HR and payroll users may review these totals without reading allowance lines directly.
+        # HR and payroll users may review these totals without reading allowance lines
+        # directly.
         for version in self:
             basic_wage = version.wage
             if version.l10n_id_bpjs_ket_wage_frequency != "monthly":
@@ -88,7 +91,9 @@ class HrVersion(models.Model):
             )
             version.l10n_id_bpjs_ket_has_fixed_allowances = bool(allowances)
             version.l10n_id_bpjs_ket_fixed_allowance_total = allowance_total
-            version.l10n_id_bpjs_ket_reviewed_contribution_wage = basic_wage + allowance_total
+            version.l10n_id_bpjs_ket_reviewed_contribution_wage = (
+                basic_wage + allowance_total
+            )
 
     @api.constrains(
         "l10n_id_bpjs_ket_wage_frequency",
@@ -104,13 +109,21 @@ class HrVersion(models.Model):
                 version.l10n_id_bpjs_ket_wage_frequency != "monthly"
                 and not version.l10n_id_bpjs_ket_monthly_wage_confirmed
             ):
-                raise ValidationError(self.env._("Confirm a reviewed monthly basic wage for a daily or hourly worker."))
+                raise ValidationError(
+                    self.env._(
+                        "Confirm a reviewed monthly basic wage for a daily or hourly "
+                        "worker."
+                    )
+                )
             if (
                 not version.l10n_id_bpjs_ket_has_fixed_allowances
                 and not version.l10n_id_bpjs_ket_no_fixed_allowances_confirmed
             ):
                 raise ValidationError(
-                    self.env._("Confirm explicitly that the employee has no fixed monthly allowances.")
+                    self.env._(
+                        "Confirm explicitly that the employee has no fixed monthly "
+                        "allowances."
+                    )
                 )
 
     def write(self, values):
@@ -127,5 +140,5 @@ class HrVersion(models.Model):
             reset_values = {"l10n_id_bpjs_ket_wage_reviewed": False}
             if "l10n_id_fixed_allowance_ids" in values:
                 reset_values["l10n_id_bpjs_ket_no_fixed_allowances_confirmed"] = False
-            super(HrVersion, self).write(reset_values)
+            super().write(reset_values)
         return result

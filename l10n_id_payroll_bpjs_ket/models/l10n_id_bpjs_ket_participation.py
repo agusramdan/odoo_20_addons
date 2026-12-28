@@ -11,8 +11,12 @@ class L10nIdBpjsKetParticipation(models.Model):
     _description = "BPJS Ketenagakerjaan Program Participation"
     _order = "employee_id, company_id, program, date_start, id"
 
-    employee_id = fields.Many2one("hr.employee", required=True, ondelete="cascade", index=True)
-    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company, index=True)
+    employee_id = fields.Many2one(
+        "hr.employee", required=True, ondelete="cascade", index=True
+    )
+    company_id = fields.Many2one(
+        "res.company", required=True, default=lambda self: self.env.company, index=True
+    )
     program = fields.Selection(
         [
             ("jht", "JHT"),
@@ -50,7 +54,8 @@ class L10nIdBpjsKetParticipation(models.Model):
         "(CASE program WHEN 'jht' THEN 1 WHEN 'jkk' THEN 2 "
         "WHEN 'jkm' THEN 3 WHEN 'jp' THEN 4 ELSE 5 END)::bigint, '[]')) WITH &&, "
         "(daterange(date_start, date_end, '[]')) WITH &&)",
-        "An employee can have only one status for a BPJS Ketenagakerjaan program, employer, and contribution month.",
+        "An employee can have only one status for a BPJS Ketenagakerjaan program, "
+        "employer, and contribution month.",
     )
 
     @api.constrains("employee_id", "company_id")
@@ -58,22 +63,41 @@ class L10nIdBpjsKetParticipation(models.Model):
         for participation in self:
             if (
                 participation.employee_id.company_id
-                and participation.employee_id.company_id not in participation.company_id.parent_ids
+                and participation.employee_id.company_id
+                not in participation.company_id.parent_ids
             ):
                 raise ValidationError(
-                    self.env._("The employee must belong to the employer or one of its parent companies.")
+                    self.env._(
+                        "The employee must belong to the employer or one of its parent "
+                        "companies."
+                    )
                 )
 
-    @api.constrains("employee_id", "company_id", "program", "status", "date_start", "date_end", "registration_date")
+    @api.constrains(
+        "employee_id",
+        "company_id",
+        "program",
+        "status",
+        "date_start",
+        "date_end",
+        "registration_date",
+    )
     def _check_jkp_registration(self):
-        for participation in self.filtered(lambda record: record.program == "jkp" and record.status == "applicable"):
-            participation._validate_jkp_registration()
         for participation in self.filtered(
-            lambda record: record.registration_date
-            and (record.program != "jkp" or record.status != "applicable")
+            lambda record: record.program == "jkp" and record.status == "applicable"
+        ):
+            participation._validate_jkp_registration()
+        for _participation in self.filtered(
+            lambda record: (
+                record.registration_date
+                and (record.program != "jkp" or record.status != "applicable")
+            )
         ):
             raise ValidationError(
-                self.env._("Enter an actual registration date only for applicable JKP participation.")
+                self.env._(
+                    "Enter an actual registration date only for applicable JKP "
+                    "participation."
+                )
             )
 
     def _check_allowed_employee_company(self, values_list):
@@ -84,8 +108,12 @@ class L10nIdBpjsKetParticipation(models.Model):
             values.get("company_id") and values["company_id"] not in allowed_company_ids
             for values in values_list
         ):
-            raise AccessError(self.env._("You cannot manage BPJS participation for another company."))
-        employee_ids = {values["employee_id"] for values in values_list if values.get("employee_id")}
+            raise AccessError(
+                self.env._("You cannot manage BPJS participation for another company.")
+            )
+        employee_ids = {
+            values["employee_id"] for values in values_list if values.get("employee_id")
+        }
         self.env["hr.employee"].browse(employee_ids).check_access("read")
 
     def _validate_candidate_periods(self, candidates, excluded_ids=()):
@@ -97,7 +125,12 @@ class L10nIdBpjsKetParticipation(models.Model):
             date_start = fields.Date.to_date(candidate["date_start"])
             date_end = fields.Date.to_date(candidate.get("date_end")) or date.max
             if date_end < date_start:
-                raise ValidationError(self.env._("The last contribution month cannot be earlier than the first month."))
+                raise ValidationError(
+                    self.env._(
+                        "The last contribution month cannot be earlier than the first "
+                        "month."
+                    )
+                )
             domain = [
                 ("employee_id", "=", employee_id),
                 ("company_id", "=", company_id),
@@ -111,14 +144,30 @@ class L10nIdBpjsKetParticipation(models.Model):
                 domain.append(("id", "not in", tuple(excluded_ids)))
             if self.search(domain, limit=1):
                 raise ValidationError(
-                    self.env._("Participation periods cannot overlap for the same employee, employer, and program.")
+                    self.env._(
+                        "Participation periods cannot overlap for the same employee, "
+                        "employer, and program."
+                    )
                 )
-            for previous_employee_id, previous_company_id, previous_program, previous_start, previous_end in normalized:
-                if (employee_id, company_id, program) != (previous_employee_id, previous_company_id, previous_program):
+            for (
+                previous_employee_id,
+                previous_company_id,
+                previous_program,
+                previous_start,
+                previous_end,
+            ) in normalized:
+                if (employee_id, company_id, program) != (
+                    previous_employee_id,
+                    previous_company_id,
+                    previous_program,
+                ):
                     continue
                 if date_start <= previous_end and previous_start <= date_end:
                     raise ValidationError(
-                        self.env._("Participation periods cannot overlap for the same employee, employer, and program.")
+                        self.env._(
+                            "Participation periods cannot overlap for the same "
+                            "employee, employer, and program."
+                        )
                     )
             normalized.append((employee_id, company_id, program, date_start, date_end))
 
@@ -138,7 +187,13 @@ class L10nIdBpjsKetParticipation(models.Model):
             for record in self
         ]
         self._check_allowed_employee_company(candidates)
-        if {"employee_id", "company_id", "program", "date_start", "date_end"}.intersection(values):
+        if {
+            "employee_id",
+            "company_id",
+            "program",
+            "date_start",
+            "date_end",
+        }.intersection(values):
             self._validate_candidate_periods(
                 [
                     {
@@ -161,27 +216,44 @@ class L10nIdBpjsKetParticipation(models.Model):
         registration_date = self.registration_date
         if not registration_date:
             raise ValidationError(self.env._("Enter the actual JKP registration date."))
-        # Birthday is HR-restricted; elevate only this field after checking employee read access.
+        # Birthday is HR-restricted; elevate only this field after checking employee
+        # read access.
         birthday = employee.sudo().birthday
         if not birthday:
-            raise ValidationError(self.env._("Enter the employee's date of birth before registering JKP."))
-        versions = employee._get_versions_with_contract_overlap_with_period(registration_date, registration_date)
-        versions = versions.filtered(lambda version: version.company_id == self.company_id)
+            raise ValidationError(
+                self.env._("Enter the employee's date of birth before registering JKP.")
+            )
+        versions = employee._get_versions_with_contract_overlap_with_period(
+            registration_date, registration_date
+        )
+        versions = versions.filtered(
+            lambda version: version.company_id == self.company_id
+        )
         if len(versions) != 1:
             raise ValidationError(
-                self.env._("Choose one employee contract version for the actual JKP registration date and employer.")
+                self.env._(
+                    "Choose one employee contract version for the actual JKP "
+                    "registration date and employer."
+                )
             )
         versions.check_access("read")
-        # Nationality is an HR-only field; the caller has already passed employee and version row access checks.
+        # Nationality is an HR-only field; the caller has already passed employee and
+        # version row access checks.
         nationality = versions.sudo().country_id
         if not nationality or nationality.code != "ID":
             raise ValidationError(
-                self.env._("JKP registration requires Indonesian nationality on the actual registration date.")
+                self.env._(
+                    "JKP registration requires Indonesian nationality on the actual "
+                    "registration date."
+                )
             )
         age = relativedelta(registration_date, birthday).years
         if age >= 54:
             raise ValidationError(
-                self.env._("The employee must be younger than 54 on the actual JKP registration date.")
+                self.env._(
+                    "The employee must be younger than 54 on the actual JKP "
+                    "registration date."
+                )
             )
 
         employer_sizes = self.env["l10n.id.bpjs.ket.employer.size"].search(
@@ -195,7 +267,10 @@ class L10nIdBpjsKetParticipation(models.Model):
         )
         if len(employer_sizes) != 1:
             raise ValidationError(
-                self.env._("Configure exactly one employer size for the actual JKP registration date.")
+                self.env._(
+                    "Configure exactly one employer size for the actual JKP "
+                    "registration date."
+                )
             )
 
         active_jkn = self.env["l10n.id.bpjs.ket.jkn.enrollment"].search(
@@ -212,7 +287,10 @@ class L10nIdBpjsKetParticipation(models.Model):
         )
         if not active_jkn:
             raise ValidationError(
-                self.env._("Record active JKN PPU enrollment through this employer before registering JKP.")
+                self.env._(
+                    "Record active JKN PPU enrollment through this employer before "
+                    "registering JKP."
+                )
             )
 
         required_programs = ["jht", "jkk", "jkm"]
@@ -235,7 +313,8 @@ class L10nIdBpjsKetParticipation(models.Model):
             if not active_program:
                 raise ValidationError(
                     self.env._(
-                        "Record active %(program)s participation through this employer before registering JKP.",
+                        "Record active %(program)s participation through this "
+                        "employer before registering JKP.",
                         program=program.upper(),
                     )
                 )
@@ -252,7 +331,10 @@ class L10nIdBpjsKetParticipation(models.Model):
         self.ensure_one()
         if self.status != "applicable" or self.program != "jkp":
             raise UserError(
-                self.env._("Select an applicable JKP registration to validate JKP payroll rates.")
+                self.env._(
+                    "Select an applicable JKP registration to validate JKP payroll "
+                    "rates."
+                )
             )
         if not self.registration_date or self.registration_date > month_end:
             raise UserError(
@@ -270,7 +352,8 @@ class L10nIdBpjsKetParticipation(models.Model):
             if jkn_status != "applicable":
                 raise UserError(
                     self.env._(
-                        "Active JKP enrollment requires same-employer JKN PPU enrollment "
+                        "Active JKP enrollment requires same-employer JKN PPU "
+                        "enrollment "
                         "in the reviewed monthly state."
                     )
                 )
@@ -281,7 +364,8 @@ class L10nIdBpjsKetParticipation(models.Model):
                 if participation_states.get(program) != "applicable":
                     raise UserError(
                         self.env._(
-                            "Active JKP enrollment requires applicable %(program)s participation "
+                            "Active JKP enrollment requires applicable %(program)s "
+                            "participation "
                             "in the reviewed monthly state.",
                             program=program.upper(),
                         )
@@ -300,7 +384,8 @@ class L10nIdBpjsKetParticipation(models.Model):
         if len(employer_sizes) != 1:
             raise UserError(
                 self.env._(
-                    "Configure exactly one employer size for the full contribution month "
+                    "Configure exactly one employer size for the full contribution "
+                    "month "
                     "before JKP payroll."
                 )
             )
@@ -326,7 +411,8 @@ class L10nIdBpjsKetParticipation(models.Model):
             if participation.status != "applicable":
                 raise UserError(
                     self.env._(
-                        "Active JKP enrollment requires applicable %(program)s participation "
+                        "Active JKP enrollment requires applicable %(program)s "
+                        "participation "
                         "for the full contribution month.",
                         program=program.upper(),
                     )
@@ -336,7 +422,11 @@ class L10nIdBpjsKetParticipation(models.Model):
     def _get_for_month(self, employee, company, program, month_start):
         month_start = fields.Date.to_date(month_start)
         if not month_start or month_start.day != 1:
-            raise UserError(self.env._("Choose the first day of a calendar month for BPJS participation."))
+            raise UserError(
+                self.env._(
+                    "Choose the first day of a calendar month for BPJS participation."
+                )
+            )
         month_end = month_start + relativedelta(months=1, days=-1)
         records = self.search(
             [

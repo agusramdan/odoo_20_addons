@@ -4,6 +4,7 @@ from odoo import Command
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import Form
 from odoo.tests.common import new_test_user
+
 from odoo.addons.base.tests.common import BaseCommon
 
 
@@ -38,23 +39,29 @@ class TestBpjsKetConfiguration(BaseCommon):
     def test_company_configuration_rejects_overlapping_periods(self):
         EmployerSize = self.env["l10n.id.bpjs.ket.employer.size"]
         company = self.env.company
-        EmployerSize.create({
-            "company_id": company.id,
-            "employer_size": "small",
-            "date_start": "2026-01-01",
-            "date_end": "2026-06-30",
-        })
-        with self.assertRaises(ValidationError), self.cr.savepoint():
-            EmployerSize.create({
+        EmployerSize.create(
+            {
                 "company_id": company.id,
-                "employer_size": "large",
-                "date_start": "2026-06-30",
-                "date_end": "2026-12-31",
-            })
+                "employer_size": "small",
+                "date_start": "2026-01-01",
+                "date_end": "2026-06-30",
+            }
+        )
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            EmployerSize.create(
+                {
+                    "company_id": company.id,
+                    "employer_size": "large",
+                    "date_start": "2026-06-30",
+                    "date_end": "2026-12-31",
+                }
+            )
 
     def test_payroll_manager_cannot_configure_another_company(self):
         company = self.env.company
-        other_company = self.env["res.company"].sudo().create({"name": "Restricted BPJS Employer"})
+        other_company = (
+            self.env["res.company"].sudo().create({"name": "Restricted BPJS Employer"})
+        )
         manager = new_test_user(
             self.env,
             login="bpjs_ket_company_manager",
@@ -65,35 +72,64 @@ class TestBpjsKetConfiguration(BaseCommon):
         EmployerSize = self.env["l10n.id.bpjs.ket.employer.size"]
         self.env.invalidate_all()
         with self.assertRaises(AccessError), self.cr.savepoint():
-            EmployerSize.with_user(manager).create({
-                "company_id": other_company.id,
-                "employer_size": "medium",
-                "date_start": "2026-01-01",
-            })
+            EmployerSize.with_user(manager).create(
+                {
+                    "company_id": other_company.id,
+                    "employer_size": "medium",
+                    "date_start": "2026-01-01",
+                }
+            )
 
     def test_shared_statutory_parameters_use_dated_jp_ceilings(self):
         Parameter = self.env["l10n.id.bpjs.ket.parameter"]
         january = self.env.ref("l10n_id_payroll_bpjs_ket.bpjs_ket_parameters_2026_01")
         march = self.env.ref("l10n_id_payroll_bpjs_ket.bpjs_ket_parameters_2026_03")
 
-        self.assertEqual((january.date_start, january.date_end, january.jp_wage_ceiling), (
-            date(2026, 1, 1), date(2026, 2, 28), 10_547_400,
-        ))
-        self.assertEqual((march.date_start, march.date_end, march.jp_wage_ceiling), (
-            date(2026, 3, 1), date(2026, 12, 31), 11_086_300,
-        ))
-        self.assertEqual((january.jht_employee_rate, january.jht_employer_rate), (2.0, 3.7))
-        self.assertEqual((january.jkk_standard_rate_class_1, january.jkk_standard_rate_class_2), (0.24, 0.54))
         self.assertEqual(
-            (january.jkk_standard_rate_class_3, january.jkk_standard_rate_class_4, january.jkk_standard_rate_class_5),
+            (january.date_start, january.date_end, january.jp_wage_ceiling),
+            (
+                date(2026, 1, 1),
+                date(2026, 2, 28),
+                10_547_400,
+            ),
+        )
+        self.assertEqual(
+            (march.date_start, march.date_end, march.jp_wage_ceiling),
+            (
+                date(2026, 3, 1),
+                date(2026, 12, 31),
+                11_086_300,
+            ),
+        )
+        self.assertEqual(
+            (january.jht_employee_rate, january.jht_employer_rate), (2.0, 3.7)
+        )
+        self.assertEqual(
+            (january.jkk_standard_rate_class_1, january.jkk_standard_rate_class_2),
+            (0.24, 0.54),
+        )
+        self.assertEqual(
+            (
+                january.jkk_standard_rate_class_3,
+                january.jkk_standard_rate_class_4,
+                january.jkk_standard_rate_class_5,
+            ),
             (0.89, 1.27, 1.74),
         )
-        self.assertEqual((january.jkk_jkp_rate_class_1, january.jkk_jkp_rate_class_2), (0.10, 0.40))
         self.assertEqual(
-            (january.jkk_jkp_rate_class_3, january.jkk_jkp_rate_class_4, january.jkk_jkp_rate_class_5),
+            (january.jkk_jkp_rate_class_1, january.jkk_jkp_rate_class_2), (0.10, 0.40)
+        )
+        self.assertEqual(
+            (
+                january.jkk_jkp_rate_class_3,
+                january.jkk_jkp_rate_class_4,
+                january.jkk_jkp_rate_class_5,
+            ),
             (0.75, 1.13, 1.60),
         )
-        self.assertEqual((january.jkm_standard_rate, january.jkm_jkp_rate), (0.30, 0.20))
+        self.assertEqual(
+            (january.jkm_standard_rate, january.jkm_jkp_rate), (0.30, 0.20)
+        )
         self.assertEqual((march.jp_employee_rate, march.jp_employer_rate), (1.0, 2.0))
         self.assertFalse(Parameter.search([("date_start", "=", "2027-01-01")]))
 
@@ -124,16 +160,22 @@ class TestBpjsKetConfiguration(BaseCommon):
         self.assertEqual(len(created_audit), 1)
         self.assertEqual(created_audit.changed_by_id, self.env.user)
         self.assertTrue(created_audit.changed_at)
-        self.assertEqual(created_audit.change_reason, "Annual statutory parameter update.")
+        self.assertEqual(
+            created_audit.change_reason, "Annual statutory parameter update."
+        )
         self.assertEqual(created_audit.after_values["jp_wage_ceiling"], 11_086_300)
 
         with self.assertRaises(ValidationError), self.cr.savepoint():
             parameter.write({"jht_employee_rate": 2.1})
-        parameter.write({
-            "jht_employee_rate": 2.1,
-            "change_reason": "Corrected the employee JHT rate.",
-        })
-        audits = parameter.audit_ids.sorted(key=lambda audit: (audit.changed_at, audit.id))
+        parameter.write(
+            {
+                "jht_employee_rate": 2.1,
+                "change_reason": "Corrected the employee JHT rate.",
+            }
+        )
+        audits = parameter.audit_ids.sorted(
+            key=lambda audit: (audit.changed_at, audit.id)
+        )
         self.assertEqual(len(audits), 2)
         self.assertEqual(audits[-1].before_values["jht_employee_rate"], 2.0)
         self.assertEqual(audits[-1].after_values["jht_employee_rate"], 2.1)
@@ -168,7 +210,13 @@ class TestBpjsKetConfiguration(BaseCommon):
         with self.assertRaises(ValidationError), self.cr.savepoint():
             Parameter.create(dict(base, date_start="2028-01-01", jkm_jkp_rate=-0.2))
         with self.assertRaises(ValidationError), self.cr.savepoint():
-            Parameter.create(dict(base, date_start="2028-01-01", jkk_standard_rate_class_1=float("inf")))
+            Parameter.create(
+                dict(
+                    base,
+                    date_start="2028-01-01",
+                    jkk_standard_rate_class_1=float("inf"),
+                )
+            )
         with self.assertRaises(ValidationError), self.cr.savepoint():
             Parameter.create(dict(base, date_start="2028-01-01", jp_wage_ceiling=0))
 
@@ -191,40 +239,53 @@ class TestBpjsKetConfiguration(BaseCommon):
         Parameter = self.env["l10n.id.bpjs.ket.parameter"]
         parameter = self.env.ref("l10n_id_payroll_bpjs_ket.bpjs_ket_parameters_2026_03")
         self.env.invalidate_all()
-        self.assertEqual(Parameter.with_user(payroll_user).browse(parameter.id).jp_wage_ceiling, 11_086_300)
+        self.assertEqual(
+            Parameter.with_user(payroll_user).browse(parameter.id).jp_wage_ceiling,
+            11_086_300,
+        )
         with self.assertRaises(AccessError), self.cr.savepoint():
-            Parameter.with_user(payroll_user).browse(parameter.id).write({
-                "jp_wage_ceiling": 11_100_000,
-                "change_reason": "Unapproved change.",
-            })
+            Parameter.with_user(payroll_user).browse(parameter.id).write(
+                {
+                    "jp_wage_ceiling": 11_100_000,
+                    "change_reason": "Unapproved change.",
+                }
+            )
         self.env.invalidate_all()
-        Parameter.with_user(manager).browse(parameter.id).write({
-            "jp_wage_ceiling": 11_100_000,
-            "change_reason": "Approved test update.",
-        })
+        Parameter.with_user(manager).browse(parameter.id).write(
+            {
+                "jp_wage_ceiling": 11_100_000,
+                "change_reason": "Approved test update.",
+            }
+        )
         self.env.invalidate_all()
         self.assertEqual(parameter.jp_wage_ceiling, 11_100_000)
 
     def test_risk_class_period_rejects_overlap_and_reversed_dates(self):
         RiskClass = self.env["l10n.id.bpjs.ket.risk.class"]
         company = self.env.company
-        RiskClass.create({
-            "company_id": company.id,
-            "risk_class": "2",
-            "date_start": "2026-01-01",
-            "date_end": "2026-06-30",
-        })
-        with self.assertRaises(ValidationError), self.cr.savepoint():
-            RiskClass.create({
+        RiskClass.create(
+            {
                 "company_id": company.id,
-                "risk_class": "4",
-                "date_start": "2026-06-30",
-                "date_end": "2026-12-31",
-            })
+                "risk_class": "2",
+                "date_start": "2026-01-01",
+                "date_end": "2026-06-30",
+            }
+        )
         with self.assertRaises(ValidationError), self.cr.savepoint():
-            RiskClass.create({
-                "company_id": company.id,
-                "risk_class": "4",
-                "date_start": "2026-12-31",
-                "date_end": "2026-01-01",
-            })
+            RiskClass.create(
+                {
+                    "company_id": company.id,
+                    "risk_class": "4",
+                    "date_start": "2026-06-30",
+                    "date_end": "2026-12-31",
+                }
+            )
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            RiskClass.create(
+                {
+                    "company_id": company.id,
+                    "risk_class": "4",
+                    "date_start": "2026-12-31",
+                    "date_end": "2026-01-01",
+                }
+            )

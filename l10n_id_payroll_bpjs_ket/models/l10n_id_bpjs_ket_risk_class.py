@@ -10,7 +10,10 @@ class L10nIdBpjsKetRiskClass(models.Model):
     _order = "date_start desc, id desc"
 
     company_id = fields.Many2one(
-        "res.company", required=True, default=lambda self: self.env.company, index=True,
+        "res.company",
+        required=True,
+        default=lambda self: self.env.company,
+        index=True,
     )
     risk_class = fields.Selection(
         [
@@ -22,7 +25,9 @@ class L10nIdBpjsKetRiskClass(models.Model):
         ],
         required=True,
     )
-    date_start = fields.Date(string="Effective From", required=True, default=fields.Date.context_today)
+    date_start = fields.Date(
+        string="Effective From", required=True, default=fields.Date.context_today
+    )
     date_end = fields.Date(string="Effective Through")
 
     _valid_period = models.Constraint(
@@ -40,13 +45,21 @@ class L10nIdBpjsKetRiskClass(models.Model):
         if not self.env.su:
             allowed_company_ids = set(self.env.companies.ids)
             if any(
-                values.get("company_id") and values["company_id"] not in allowed_company_ids
+                values.get("company_id")
+                and values["company_id"] not in allowed_company_ids
                 for values in values_list
             ):
-                raise AccessError(self.env._("You cannot configure BPJS Ketenagakerjaan values for another company."))
+                raise AccessError(
+                    self.env._(
+                        "You cannot configure BPJS Ketenagakerjaan values for another "
+                        "company."
+                    )
+                )
 
     def _validate_candidate_periods(self, candidates, excluded_ids=()):
-        _validate_non_overlapping_periods(self, candidates, excluded_ids, company_scoped=True)
+        _validate_non_overlapping_periods(
+            self, candidates, excluded_ids, company_scoped=True
+        )
 
     def _prepare_create_values(self, vals_list):
         vals_list = super()._prepare_create_values(vals_list)

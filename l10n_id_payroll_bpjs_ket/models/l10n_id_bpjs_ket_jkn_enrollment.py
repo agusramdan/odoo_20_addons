@@ -11,8 +11,12 @@ class L10nIdBpjsKetJknEnrollment(models.Model):
     _description = "BPJS Ketenagakerjaan Same-Employer JKN PPU Enrollment"
     _order = "employee_id, company_id, date_start, id"
 
-    employee_id = fields.Many2one("hr.employee", required=True, ondelete="cascade", index=True)
-    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company, index=True)
+    employee_id = fields.Many2one(
+        "hr.employee", required=True, ondelete="cascade", index=True
+    )
+    company_id = fields.Many2one(
+        "res.company", required=True, default=lambda self: self.env.company, index=True
+    )
     status = fields.Selection(
         [
             ("applicable", "Applicable through this employer"),
@@ -33,7 +37,8 @@ class L10nIdBpjsKetJknEnrollment(models.Model):
         "(int8range(employee_id::bigint, employee_id::bigint, '[]')) WITH &&, "
         "(int8range(company_id::bigint, company_id::bigint, '[]')) WITH &&, "
         "(daterange(date_start, date_end, '[]')) WITH &&)",
-        "An employee can have only one same-employer JKN PPU status for a contribution month.",
+        "An employee can have only one same-employer JKN PPU status for a "
+        "contribution month.",
     )
 
     @api.constrains("employee_id", "company_id")
@@ -41,10 +46,14 @@ class L10nIdBpjsKetJknEnrollment(models.Model):
         for enrollment in self:
             if (
                 enrollment.employee_id.company_id
-                and enrollment.employee_id.company_id not in enrollment.company_id.parent_ids
+                and enrollment.employee_id.company_id
+                not in enrollment.company_id.parent_ids
             ):
                 raise ValidationError(
-                    self.env._("The employee must belong to the employer or one of its parent companies.")
+                    self.env._(
+                        "The employee must belong to the employer or one of its parent "
+                        "companies."
+                    )
                 )
 
     def _check_allowed_employee_company(self, values_list):
@@ -55,8 +64,12 @@ class L10nIdBpjsKetJknEnrollment(models.Model):
             values.get("company_id") and values["company_id"] not in allowed_company_ids
             for values in values_list
         ):
-            raise AccessError(self.env._("You cannot manage JKN enrollment for another company."))
-        employee_ids = {values["employee_id"] for values in values_list if values.get("employee_id")}
+            raise AccessError(
+                self.env._("You cannot manage JKN enrollment for another company.")
+            )
+        employee_ids = {
+            values["employee_id"] for values in values_list if values.get("employee_id")
+        }
         self.env["hr.employee"].browse(employee_ids).check_access("read")
 
     def _validate_candidate_periods(self, candidates, excluded_ids=()):
@@ -67,7 +80,12 @@ class L10nIdBpjsKetJknEnrollment(models.Model):
             date_start = fields.Date.to_date(candidate["date_start"])
             date_end = fields.Date.to_date(candidate.get("date_end")) or date.max
             if date_end < date_start:
-                raise ValidationError(self.env._("The last contribution month cannot be earlier than the first month."))
+                raise ValidationError(
+                    self.env._(
+                        "The last contribution month cannot be earlier than the first "
+                        "month."
+                    )
+                )
             domain = [
                 ("employee_id", "=", employee_id),
                 ("company_id", "=", company_id),
@@ -80,14 +98,28 @@ class L10nIdBpjsKetJknEnrollment(models.Model):
                 domain.append(("id", "not in", tuple(excluded_ids)))
             if self.search(domain, limit=1):
                 raise ValidationError(
-                    self.env._("JKN enrollment periods cannot overlap for the same employee and employer.")
+                    self.env._(
+                        "JKN enrollment periods cannot overlap for the same employee "
+                        "and employer."
+                    )
                 )
-            for previous_employee_id, previous_company_id, previous_start, previous_end in normalized:
-                if (employee_id, company_id) != (previous_employee_id, previous_company_id):
+            for (
+                previous_employee_id,
+                previous_company_id,
+                previous_start,
+                previous_end,
+            ) in normalized:
+                if (employee_id, company_id) != (
+                    previous_employee_id,
+                    previous_company_id,
+                ):
                     continue
                 if date_start <= previous_end and previous_start <= date_end:
                     raise ValidationError(
-                        self.env._("JKN enrollment periods cannot overlap for the same employee and employer.")
+                        self.env._(
+                            "JKN enrollment periods cannot overlap for the same "
+                            "employee and employer."
+                        )
                     )
             normalized.append((employee_id, company_id, date_start, date_end))
 
@@ -126,7 +158,11 @@ class L10nIdBpjsKetJknEnrollment(models.Model):
     def _get_for_month(self, employee, company, month_start):
         month_start = fields.Date.to_date(month_start)
         if not month_start or month_start.day != 1:
-            raise UserError(self.env._("Choose the first day of a calendar month for JKN enrollment."))
+            raise UserError(
+                self.env._(
+                    "Choose the first day of a calendar month for JKN enrollment."
+                )
+            )
         month_end = month_start + relativedelta(months=1, days=-1)
         records = self.search(
             [
