@@ -21,3 +21,9 @@ Added completed-month service calculation and proration to the separate THR pays
 Odoo 20 sets the active contract version's end date to the recorded HR departure date. The PKWTT check now accepts that end date when it matches the departure date, while still rejecting a conflicting end date. The regression test `test_pkwtt_termination_within_thirty_days_remains_eligible` asserts the Odoo-generated end date and confirms the eligible payslip and its termination-date snapshot; the more-than-30-day exclusion remains covered.
 
 Public payslip workflow tests cover the one-month and 12-month boundaries, residual days, PKWTT and PKWT contract cases, termination windows, and missing or conflicting dates. Static checks passed on the T04 follow-up branch: `git diff --check`, changed-file 88-character line-length check, Python compilation with the Odoo image, and addon XML parsing. The integrated runtime suite remains pending.
+
+## Comments
+
+- 2026-12-28: Fresh Odoo 20/PostgreSQL 16 integration run passed all 52
+  `l10n_id_payroll_thr` tests with 0 failures and 0 errors, including the Odoo
+  20 PKWTT departure-date regression.

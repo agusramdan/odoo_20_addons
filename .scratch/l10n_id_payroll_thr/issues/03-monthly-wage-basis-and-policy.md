@@ -21,3 +21,9 @@ Implemented reviewed monthly wage bases for basic wages without allowances and b
 The fixed-allowance many-to-many field now declares a short relation table name and explicit columns so its database identifiers stay within PostgreSQL's identifier limit. The existing `test_monthly_basis_includes_only_mapped_fixed_allowances` workflow test exercises the mapped relation.
 
 Merger static checks passed: Python AST parsing of the changed models and test module, XML parsing of the payslip view, `git diff --check`, and an 88-character scan of added code lines. Ruff was unavailable in the host and installed container images. The full Odoo runtime integration suite remains pending; tests were not run during this merge.
+
+## Comments
+
+- 2026-12-28: Fresh Odoo 20/PostgreSQL 16 integration run passed all 52
+  `l10n_id_payroll_thr` tests with 0 failures and 0 errors. The run includes the
+  explicit fixed-allowance relation schema and monthly wage basis workflows.

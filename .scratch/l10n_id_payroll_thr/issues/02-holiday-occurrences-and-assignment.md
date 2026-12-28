@@ -23,3 +23,9 @@ Public workflow coverage includes repeated holiday occurrences with separate pay
 The T02 follow-up adds duplicate worker-assignment prechecks on create and reassignment, so a worker cannot be assigned twice to the same holiday occurrence. Workflow tests cover a duplicate create and an attempted reassignment to an occupied occurrence, and verify the rejected reassignment leaves the original event intact. The corrected tests also pair each payslip with an assignment for that same event and compare snapshot reviewer IDs against the persisted event and assignment reviewers.
 
 Static checks reported on the T02 implementation branch passed. Before the follow-up, the integrated branch passed `git diff --check`, Python AST parsing, and XML parsing. After the follow-up, `git diff --check HEAD^ HEAD` passed. The host has no `python3` or Ruff, so AST parsing and Ruff linting were not rerun for the follow-up; it contains no XML changes. The earlier ACL CSV check could not read the file from the temporary Docker copy. The full Odoo runtime integration test rerun remains pending; tests were not run during this merge.
+
+## Comments
+
+- 2026-12-28: Fresh Odoo 20/PostgreSQL 16 integration run passed all 52
+  `l10n_id_payroll_thr` tests with 0 failures and 0 errors, including duplicate
+  assignment and event-specific payslip workflows.

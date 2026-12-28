@@ -29,3 +29,9 @@ odoo -c /etc/odoo/odoo.conf --db_host=thr-validation-pg \
   --test-tags /l10n_id_payroll_thr --stop-after-init \
   --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/repo
 ```
+
+## Comments
+
+- 2026-12-28: Fresh Odoo 20/PostgreSQL 16 integration run passed all 52
+  `l10n_id_payroll_thr` tests with 0 failures and 0 errors. This supersedes the
+  pending-runtime note above for the merged T01–T04, T09, and T10 suite.

@@ -21,3 +21,10 @@ Implemented immutable THR calculation snapshots and append-only correction histo
 Added public ORM lifecycle tests for source and snapshot immutability, cancellation with reason and reviewer, replacement provenance and duplicate prevention, refund amount/provenance and no duplicate snapshot, and direct state-write protection. The T09 alternate-date workflow test now reads the model's `assignment_evidence` field. T09's shared payment compute now stores both fields, avoiding inconsistent compute storage settings.
 
 Static checks passed: `git diff --cached --check`, the 88-character line-length scan, AST parsing of 13 Python files, parsing of 6 XML files, ACL CSV parsing for 24 rows, and a check for unique test names across 50 payslip tests. Ruff itself is unavailable in this checkout. Runtime suite status: the parent ran 48 THR tests and reported one error caused by the stale `assignment.review_evidence` test reference; that reference has been corrected here and the suite has not yet been rerun after the fix.
+
+## Comments
+
+- 2026-12-28: The corrected merged suite passed in Odoo 20/PostgreSQL 16:
+  52 `l10n_id_payroll_thr` tests, 0 failures, 0 errors. This includes snapshot
+  immutability, cancellation/replacement, refund provenance, direct-state guard,
+  T09 payment tracking, and the corrected assignment-evidence assertion.
