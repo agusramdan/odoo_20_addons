@@ -36,6 +36,9 @@ class L10nIdPayrollThrWageReview(models.Model):
     )
     included_fixed_allowance_ids = fields.Many2many(
         "l10n.id.payroll.fixed.allowance",
+        relation="l10n_id_thr_wage_review_fixed_allowance_rel",
+        column1="wage_review_id",
+        column2="fixed_allowance_id",
         string="Fixed Allowance Components Included",
         groups="hr.group_hr_manager",
         copy=False,
