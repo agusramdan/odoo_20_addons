@@ -29,6 +29,59 @@ class PayrollPayslip(models.Model):
         copy=False,
     )
 
+    def _l10n_id_thr_check_active_pairs(self, pairs, excluded_ids=()):
+        pairs = [
+            (event_id, employee_id)
+            for event_id, employee_id in pairs
+            if event_id and employee_id
+        ]
+        if not pairs:
+            return
+        message = self.env._(
+            "This employee already has an active payslip for this THR occurrence."
+        )
+        if len(pairs) != len(set(pairs)):
+            raise ValidationError(message)
+        domain = fields.Domain.OR(
+            [
+                fields.Domain("l10n_id_thr_event_id", "=", event_id)
+                & fields.Domain("employee_id", "=", employee_id)
+                for event_id, employee_id in pairs
+            ]
+        ) & fields.Domain("state", "!=", "cancel")
+        if excluded_ids:
+            domain &= fields.Domain("id", "not in", list(excluded_ids))
+        if self.search_count(domain):
+            raise ValidationError(message)
+
+    def _prepare_create_values(self, vals_list):
+        vals_list = super()._prepare_create_values(vals_list)
+        pairs = [
+            (values.get("l10n_id_thr_event_id"), values.get("employee_id"))
+            for values in vals_list
+            if values.get("state") != "cancel"
+        ]
+        self._l10n_id_thr_check_active_pairs(pairs)
+        return vals_list
+
+    def write(self, values):
+        if {"l10n_id_thr_event_id", "employee_id", "state"}.intersection(values):
+            pairs = []
+            for payslip in self:
+                if values.get("state", payslip.state) == "cancel":
+                    continue
+                pairs.append(
+                    (
+                        values.get(
+                            "l10n_id_thr_event_id",
+                            payslip.l10n_id_thr_event_id.id,
+                        ),
+                        values.get("employee_id", payslip.employee_id.id),
+                    )
+                )
+            self._l10n_id_thr_check_active_pairs(pairs, excluded_ids=self.ids)
+        return super().write(values)
+
     @api.constrains(
         "l10n_id_thr_event_id",
         "l10n_id_thr_wage_review_id",
@@ -59,21 +112,6 @@ class PayrollPayslip(models.Model):
                     self.env._(
                         "The THR event, wage review, employee, contract, and payslip "
                         "must belong to the same company and worker."
-                    )
-                )
-            duplicates = self.search_count(
-                [
-                    ("id", "not in", payslip.ids),
-                    ("l10n_id_thr_event_id", "=", event.id),
-                    ("employee_id", "=", payslip.employee_id.id),
-                    ("state", "!=", "cancel"),
-                ]
-            )
-            if duplicates:
-                raise ValidationError(
-                    self.env._(
-                        "This employee already has an active payslip for this THR "
-                        "occurrence."
                     )
                 )
 

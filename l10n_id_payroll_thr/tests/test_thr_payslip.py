@@ -118,8 +118,28 @@ class TestThrPayslip(BaseCommon):
         payslip = self._make_payslip()
         payslip.action_payslip_done()
 
-        with self.assertRaises(ValidationError):
+        with self.assertRaisesRegex(
+            ValidationError, "already has an active payslip for this THR occurrence"
+        ):
             self._make_payslip()
+
+    def test_write_cannot_move_a_payslip_to_an_existing_event(self):
+        other_event = self.env["l10n.id.payroll.thr.event"].create(
+            {
+                "name": "THR Second Occurrence",
+                "event_date": date(2026, 12, 26),
+                "company_id": self.company.id,
+            }
+        )
+        self._make_payslip()
+        payslip = self._make_payslip(event=other_event)
+
+        with self.assertRaisesRegex(
+            ValidationError, "already has an active payslip for this THR occurrence"
+        ):
+            payslip.write({"l10n_id_thr_event_id": self.event.id})
+
+        self.assertEqual(payslip.l10n_id_thr_event_id, other_event)
 
     def test_less_than_twelve_completed_service_months_cannot_be_confirmed(self):
         self.contract.write({"contract_date_start": date(2026, 1, 1)})
@@ -208,10 +228,13 @@ class TestThrPayslip(BaseCommon):
             .with_context(default_state="reviewed")
         )
         with self.assertRaises(UserError), self.cr.savepoint():
-            with Form(review_model) as form:
-                form.employee_id = self.employee.with_user(user)
-                form.contract_id = self.contract.with_user(user)
-                form.monthly_wage = 10_000_000
+            review_model.create(
+                {
+                    "employee_id": self.employee.id,
+                    "contract_id": self.contract.id,
+                    "monthly_wage": 10_000_000,
+                }
+            )
 
     def test_internal_user_cannot_read_thr_wage_reviews(self):
         user = new_test_user(
