@@ -1263,7 +1263,9 @@ class TestThrPayslip(BaseCommon):
                 "manual_reason": manual_reason,
                 "manual_evidence": manual_evidence,
                 "unit_result_legal_review_reference": legal_review_reference,
-                "unit_result_legal_reviewer_id": legal_reviewer.id,
+                "unit_result_legal_reviewer_id": (
+                    legal_reviewer.id if legal_reviewer else False
+                ),
             }
         )
         if do_review:
