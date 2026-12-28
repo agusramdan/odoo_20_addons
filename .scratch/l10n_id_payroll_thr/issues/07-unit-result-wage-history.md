@@ -8,6 +8,13 @@
 
 **Status:** resolved
 
+## Comments
+
+- 2026-12-28: A fresh Odoo 20/PostgreSQL 16 integration run passed all 70
+  `l10n_id_payroll_thr` tests with 0 failures and 0 errors. The run covers the
+  complete 12-month unit-result average, incomplete and short-history blocks,
+  approved manual exception provenance, and the prior THR workflows.
+
 - [x] The supported unit-result wage basis uses the average from confirmed payroll history over the 12 complete payroll months before the event month.
 - [x] Available history shorter than 12 months does not silently become a shorter statutory averaging window; automatic calculation stops until an applicable annual rule or documented legal interpretation approves the method.
 - [x] An HR-entered historical wage basis for an approved exception records its observed period, HR evidence, legal-review reference, and named reviewer.
