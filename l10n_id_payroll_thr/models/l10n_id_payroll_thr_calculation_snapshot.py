@@ -24,7 +24,29 @@ class L10nIdPayrollThrCalculationSnapshot(models.Model):
         readonly=True,
     )
     event_name = fields.Char(required=True, readonly=True)
+    holiday_year = fields.Integer(required=True, readonly=True)
     event_date = fields.Date(required=True, index=True, readonly=True)
+    payment_deadline = fields.Date(required=True, readonly=True)
+    event_revision = fields.Integer(required=True, readonly=True)
+    event_review_evidence = fields.Text(readonly=True)
+    event_reviewed_by_id = fields.Many2one(
+        "res.users", ondelete="restrict", readonly=True
+    )
+    assignment_id = fields.Many2one(
+        "l10n.id.payroll.thr.assignment",
+        required=True,
+        index=True,
+        ondelete="restrict",
+        readonly=True,
+    )
+    assignment_alternate_date = fields.Date(readonly=True)
+    assignment_review_evidence = fields.Text(readonly=True)
+    assignment_agreement_evidence = fields.Text(readonly=True)
+    assignment_reviewed_by_id = fields.Many2one(
+        "res.users", ondelete="restrict", readonly=True
+    )
+    assignment_reviewed_at = fields.Datetime(readonly=True)
+    assignment_reviewed_event_revision = fields.Integer(required=True, readonly=True)
     employee_id = fields.Many2one(
         "hr.employee",
         required=True,

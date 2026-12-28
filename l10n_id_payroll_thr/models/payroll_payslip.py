@@ -26,6 +26,13 @@ class PayrollPayslip(models.Model):
         ondelete="restrict",
         copy=False,
     )
+    l10n_id_thr_assignment_id = fields.Many2one(
+        "l10n.id.payroll.thr.assignment",
+        string="THR Worker Assignment",
+        index=True,
+        ondelete="restrict",
+        copy=False,
+    )
     l10n_id_thr_wage_review_id = fields.Many2one(
         "l10n.id.payroll.thr.wage.review",
         string="Reviewed THR Wage Basis",
@@ -174,6 +181,7 @@ class PayrollPayslip(models.Model):
 
     @api.constrains(
         "l10n_id_thr_event_id",
+        "l10n_id_thr_assignment_id",
         "l10n_id_thr_wage_review_id",
         "company_id",
         "employee_id",
@@ -183,8 +191,9 @@ class PayrollPayslip(models.Model):
     def _check_thr_inputs(self):
         for payslip in self:
             event = payslip.l10n_id_thr_event_id
+            assignment = payslip.l10n_id_thr_assignment_id
             review = payslip.l10n_id_thr_wage_review_id
-            if not event and not review:
+            if not event and not assignment and not review:
                 continue
             if not event or not review:
                 raise ValidationError(
@@ -202,6 +211,17 @@ class PayrollPayslip(models.Model):
                     self.env._(
                         "The THR event, wage review, employee, contract, and payslip "
                         "must belong to the same company and worker."
+                    )
+                )
+            if assignment and (
+                assignment.event_id != event
+                or assignment.employee_id != payslip.employee_id
+                or assignment.company_id != payslip.company_id
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "The THR assignment, event, employee, and payslip must belong "
+                        "to the same company and worker."
                     )
                 )
 
@@ -276,6 +296,22 @@ class PayrollPayslip(models.Model):
             raise UserError(
                 self.env._("THR calculation is available for IDR companies only.")
             )
+        event = self.l10n_id_thr_event_id
+        assignment = self.l10n_id_thr_assignment_id
+        if event.state != "reviewed":
+            raise UserError(
+                self.env._(
+                    "Review the THR holiday occurrence before confirming the payslip."
+                )
+            )
+        if not assignment or assignment.needs_review:
+            raise UserError(
+                self.env._(
+                    "Assign and review this worker's holiday occurrence before "
+                    "confirming the THR payslip. Review it again after occurrence "
+                    "details change."
+                )
+            )
         review = self.l10n_id_thr_wage_review_id
         if not review or review.state != "reviewed":
             raise UserError(
@@ -283,7 +319,7 @@ class PayrollPayslip(models.Model):
                     "Review the monthly THR wage basis before confirming the payslip."
                 )
             )
-        if not (self.date_from <= self.l10n_id_thr_event_id.event_date <= self.date_to):
+        if not (self.date_from <= event.event_date <= self.date_to):
             raise ValidationError(
                 self.env._(
                     "The payslip period must include the THR holiday occurrence date."
@@ -322,6 +358,7 @@ class PayrollPayslip(models.Model):
                     )
                 )
             event = payslip.l10n_id_thr_event_id
+            assignment = payslip.l10n_id_thr_assignment_id
             review = payslip.l10n_id_thr_wage_review_id
             payslip.env["l10n.id.payroll.thr.calculation.snapshot"].with_context(
                 _l10n_id_thr_snapshot_create_token=_SNAPSHOT_CREATE_TOKEN
@@ -330,7 +367,21 @@ class PayrollPayslip(models.Model):
                     "payslip_id": payslip.id,
                     "event_id": event.id,
                     "event_name": event.name,
+                    "holiday_year": event.holiday_year,
                     "event_date": event.event_date,
+                    "payment_deadline": event.payment_deadline,
+                    "event_revision": event.revision,
+                    "event_review_evidence": event.review_evidence,
+                    "event_reviewed_by_id": event.reviewed_by_id.id,
+                    "assignment_id": assignment.id,
+                    "assignment_alternate_date": assignment.alternate_date,
+                    "assignment_review_evidence": assignment.assignment_evidence,
+                    "assignment_agreement_evidence": assignment.agreement_evidence,
+                    "assignment_reviewed_by_id": assignment.reviewed_by_id.id,
+                    "assignment_reviewed_at": assignment.reviewed_at,
+                    "assignment_reviewed_event_revision": (
+                        assignment.reviewed_event_revision
+                    ),
                     "employee_id": payslip.employee_id.id,
                     "contract_id": payslip.contract_id.id,
                     "company_id": payslip.company_id.id,
@@ -351,6 +402,7 @@ class PayrollPayslip(models.Model):
                     "confirmed_at": fields.Datetime.now(),
                 }
             )
+            event._mark_calculation_confirmed()
         return result
 
     def init(self):

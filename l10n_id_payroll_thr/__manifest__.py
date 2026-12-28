@@ -11,6 +11,7 @@
         "security/ir.access.csv",
         "data/thr_salary_rules.xml",
         "views/thr_event_views.xml",
+        "views/thr_assignment_views.xml",
         "views/thr_wage_review_views.xml",
         "views/thr_payslip_views.xml",
     ],
