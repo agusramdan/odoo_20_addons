@@ -8,8 +8,7 @@
     "maintainers": ["agusramdan"],
     "depends": ["l10n_id_payroll"],
     "data": [
-        "security/ir.model.access.csv",
-        "security/security.xml",
+        "security/ir.access.csv",
         "data/thr_salary_rules.xml",
         "views/thr_event_views.xml",
         "views/thr_wage_review_views.xml",

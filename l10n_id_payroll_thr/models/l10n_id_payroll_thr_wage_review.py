@@ -67,10 +67,10 @@ class L10nIdPayrollThrWageReview(models.Model):
                     )
                 )
 
-    @api.model_create_multi
-    def create(self, vals_list):
+    def _prepare_create_values(self, vals_list):
+        vals_list = super()._prepare_create_values(vals_list)
         if any(
-            values.get("state", "draft") != "draft"
+            values.get("state") != "draft"
             or values.get("reviewed_by_id")
             or values.get("reviewed_at")
             for values in vals_list
@@ -78,7 +78,7 @@ class L10nIdPayrollThrWageReview(models.Model):
             raise UserError(
                 self.env._("Create a draft wage basis and review it explicitly.")
             )
-        return super().create(vals_list)
+        return vals_list
 
     def write(self, values):
         has_review_token = (

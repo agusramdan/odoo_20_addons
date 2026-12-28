@@ -1,8 +1,9 @@
 from datetime import date
 
 from odoo import Command
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import Form, tagged
+from odoo.tests.common import new_test_user
 
 from odoo.addons.base.tests.common import BaseCommon
 
@@ -155,3 +156,111 @@ class TestThrPayslip(BaseCommon):
 
         with self.assertRaises(ValidationError):
             self._make_payslip(event=other_event)
+
+    def test_payroll_user_can_create_and_review_thr_inputs(self):
+        user = new_test_user(
+            self.env,
+            login="thr_payroll_user",
+            groups="payroll.group_payroll_user",
+            company_id=self.company.id,
+            company_ids=[Command.set([self.company.id])],
+        )
+        self.env.invalidate_all()
+        event_model = (
+            self.env["l10n.id.payroll.thr.event"]
+            .with_user(user)
+            .with_company(self.company)
+        )
+        with Form(event_model) as form:
+            form.name = "Payroll User Holiday"
+            form.event_date = date(2026, 12, 25)
+            event = form.save()
+
+        review_model = (
+            self.env["l10n.id.payroll.thr.wage.review"]
+            .with_user(user)
+            .with_company(self.company)
+        )
+        with Form(review_model) as form:
+            form.employee_id = self.employee.with_user(user)
+            form.contract_id = self.contract.with_user(user)
+            form.monthly_wage = 10_000_000
+            review = form.save()
+        review.action_review()
+
+        self.assertEqual(event.company_id, self.company)
+        self.assertEqual(review.state, "reviewed")
+        self.assertEqual(review.reviewed_by_id, user)
+
+    def test_payroll_user_cannot_create_a_pre_reviewed_wage_basis(self):
+        user = new_test_user(
+            self.env,
+            login="thr_default_review_user",
+            groups="payroll.group_payroll_user",
+            company_id=self.company.id,
+            company_ids=[Command.set([self.company.id])],
+        )
+        self.env.invalidate_all()
+        review_model = (
+            self.env["l10n.id.payroll.thr.wage.review"]
+            .with_user(user)
+            .with_company(self.company)
+            .with_context(default_state="reviewed")
+        )
+        with self.assertRaises(UserError), self.cr.savepoint():
+            with Form(review_model) as form:
+                form.employee_id = self.employee.with_user(user)
+                form.contract_id = self.contract.with_user(user)
+                form.monthly_wage = 10_000_000
+
+    def test_internal_user_cannot_read_thr_wage_reviews(self):
+        user = new_test_user(
+            self.env,
+            login="thr_unprivileged_user",
+            groups="base.group_user",
+            company_id=self.company.id,
+            company_ids=[Command.set([self.company.id])],
+        )
+        self.env.invalidate_all()
+        with self.assertRaises(AccessError):
+            self.env["l10n.id.payroll.thr.wage.review"].with_user(user).search([])
+
+    def test_payroll_user_cannot_read_another_companys_wage_review(self):
+        other_company = self.env["res.company"].create(
+            {
+                "name": "Other THR Review Company",
+                "currency_id": self.company.currency_id.id,
+            }
+        )
+        employee = (
+            self.env["hr.employee"]
+            .with_company(other_company)
+            .create(
+                {
+                    "name": "Other THR Review Employee",
+                    "company_id": other_company.id,
+                }
+            )
+        )
+        review = self.env["l10n.id.payroll.thr.wage.review"].create(
+            {
+                "employee_id": employee.id,
+                "contract_id": employee.version_id.id,
+                "company_id": other_company.id,
+                "monthly_wage": 12_000_000,
+            }
+        )
+        user = new_test_user(
+            self.env,
+            login="thr_single_company_user",
+            groups="payroll.group_payroll_user",
+            company_id=self.company.id,
+            company_ids=[Command.set([self.company.id])],
+        )
+        self.env.invalidate_all()
+        review_model = self.env["l10n.id.payroll.thr.wage.review"].with_user(
+            user
+        ).with_context(allowed_company_ids=[self.company.id])
+        self.assertFalse(review_model.search([("id", "=", review.id)]))
+        with self.assertRaises(AccessError):
+            review_model.browse(review.id).read(["monthly_wage"])
