@@ -1037,6 +1037,25 @@ class PayrollPayslip(models.Model):
                     "changes."
                 )
             )
+        if review.wage_basis_method == "hourly_part_time":
+            rate_period = review.source_values
+            contract = self.contract_id
+            if (
+                rate_period.get("rate_period_start")
+                != fields.Date.to_string(contract.contract_date_start)
+                or rate_period.get("rate_period_end")
+                != (
+                    fields.Date.to_string(contract.contract_date_end)
+                    if contract.contract_date_end
+                    else False
+                )
+            ):
+                raise UserError(
+                    self.env._(
+                        "The contract period changed after the hourly wage review. "
+                        "Review the hourly wage basis again."
+                    )
+                )
         self._l10n_id_thr_policy_for_calculation()
         if not (self.date_from <= event.event_date <= self.date_to):
             raise ValidationError(

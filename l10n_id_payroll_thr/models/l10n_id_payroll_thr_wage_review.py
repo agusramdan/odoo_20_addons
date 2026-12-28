@@ -6,6 +6,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 _REVIEW_WRITE_TOKEN = object()
+_PART_TIME_MONTHLY_EQUIVALENT_HOURS = 126
 
 
 class L10nIdPayrollThrWageReview(models.Model):
@@ -42,6 +43,7 @@ class L10nIdPayrollThrWageReview(models.Model):
             ("monthly_without_allowances", "Monthly Wages Without Allowances"),
             ("basic_plus_fixed_allowances", "Basic Wages Plus Fixed Allowances"),
             ("daily_average", "Daily Wages Averaged Over Service Period"),
+            ("hourly_part_time", "Part-Time Hourly Wage"),
         ],
         required=True,
         default="monthly_without_allowances",
@@ -87,6 +89,24 @@ class L10nIdPayrollThrWageReview(models.Model):
     )
     manual_reason = fields.Text(groups="hr.group_hr_manager", copy=False)
     manual_evidence = fields.Text(groups="hr.group_hr_manager", copy=False)
+    part_time_status = fields.Selection(
+        [
+            ("unreviewed", "Not Reviewed"),
+            ("part_time", "Part-Time"),
+            ("not_part_time", "Not Part-Time"),
+        ],
+        string="Reviewed Part-Time Status",
+        required=True,
+        default="unreviewed",
+        groups="hr.group_hr_manager",
+        copy=False,
+    )
+    hourly_rate = fields.Monetary(
+        string="Reviewed Hourly Rate",
+        currency_field="currency_id",
+        groups="hr.group_hr_manager",
+        copy=False,
+    )
     fixed_allowance_mapping_reviewed = fields.Boolean(
         string="I reviewed the fixed allowance mapping",
         groups="hr.group_hr_manager",
@@ -430,10 +450,72 @@ class L10nIdPayrollThrWageReview(models.Model):
         }
         return monthly_wage, source_values
 
+    def _l10n_id_thr_hourly_source_values(self):
+        self.ensure_one()
+        if not self.env.user.has_group("hr.group_hr_manager"):
+            raise UserError(
+                self.env._(
+                    "An HR Manager must review part-time status and the hourly rate."
+                )
+            )
+        if self.part_time_status == "unreviewed":
+            raise UserError(
+                self.env._("Review and confirm the contract's part-time status.")
+            )
+        if self.part_time_status != "part_time":
+            raise UserError(
+                self.env._(
+                    "The hourly THR wage basis applies only to a reviewed part-time "
+                    "contract."
+                )
+            )
+        contract = self.contract_id
+        contract_start = contract.contract_date_start
+        contract_end = contract.contract_date_end
+        if not contract_start:
+            raise UserError(
+                self.env._(
+                    "Set the contract start date before reviewing the hourly wage rate."
+                )
+            )
+        if contract_end and contract_end < contract_start:
+            raise ValidationError(
+                self.env._(
+                    "The hourly rate contract period cannot end before it starts."
+                )
+            )
+        if self.hourly_rate <= 0:
+            raise ValidationError(
+                self.env._(
+                    "Enter a positive hourly rate for the reviewed contract period."
+                )
+            )
+
+        currency = self.company_id.currency_id
+        monthly_wage = currency.round(
+            self.hourly_rate * _PART_TIME_MONTHLY_EQUIVALENT_HOURS
+        )
+        source_values = {
+            "method": "hourly_part_time",
+            "contract_version_id": contract.id,
+            "rate_period_start": fields.Date.to_string(contract_start),
+            "rate_period_end": (
+                fields.Date.to_string(contract_end) if contract_end else False
+            ),
+            "part_time_status": self.part_time_status,
+            "hourly_rate": self.hourly_rate,
+            "monthly_equivalent_multiplier": _PART_TIME_MONTHLY_EQUIVALENT_HOURS,
+            "monthly_equivalent_wage": monthly_wage,
+            "currency": currency.name,
+        }
+        return monthly_wage, source_values
+
     def _l10n_id_thr_source_values(self):
         self.ensure_one()
         if self.wage_basis_method == "daily_average":
             return self._l10n_id_thr_daily_source_values()
+        if self.wage_basis_method == "hourly_part_time":
+            return self._l10n_id_thr_hourly_source_values()
         contract = self.contract_id
         basic_wage = contract.wage
         if basic_wage <= 0:
