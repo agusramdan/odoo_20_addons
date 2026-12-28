@@ -4,6 +4,15 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 from .l10n_id_payroll_thr_calculation_snapshot import _SNAPSHOT_CREATE_TOKEN
+from .l10n_id_payroll_thr_correction import _CORRECTION_CREATE_TOKEN
+
+_THR_CORRECTION_WRITE_TOKEN = object()
+_THR_REFUND_WORKFLOW_KEY = "_l10n_id_thr_refund_workflow"
+_THR_REFUND_WORKFLOW_TOKEN = object()
+_THR_CONFIRMATION_WORKFLOW_KEY = "_l10n_id_thr_confirmation_workflow"
+_THR_CONFIRMATION_WORKFLOW_TOKEN = object()
+_THR_CANCELLATION_WORKFLOW_KEY = "_l10n_id_thr_cancellation_workflow"
+_THR_CANCELLATION_WORKFLOW_TOKEN = object()
 
 
 def _completed_service_months(start_date, end_date):
@@ -47,8 +56,47 @@ class PayrollPayslip(models.Model):
         readonly=True,
         copy=False,
     )
+    l10n_id_thr_correction_ids = fields.One2many(
+        "l10n.id.payroll.thr.correction",
+        "source_payslip_id",
+        string="THR Corrections",
+        readonly=True,
+        copy=False,
+    )
+    l10n_id_thr_correction_of_id = fields.Many2one(
+        "payroll.payslip",
+        string="Corrects THR Payslip",
+        index="btree_not_null",
+        ondelete="restrict",
+        copy=False,
+    )
+    l10n_id_thr_correction_snapshot_id = fields.Many2one(
+        "l10n.id.payroll.thr.calculation.snapshot",
+        string="Original THR Snapshot",
+        index="btree_not_null",
+        ondelete="restrict",
+        readonly=True,
+        copy=False,
+    )
+    l10n_id_thr_correction_reason = fields.Text(
+        string="Correction Reason", copy=False
+    )
+    l10n_id_thr_correction_type = fields.Selection(
+        [
+            ("cancellation", "Cancellation"),
+            ("refund", "Refund"),
+            ("replacement", "Replacement"),
+        ],
+        string="Last THR Correction",
+        readonly=True,
+        copy=False,
+    )
+    l10n_id_thr_correction_reviewed_by_id = fields.Many2one(
+        "res.users", string="Correction Reviewed By", readonly=True, copy=False
+    )
     l10n_id_thr_payment_deadline = fields.Date(
         compute="_compute_l10n_id_thr_payment_tracking",
+        store=True,
         string="THR Payment Deadline",
     )
     l10n_id_thr_paid_date = fields.Date(
@@ -236,6 +284,8 @@ class PayrollPayslip(models.Model):
 
     def _l10n_id_thr_result_amount(self):
         self.ensure_one()
+        if self.credit_note:
+            return self.l10n_id_thr_correction_snapshot_id.result_amount
         return self._l10n_id_thr_calculation_details()["result_amount"]
 
     def _l10n_id_thr_check_active_pairs(self, pairs, excluded_ids=()):
@@ -258,6 +308,8 @@ class PayrollPayslip(models.Model):
                 for event_id, employee_id in pairs
             ]
         ) & fields.Domain("state", "!=", "cancel")
+        domain &= fields.Domain("credit_note", "=", False)
+        domain &= fields.Domain("refunded_id", "=", False)
         if excluded_ids:
             domain &= fields.Domain("id", "not in", list(excluded_ids))
         if self.search_count(domain):
@@ -269,24 +321,297 @@ class PayrollPayslip(models.Model):
             raise UserError(
                 self.env._("Record a full payment date on a confirmed THR payslip.")
             )
-        pairs = [
-            (values.get("l10n_id_thr_event_id"), values.get("employee_id"))
-            for values in vals_list
-            if values.get("state") != "cancel"
-        ]
-        self._l10n_id_thr_check_active_pairs(pairs)
+        active_pairs = []
+        unlinked_pairs = []
+        for values in vals_list:
+            event_id = values.get("l10n_id_thr_event_id")
+            employee_id = values.get("employee_id")
+            if any(
+                values.get(field_name)
+                for field_name in (
+                    "l10n_id_thr_correction_snapshot_id",
+                    "l10n_id_thr_correction_type",
+                    "l10n_id_thr_correction_reviewed_by_id",
+                    "l10n_id_thr_correction_ids",
+                )
+            ):
+                raise UserError(
+                    self.env._(
+                        "THR correction links and review details are managed by the "
+                        "payslip workflow."
+                    )
+                )
+            if not event_id:
+                continue
+            if values.get("state") != "draft":
+                raise UserError(
+                    self.env._(
+                        "Create THR payslips as drafts and confirm them through the "
+                        "payroll workflow."
+                    )
+                )
+            if values.get("credit_note"):
+                if (
+                    self.env.context.get(_THR_REFUND_WORKFLOW_KEY)
+                    is not _THR_REFUND_WORKFLOW_TOKEN
+                ):
+                    raise UserError(
+                        self.env._(
+                            "THR refunds can only be created through the payslip "
+                            "refund workflow."
+                        )
+                    )
+            else:
+                active_pairs.append((event_id, employee_id))
+
+            correction_of_id = values.get("l10n_id_thr_correction_of_id")
+            if correction_of_id:
+                original = self.env["payroll.payslip"].browse(correction_of_id)
+                snapshot = original.l10n_id_thr_snapshot_ids
+                if len(snapshot) != 1:
+                    raise ValidationError(
+                        self.env._(
+                            "A THR correction must link to one confirmed original "
+                            "calculation snapshot."
+                        )
+                    )
+                is_refund = bool(values.get("credit_note"))
+                internal_refund = (
+                    self.env.context.get(_THR_REFUND_WORKFLOW_KEY)
+                    is _THR_REFUND_WORKFLOW_TOKEN
+                )
+                refund_source_is_valid = (
+                    is_refund
+                    and internal_refund
+                    and original.state == "done"
+                    and not original.credit_note
+                )
+                replacement_source_is_valid = (
+                    not is_refund
+                    and (
+                        original.state == "cancel"
+                        or (
+                            original.refunded_id
+                            and original.refunded_id.state == "done"
+                        )
+                    )
+                )
+                if not (refund_source_is_valid or replacement_source_is_valid):
+                    raise ValidationError(
+                        self.env._(
+                            "A THR replacement requires a canceled or fully refunded "
+                            "original payslip."
+                        )
+                    )
+                if not is_refund and self.env[
+                    "l10n.id.payroll.thr.correction"
+                ].search_count(
+                    [
+                        ("source_payslip_id", "=", original.id),
+                        ("correction_type", "=", "replacement"),
+                    ]
+                ):
+                    raise ValidationError(
+                        self.env._(
+                            "This THR payslip already has a replacement. Link the new "
+                            "payslip to the latest canceled replacement."
+                        )
+                    )
+                if (
+                    original.employee_id.id != employee_id
+                    or original.l10n_id_thr_event_id.id != event_id
+                    or original.company_id.id != values.get("company_id")
+                ):
+                    raise ValidationError(
+                        self.env._(
+                            "A THR correction must keep the original employee, "
+                            "occurrence, and paying company."
+                        )
+                    )
+                if not (values.get("l10n_id_thr_correction_reason") or "").strip():
+                    raise ValidationError(
+                        self.env._("Enter the reason for the THR correction.")
+                    )
+                values["l10n_id_thr_correction_snapshot_id"] = snapshot.id
+            elif not values.get("credit_note"):
+                unlinked_pairs.append((event_id, employee_id))
+
+        self._l10n_id_thr_check_active_pairs(active_pairs)
+        for event_id, employee_id in unlinked_pairs:
+            has_prior_snapshot = self.env[
+                "l10n.id.payroll.thr.calculation.snapshot"
+            ].search_count(
+                [
+                    ("event_id", "=", event_id),
+                    ("employee_id", "=", employee_id),
+                ]
+            )
+            if has_prior_snapshot:
+                raise ValidationError(
+                    self.env._(
+                        "A new THR payslip for a previously confirmed occurrence "
+                        "must link to its original payslip and snapshot."
+                    )
+                )
         return vals_list
 
     def write(self, values):
-        if {"company_id", "employee_id", "l10n_id_thr_event_id"}.intersection(
-            values
-        ) and any(payslip.l10n_id_thr_paid_date for payslip in self):
-            raise UserError(
-                self.env._(
-                    "A paid THR payslip cannot change its company, worker, or holiday "
-                    "occurrence."
+        correction_token = (
+            self.env.context.get("_l10n_id_thr_correction_write_token")
+            is _THR_CORRECTION_WRITE_TOKEN
+        )
+        internal_refund = (
+            self.env.context.get(_THR_REFUND_WORKFLOW_KEY)
+            is _THR_REFUND_WORKFLOW_TOKEN
+        )
+        confirmation_workflow = (
+            self.env.context.get(_THR_CONFIRMATION_WORKFLOW_KEY)
+            is _THR_CONFIRMATION_WORKFLOW_TOKEN
+        )
+        cancellation_workflow = (
+            self.env.context.get(_THR_CANCELLATION_WORKFLOW_KEY)
+            is _THR_CANCELLATION_WORKFLOW_TOKEN
+        )
+        if not correction_token:
+            if (
+                {"credit_note", "refunded_id"}.intersection(values)
+                and self.filtered("l10n_id_thr_event_id")
+                and not internal_refund
+            ):
+                raise UserError(
+                    self.env._("THR refund links are managed by the refund workflow.")
                 )
+            managed_correction_fields = {
+                "l10n_id_thr_correction_snapshot_id",
+                "l10n_id_thr_correction_type",
+                "l10n_id_thr_correction_reviewed_by_id",
+                "l10n_id_thr_correction_ids",
+            }
+            if managed_correction_fields.intersection(values):
+                raise UserError(
+                    self.env._(
+                        "THR correction links and review details are managed by the "
+                        "payslip workflow."
+                    )
+                )
+            protected_fields = {
+                "employee_id",
+                "company_id",
+                "contract_id",
+                "struct_id",
+                "date_from",
+                "date_to",
+                "l10n_id_thr_event_id",
+                "l10n_id_thr_assignment_id",
+                "l10n_id_thr_wage_review_id",
+                "l10n_id_thr_correction_of_id",
+                "l10n_id_thr_correction_snapshot_id",
+                "l10n_id_thr_correction_type",
+                "l10n_id_thr_correction_reviewed_by_id",
+                "credit_note",
+                "refunded_id",
+            }
+            confirmed_payslips = self.filtered(
+                lambda payslip: payslip.state in ("done", "cancel")
+                or payslip.credit_note
             )
+            if {"company_id", "employee_id", "l10n_id_thr_event_id"}.intersection(
+                values
+            ) and any(payslip.l10n_id_thr_paid_date for payslip in self):
+                raise UserError(
+                    self.env._(
+                        "A paid THR payslip cannot change its company, worker, "
+                        "or holiday "
+                        "occurrence."
+                    )
+                )
+            if values.get("state") == "done" and any(
+                payslip.l10n_id_thr_event_id and payslip.state != "done"
+                for payslip in self
+            ) and not confirmation_workflow:
+                raise UserError(
+                    self.env._(
+                        "Confirm THR payslips through the regular payroll workflow."
+                    )
+                )
+            if values.get("state") == "cancel" and any(
+                payslip.l10n_id_thr_snapshot_ids for payslip in self
+            ) and not cancellation_workflow:
+                raise UserError(
+                    self.env._(
+                        "Cancel confirmed THR payslips through the payroll workflow."
+                    )
+                )
+            protected_changes = protected_fields.intersection(values)
+            refund_fields = {"credit_note", "refunded_id"}
+            if protected_changes and confirmed_payslips and not (
+                internal_refund and protected_changes <= refund_fields
+            ):
+                raise UserError(
+                    self.env._(
+                        "Confirmed THR employee, occurrence, wage basis, period, and "
+                        "correction links cannot be changed."
+                    )
+                )
+            if values.get("state") == "draft" and self.filtered(
+                "l10n_id_thr_snapshot_ids"
+            ):
+                raise UserError(
+                    self.env._(
+                        "A confirmed THR payslip cannot be reopened for recalculation. "
+                        "Use an explicit linked correction or replacement."
+                    )
+                )
+            if values.get("state") in ("cancel", "draft") and any(
+                payslip.credit_note and payslip.state == "done" for payslip in self
+            ):
+                raise UserError(
+                    self.env._(
+                        "A confirmed THR refund cannot be canceled or reopened. "
+                        "Create an explicit linked replacement if another payment is "
+                        "required."
+                    )
+                )
+            if values.get("state") == "cancel" and any(
+                payslip.refunded_id and payslip.refunded_id.state == "done"
+                for payslip in self
+            ):
+                raise UserError(
+                    self.env._(
+                        "A fully refunded THR payslip cannot be canceled again."
+                    )
+                )
+            if "l10n_id_thr_correction_reason" in values and any(
+                payslip.state == "cancel"
+                or payslip.credit_note
+                or (
+                    payslip.l10n_id_thr_correction_of_id
+                    and payslip.state != "draft"
+                )
+                or payslip.l10n_id_thr_correction_ids
+                for payslip in self
+            ):
+                raise UserError(
+                    self.env._("A completed THR correction reason cannot be changed.")
+                )
+
+        canceling_payslips = self.filtered(
+            lambda payslip: (
+                values.get("state") == "cancel"
+                and payslip.state == "done"
+                and payslip.l10n_id_thr_snapshot_ids
+                and not payslip.credit_note
+            )
+        )
+        if not correction_token and any(
+            not (payslip.l10n_id_thr_correction_reason or "").strip()
+            for payslip in canceling_payslips
+        ):
+            raise UserError(
+                self.env._("Enter a reason before canceling a confirmed THR payslip.")
+            )
+
+        previous_states = {payslip.id: payslip.state for payslip in self}
         if "l10n_id_thr_paid_date" in values:
             paid_date = fields.Date.to_date(values["l10n_id_thr_paid_date"])
             for payslip in self:
@@ -327,17 +652,223 @@ class PayrollPayslip(models.Model):
             for payslip in self:
                 if values.get("state", payslip.state) == "cancel":
                     continue
-                pairs.append(
-                    (
-                        values.get(
-                            "l10n_id_thr_event_id",
-                            payslip.l10n_id_thr_event_id.id,
-                        ),
-                        values.get("employee_id", payslip.employee_id.id),
+                if not payslip.credit_note:
+                    pairs.append(
+                        (
+                            values.get(
+                                "l10n_id_thr_event_id",
+                                payslip.l10n_id_thr_event_id.id,
+                            ),
+                            values.get("employee_id", payslip.employee_id.id),
+                        )
+                    )
+            self._l10n_id_thr_check_active_pairs(pairs, excluded_ids=self.ids)
+        result = super().write(values)
+        if not correction_token:
+            for payslip in self:
+                prior_state = previous_states[payslip.id]
+                if (
+                    payslip.state == "cancel"
+                    and prior_state != "cancel"
+                    and payslip.l10n_id_thr_snapshot_ids
+                    and not payslip.credit_note
+                ):
+                    payslip._l10n_id_thr_create_correction_record("cancellation")
+                elif payslip.state == "done" and prior_state != "done":
+                    if payslip.credit_note:
+                        payslip._l10n_id_thr_create_correction_record("refund")
+                    elif payslip.l10n_id_thr_correction_of_id:
+                        payslip._l10n_id_thr_create_correction_record("replacement")
+        return result
+
+    def _l10n_id_thr_create_correction_record(self, correction_type):
+        self.ensure_one()
+        if not (self.l10n_id_thr_correction_reason or "").strip():
+            raise UserError(self.env._("Enter the reason for the THR correction."))
+        if correction_type == "cancellation":
+            source = self
+            correction = self.env["payroll.payslip"]
+        else:
+            source = self.l10n_id_thr_correction_of_id
+            correction = self
+        snapshot = (
+            self.l10n_id_thr_correction_snapshot_id
+            if correction_type != "cancellation"
+            else self.l10n_id_thr_snapshot_ids
+        )
+        if not source or len(snapshot) != 1:
+            raise UserError(
+                self.env._("The THR correction is missing its original snapshot.")
+            )
+        self.env["l10n.id.payroll.thr.correction"].with_context(
+            _l10n_id_thr_correction_create_token=_CORRECTION_CREATE_TOKEN
+        ).create(
+            {
+                "correction_type": correction_type,
+                "company_id": source.company_id.id,
+                "employee_id": source.employee_id.id,
+                "event_id": source.l10n_id_thr_event_id.id,
+                "source_payslip_id": source.id,
+                "source_snapshot_id": snapshot.id,
+                "correction_payslip_id": correction.id or False,
+                "reason": self.l10n_id_thr_correction_reason,
+                "reviewed_by_id": self.env.user.id,
+                "reviewed_at": fields.Datetime.now(),
+            }
+        )
+        self.with_context(
+            _l10n_id_thr_correction_write_token=_THR_CORRECTION_WRITE_TOKEN
+        ).write(
+            {
+                "l10n_id_thr_correction_type": correction_type,
+                "l10n_id_thr_correction_reviewed_by_id": self.env.user.id,
+            }
+        )
+
+    def copy(self, default=None):
+        default = dict(default or {})
+        is_thr_refund = bool(
+            default.get("credit_note") and self.l10n_id_thr_event_id
+        )
+        internal_refund = (
+            self.env.context.get(_THR_REFUND_WORKFLOW_KEY)
+            is _THR_REFUND_WORKFLOW_TOKEN
+        )
+        if is_thr_refund:
+            if not internal_refund or self.state != "done" or self.credit_note:
+                raise UserError(
+                    self.env._("Use the payslip refund workflow for a THR reversal.")
+                )
+            if not (self.l10n_id_thr_correction_reason or "").strip():
+                raise UserError(
+                    self.env._(
+                        "Enter a reason before refunding a confirmed THR payslip."
                     )
                 )
-            self._l10n_id_thr_check_active_pairs(pairs, excluded_ids=self.ids)
-        return super().write(values)
+            default.update(
+                {
+                    "employee_id": self.employee_id.id,
+                    "contract_id": self.contract_id.id,
+                    "struct_id": self.struct_id.id,
+                    "company_id": self.company_id.id,
+                    "date_from": self.date_from,
+                    "date_to": self.date_to,
+                    "l10n_id_thr_event_id": self.l10n_id_thr_event_id.id,
+                    "l10n_id_thr_assignment_id": self.l10n_id_thr_assignment_id.id,
+                    "l10n_id_thr_wage_review_id": (
+                        self.l10n_id_thr_wage_review_id.id
+                    ),
+                    "l10n_id_thr_correction_of_id": self.id,
+                    "l10n_id_thr_correction_reason": (
+                        self.l10n_id_thr_correction_reason
+                    ),
+                }
+            )
+        copied_payslip = super().copy(default)
+        return copied_payslip
+
+    def refund_sheet(self):
+        thr_payslips = self.filtered("l10n_id_thr_event_id")
+        for payslip in thr_payslips:
+            if payslip.credit_note or payslip.state != "done":
+                raise UserError(
+                    self.env._("Only a confirmed regular THR payslip can be refunded.")
+                )
+            if payslip.refunded_id:
+                raise UserError(self.env._("A THR payslip can be refunded only once."))
+            if not (payslip.l10n_id_thr_correction_reason or "").strip():
+                raise UserError(
+                    self.env._(
+                        "Enter a reason before refunding a confirmed THR payslip."
+                    )
+                )
+        if not thr_payslips:
+            return super().refund_sheet()
+        refund_self = self.with_context(
+            **{_THR_REFUND_WORKFLOW_KEY: _THR_REFUND_WORKFLOW_TOKEN}
+        )
+        return super(PayrollPayslip, refund_self).refund_sheet()
+
+    @api.constrains(
+        "l10n_id_thr_event_id",
+        "l10n_id_thr_assignment_id",
+        "l10n_id_thr_correction_of_id",
+        "l10n_id_thr_correction_snapshot_id",
+        "l10n_id_thr_correction_reason",
+        "employee_id",
+        "company_id",
+        "credit_note",
+        "state",
+    )
+    def _check_thr_correction(self):
+        for payslip in self:
+            original = payslip.l10n_id_thr_correction_of_id
+            if not original:
+                if payslip.l10n_id_thr_correction_snapshot_id:
+                    raise ValidationError(
+                        self.env._(
+                            "An original THR snapshot requires a linked source payslip."
+                        )
+                    )
+                if (
+                    payslip.l10n_id_thr_event_id
+                    and not payslip.credit_note
+                    and not payslip.l10n_id_thr_snapshot_ids
+                ):
+                    prior_snapshot = self.env[
+                        "l10n.id.payroll.thr.calculation.snapshot"
+                    ].search_count(
+                        [
+                            ("event_id", "=", payslip.l10n_id_thr_event_id.id),
+                            ("employee_id", "=", payslip.employee_id.id),
+                            ("payslip_id", "!=", payslip.id),
+                        ]
+                    )
+                    if prior_snapshot:
+                        raise ValidationError(
+                            self.env._(
+                                "A new THR payslip for a previously confirmed "
+                                "occurrence must link to its original payslip and "
+                                "snapshot."
+                            )
+                        )
+                continue
+            snapshot = original.l10n_id_thr_snapshot_ids
+            if (
+                len(snapshot) != 1
+                or payslip.l10n_id_thr_correction_snapshot_id != snapshot
+                or payslip.employee_id != original.employee_id
+                or payslip.company_id != original.company_id
+                or payslip.l10n_id_thr_event_id != original.l10n_id_thr_event_id
+                or payslip.l10n_id_thr_assignment_id
+                != original.l10n_id_thr_assignment_id
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "A THR correction must retain the original employee, "
+                        "occurrence, company, and calculation snapshot."
+                    )
+                )
+            if not (payslip.l10n_id_thr_correction_reason or "").strip():
+                raise ValidationError(
+                    self.env._("Enter the reason for the THR correction.")
+                )
+            if payslip.credit_note:
+                if original.state != "done" or original.credit_note:
+                    raise ValidationError(
+                        self.env._(
+                            "A THR refund must reverse a confirmed regular payslip."
+                        )
+                    )
+            elif original.state != "cancel" and not (
+                original.refunded_id and original.refunded_id.state == "done"
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "A THR replacement requires a canceled or fully refunded "
+                        "original payslip."
+                    )
+                )
 
     @api.constrains(
         "l10n_id_thr_event_id",
@@ -458,6 +989,8 @@ class PayrollPayslip(models.Model):
         self.ensure_one()
         if not self.l10n_id_thr_event_id:
             return self.env["payroll.salary.rule"]
+        if self.credit_note:
+            return self._l10n_id_thr_validate_refund()
         if self.company_id.currency_id.name != "IDR":
             raise UserError(
                 self.env._("THR calculation is available for IDR companies only.")
@@ -504,6 +1037,39 @@ class PayrollPayslip(models.Model):
             )
         return rules, service_details
 
+    def _l10n_id_thr_validate_refund(self):
+        self.ensure_one()
+        original = self.l10n_id_thr_correction_of_id
+        snapshot = self.l10n_id_thr_correction_snapshot_id
+        if (
+            not original
+            or original.state != "done"
+            or original.credit_note
+            or not snapshot
+            or snapshot != original.l10n_id_thr_snapshot_ids
+            or not self.l10n_id_thr_correction_reason
+        ):
+            raise UserError(
+                self.env._(
+                    "A THR refund must link to its confirmed original snapshot and "
+                    "include a correction reason."
+                )
+            )
+        if self.company_id.currency_id.name != "IDR":
+            raise UserError(
+                self.env._("THR calculation is available for IDR companies only.")
+            )
+        rules = self._get_salary_rules().filtered(
+            lambda rule: rule.l10n_id_thr_result_kind == "thr_amount"
+        )
+        if len(rules) != 1:
+            raise UserError(
+                self.env._(
+                    "The payslip structure must contain exactly one THR result rule."
+                )
+            )
+        return rules, False
+
     def action_payslip_done(self):
         thr_payslips = self.filtered("l10n_id_thr_event_id")
         thr_rules_and_service_by_payslip = {}
@@ -512,7 +1078,12 @@ class PayrollPayslip(models.Model):
                 payslip._l10n_id_thr_validate_for_confirmation()
             )
 
-        result = super().action_payslip_done()
+        confirmation_self = self.with_context(
+            **{
+                _THR_CONFIRMATION_WORKFLOW_KEY: _THR_CONFIRMATION_WORKFLOW_TOKEN,
+            }
+        )
+        result = super(PayrollPayslip, confirmation_self).action_payslip_done()
         for payslip in thr_payslips:
             rule, service_details = thr_rules_and_service_by_payslip[payslip.id]
             result_lines = payslip.line_ids.filtered(
@@ -524,6 +1095,8 @@ class PayrollPayslip(models.Model):
                         "The confirmed payslip must contain one THR result line."
                     )
                 )
+            if payslip.credit_note:
+                continue
             event = payslip.l10n_id_thr_event_id
             assignment = payslip.l10n_id_thr_assignment_id
             review = payslip.l10n_id_thr_wage_review_id
@@ -554,6 +1127,7 @@ class PayrollPayslip(models.Model):
                     "employee_id": payslip.employee_id.id,
                     "contract_id": payslip.contract_id.id,
                     "company_id": payslip.company_id.id,
+                    "currency_id": payslip.company_id.currency_id.id,
                     "wage_review_id": review.id,
                     "wage_reviewed_by_id": review.reviewed_by_id.id,
                     "wage_reviewed_at": review.reviewed_at,
@@ -590,12 +1164,28 @@ class PayrollPayslip(models.Model):
             event._mark_calculation_confirmed()
         return result
 
+    def action_payslip_cancel(self):
+        cancellation_self = self.with_context(
+            **{
+                _THR_CANCELLATION_WORKFLOW_KEY: _THR_CANCELLATION_WORKFLOW_TOKEN,
+            }
+        )
+        return super(PayrollPayslip, cancellation_self).action_payslip_cancel()
+
     def init(self):
+        self.env.cr.execute(
+            """
+            DROP INDEX IF EXISTS payroll_payslip_thr_active_event_employee_uniq
+            """
+        )
         self.env.cr.execute(
             """
             CREATE UNIQUE INDEX IF NOT EXISTS
                 payroll_payslip_thr_active_event_employee_uniq
             ON payroll_payslip (l10n_id_thr_event_id, employee_id)
-            WHERE l10n_id_thr_event_id IS NOT NULL AND state != 'cancel'
+            WHERE l10n_id_thr_event_id IS NOT NULL
+                AND state != 'cancel'
+                AND credit_note IS FALSE
+                AND refunded_id IS NULL
             """
         )

@@ -22,6 +22,35 @@
                     readonly="state != 'draft'"
                 />
                 <field
+                    name="l10n_id_thr_correction_of_id"
+                    domain="[
+                        '&amp;', ('employee_id', '=', employee_id),
+                        '&amp;', ('l10n_id_thr_event_id', '=', l10n_id_thr_event_id),
+                        '&amp;', ('company_id', '=', company_id),
+                        '|', ('state', '=', 'cancel'), ('refunded_id', '!=', False)
+                    ]"
+                    readonly="state != 'draft' or credit_note"
+                    invisible="not l10n_id_thr_event_id"
+                />
+                <field
+                    name="l10n_id_thr_correction_reason"
+                    readonly="
+                        state == 'cancel' or credit_note or l10n_id_thr_correction_ids
+                        or (l10n_id_thr_correction_of_id and state != 'draft')
+                    "
+                    invisible="not l10n_id_thr_event_id"
+                />
+                <field
+                    name="l10n_id_thr_correction_type"
+                    readonly="1"
+                    invisible="not l10n_id_thr_correction_type"
+                />
+                <field
+                    name="l10n_id_thr_correction_reviewed_by_id"
+                    readonly="1"
+                    invisible="not l10n_id_thr_correction_reviewed_by_id"
+                />
+                <field
                     name="l10n_id_thr_contract_type"
                     invisible="not l10n_id_thr_event_id"
                     readonly="1"
@@ -94,6 +123,17 @@
                             <field name="formula_version" />
                             <field name="result_amount" />
                             <field name="confirmed_at" />
+                        </list>
+                    </field>
+                    <field name="l10n_id_thr_correction_snapshot_id" readonly="1" />
+                    <field name="l10n_id_thr_correction_ids" readonly="1">
+                        <list create="0" delete="0" edit="0">
+                            <field name="correction_type" />
+                            <field name="source_payslip_id" />
+                            <field name="correction_payslip_id" />
+                            <field name="reason" />
+                            <field name="reviewed_by_id" />
+                            <field name="reviewed_at" />
                         </list>
                     </field>
                 </page>

@@ -153,25 +153,38 @@ class TestThrPayslip(BaseCommon):
             )
             self.contract.write({"departure_id": departure.id})
 
-    def _make_payslip(self, event=None, assignment=None, wage_review=None):
+    def _make_payslip(
+        self,
+        event=None,
+        assignment=None,
+        wage_review=None,
+        correction_of=None,
+        correction_reason=None,
+    ):
         event = event or self.event
-        if assignment is None:
+        if assignment is None and event == self.event:
             assignment = self.assignment
         wage_review = wage_review or self.wage_review
-        return self.env["payroll.payslip"].with_company(self.company).create(
-            {
-                "name": "THR December 2026",
-                "employee_id": self.employee.id,
-                "contract_id": self.contract.id,
-                "struct_id": self.structure.id,
-                "company_id": self.company.id,
-                "date_from": date(2026, 12, 1),
-                "date_to": date(2026, 12, 31),
-                "l10n_id_thr_event_id": event.id,
-                "l10n_id_thr_assignment_id": assignment.id if assignment else False,
-                "l10n_id_thr_wage_review_id": wage_review.id,
-            }
-        )
+        values = {
+            "name": "THR December 2026",
+            "employee_id": self.employee.id,
+            "contract_id": self.contract.id,
+            "struct_id": self.structure.id,
+            "company_id": self.company.id,
+            "date_from": date(2026, 12, 1),
+            "date_to": date(2026, 12, 31),
+            "l10n_id_thr_event_id": event.id,
+            "l10n_id_thr_assignment_id": assignment.id if assignment else False,
+            "l10n_id_thr_wage_review_id": wage_review.id,
+        }
+        if correction_of:
+            values.update(
+                {
+                    "l10n_id_thr_correction_of_id": correction_of.id,
+                    "l10n_id_thr_correction_reason": correction_reason,
+                }
+            )
+        return self.env["payroll.payslip"].with_company(self.company).create(values)
 
     def test_confirmation_creates_one_thr_payslip_and_frozen_snapshot(self):
         payslip = self._make_payslip()
@@ -231,6 +244,180 @@ class TestThrPayslip(BaseCommon):
 
         with self.assertRaises(UserError):
             snapshot.write({"result_amount": 1})
+
+    def test_confirmed_inputs_and_snapshot_ignore_later_source_edits(self):
+        payslip = self._make_payslip()
+        payslip.action_payslip_done()
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+
+        with self.assertRaises(UserError):
+            self.event.write(
+                {"name": "Changed Holiday Name", "event_date": date(2027, 1, 1)}
+            )
+        with self.assertRaises(UserError):
+            self.assignment.write({"assignment_evidence": "Changed after payment."})
+        with self.assertRaises(UserError):
+            self.wage_review.write({"monthly_wage": 18_000_000})
+        with self.assertRaises(UserError):
+            self.policy.write({"monthly_thr_amount": 18_000_000})
+        self.contract.write(
+            {
+                "contract_date_start": date(2025, 2, 1),
+                "wage": 18_000_000,
+            }
+        )
+        self.company.sudo().currency_id = self.env.ref("base.EUR")
+
+        self.assertEqual(snapshot.event_name, "THR Test Holiday")
+        self.assertEqual(snapshot.event_date, date(2026, 12, 25))
+        self.assertEqual(snapshot.contract_start_date, date(2025, 1, 1))
+        self.assertEqual(snapshot.currency_id, self.env.ref("base.IDR"))
+        self.assertEqual(snapshot.assignment_id, self.assignment)
+        self.assertEqual(snapshot.monthly_wage, 10_000_000)
+        self.assertEqual(snapshot.result_amount, 10_000_000)
+        with self.assertRaises(UserError):
+            payslip.write({"l10n_id_thr_event_id": self.event.id})
+
+    def test_cancellation_and_replacement_keep_one_active_linked_entitlement(self):
+        self.env["ir.config_parameter"].sudo().set_bool(
+            "payroll.allow_cancel_payslips", True
+        )
+        original = self._make_payslip()
+        original.action_payslip_done()
+        original_snapshot = original.l10n_id_thr_snapshot_ids
+        with self.assertRaisesRegex(UserError, "Enter a reason before canceling"):
+            original.action_payslip_cancel()
+        self.assertEqual(original.state, "done")
+        original.l10n_id_thr_correction_reason = "Correct the reviewed wage basis."
+
+        original.action_payslip_cancel()
+
+        self.assertEqual(original.state, "cancel")
+        self.assertEqual(original.l10n_id_thr_correction_type, "cancellation")
+        self.assertEqual(original.l10n_id_thr_correction_reviewed_by_id, self.env.user)
+        with (
+            self.assertRaisesRegex(
+                ValidationError, "must link to its original payslip and snapshot"
+            ),
+            self.cr.savepoint(),
+        ):
+            self._make_payslip()
+
+        replacement = self._make_payslip(
+            correction_of=original,
+            correction_reason="Correct the reviewed wage basis.",
+        )
+        replacement.action_payslip_done()
+
+        self.assertEqual(replacement.l10n_id_thr_correction_type, "replacement")
+        self.assertEqual(replacement.l10n_id_thr_correction_of_id, original)
+        self.assertEqual(
+            replacement.l10n_id_thr_correction_snapshot_id, original_snapshot
+        )
+        self.assertEqual(
+            replacement.l10n_id_thr_correction_reviewed_by_id, self.env.user
+        )
+        cancellation_history = original.l10n_id_thr_correction_ids.filtered(
+            lambda correction: correction.correction_type == "cancellation"
+        )
+        replacement_history = original.l10n_id_thr_correction_ids.filtered(
+            lambda correction: correction.correction_type == "replacement"
+        )
+        self.assertEqual(
+            cancellation_history.reason, "Correct the reviewed wage basis."
+        )
+        self.assertEqual(replacement_history.correction_payslip_id, replacement)
+        with self.assertRaises(UserError):
+            replacement_history.write({"reason": "Changed later."})
+        self.assertEqual(
+            self.env["payroll.payslip"].search_count(
+                [
+                    ("l10n_id_thr_event_id", "=", self.event.id),
+                    ("employee_id", "=", self.employee.id),
+                    ("state", "!=", "cancel"),
+                    ("credit_note", "=", False),
+                    ("refunded_id", "=", False),
+                ]
+            ),
+            1,
+        )
+
+    def test_refund_uses_original_snapshot_and_does_not_create_another_snapshot(self):
+        self.env["ir.config_parameter"].sudo().set_bool(
+            "payroll.allow_cancel_payslips", True
+        )
+        original = self._make_payslip()
+        original.action_payslip_done()
+        original_snapshot = original.l10n_id_thr_snapshot_ids
+        original_result = original_snapshot.result_amount
+        original.l10n_id_thr_correction_reason = "Reverse the original THR payment."
+
+        with self.assertRaises(UserError):
+            self.event.write({"name": "Changed Holiday Name"})
+        self.contract.write({"wage": 20_000_000})
+        original.refund_sheet()
+
+        refund = original.refunded_id
+        self.assertTrue(refund.credit_note)
+        self.assertEqual(refund.state, "done")
+        self.assertEqual(refund.l10n_id_thr_correction_of_id, original)
+        self.assertEqual(refund.l10n_id_thr_correction_snapshot_id, original_snapshot)
+        self.assertEqual(refund.l10n_id_thr_correction_type, "refund")
+        self.assertEqual(refund.l10n_id_thr_correction_reviewed_by_id, self.env.user)
+        self.assertEqual(
+            refund.l10n_id_thr_snapshot_ids,
+            self.env["l10n.id.payroll.thr.calculation.snapshot"],
+        )
+        refund_line = refund.line_ids.filtered(
+            lambda line: line.salary_rule_id.l10n_id_thr_result_kind == "thr_amount"
+        )
+        self.assertEqual(refund_line.total, original_result)
+        self.assertEqual(original_snapshot.result_amount, original_result)
+        self.assertEqual(
+            original.l10n_id_thr_correction_ids.filtered(
+                lambda correction: correction.correction_type == "refund"
+            ).correction_payslip_id,
+            refund,
+        )
+        with self.assertRaisesRegex(UserError, "only once"):
+            original.refund_sheet()
+        self.assertEqual(
+            self.env["payroll.payslip"].search_count(
+                [
+                    ("l10n_id_thr_event_id", "=", self.event.id),
+                    ("employee_id", "=", self.employee.id),
+                    ("state", "!=", "cancel"),
+                    ("credit_note", "=", False),
+                    ("refunded_id", "=", False),
+                ]
+            ),
+            0,
+        )
+        with (
+            self.assertRaisesRegex(
+                ValidationError, "must link to its original payslip and snapshot"
+            ),
+            self.cr.savepoint(),
+        ):
+            self._make_payslip()
+        replacement = self._make_payslip(
+            correction_of=original,
+            correction_reason="Replace the refunded THR payslip.",
+        )
+        replacement.action_payslip_done()
+        self.assertEqual(replacement.l10n_id_thr_correction_of_id, original)
+        self.assertEqual(
+            self.env["payroll.payslip"].search_count(
+                [
+                    ("l10n_id_thr_event_id", "=", self.event.id),
+                    ("employee_id", "=", self.employee.id),
+                    ("state", "!=", "cancel"),
+                    ("credit_note", "=", False),
+                    ("refunded_id", "=", False),
+                ]
+            ),
+            1,
+        )
 
     def test_event_deadline_defaults_to_seven_days_before_occurrence(self):
         event_date = date(2027, 3, 31)
@@ -314,6 +501,15 @@ class TestThrPayslip(BaseCommon):
             ValidationError, "already has an active payslip for this THR occurrence"
         ):
             self._make_payslip()
+
+    def test_direct_state_write_cannot_skip_thr_confirmation_snapshot(self):
+        payslip = self._make_payslip()
+
+        with self.assertRaisesRegex(UserError, "regular payroll workflow"):
+            payslip.write({"state": "done"})
+
+        self.assertEqual(payslip.state, "draft")
+        self.assertFalse(payslip.l10n_id_thr_snapshot_ids)
 
     def test_write_cannot_move_a_payslip_to_an_existing_event(self):
         other_event = self._make_event(
@@ -681,7 +877,7 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(assignment.state, "reviewed")
         self.assertEqual(assignment.reviewed_by_id, self.env.user)
         self.assertEqual(assignment.alternate_date, date(2026, 12, 20))
-        self.assertTrue(assignment.review_evidence)
+        self.assertTrue(assignment.assignment_evidence)
         self.assertTrue(assignment.agreement_evidence)
         self.assertEqual(snapshot.assignment_alternate_date, date(2026, 12, 20))
         self.assertEqual(

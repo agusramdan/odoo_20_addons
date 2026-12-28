@@ -69,7 +69,10 @@ class L10nIdPayrollThrCalculationSnapshot(models.Model):
         readonly=True,
     )
     currency_id = fields.Many2one(
-        related="company_id.currency_id", readonly=True, related_sudo=False
+        "res.currency",
+        required=True,
+        ondelete="restrict",
+        readonly=True,
     )
     wage_review_id = fields.Many2one(
         "l10n.id.payroll.thr.wage.review",
