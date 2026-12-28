@@ -69,8 +69,8 @@ Stages 02 and 03 can proceed independently after stage 01. Stage 04 needs both t
 - Require at least one completed continuous service month for eligibility. Count completed calendar months and retain the interval used; do not prorate residual days.
 - Apply the one-month wage amount at 12 or more completed months and the completed-month ratio below 12 months.
 - Keep the PKWTT 30-day termination exception separate from PKWT eligibility. A PKWT contract ended before the holiday does not gain the PKWTT exception.
-- For a continued-service transfer, accept manually entered HR-reviewed prior service and prior THR payment evidence in the new company. Prevent duplicate active entitlement when the new company has evidence that the event was already paid.
-- Test one-month and 12-month edges, partial service, each contract type, termination dates, and transfer history with/without prior payment.
+- For a continued-service transfer, accept the prior employer's name, prior service start/end dates, continuity evidence, and same-occurrence prior THR payment status in the receiving company's worker assignment. Require a payment date, reference, and evidence when the prior employer already paid; reject a new payslip for that occurrence. Calculate completed service from the verified prior start while using the receiving company's reviewed wage basis. Keep prior-employer data as local evidence with no relational read or access expansion into the former company; freeze receiving company, prior employer, review identity, service dates, and payment evidence in the snapshot.
+- Test one-month and 12-month edges, partial service, each contract type, termination dates, transfer service and prior payment, source company context in the snapshot, and company access boundaries.
 
 ### 05. THR computation and immutable snapshot
 
