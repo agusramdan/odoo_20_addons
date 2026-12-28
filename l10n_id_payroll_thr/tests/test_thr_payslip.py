@@ -172,12 +172,14 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(snapshot.payment_deadline, self.event.payment_deadline)
         self.assertEqual(snapshot.event_revision, self.event.revision)
         self.assertEqual(snapshot.event_review_evidence, self.event.review_evidence)
-        self.assertEqual(snapshot.event_reviewed_by_id, self.env.user)
+        self.assertEqual(snapshot.event_reviewed_by_id, self.event.reviewed_by_id)
         self.assertEqual(snapshot.assignment_id, self.assignment)
         self.assertEqual(
             snapshot.assignment_review_evidence, self.assignment.assignment_evidence
         )
-        self.assertEqual(snapshot.assignment_reviewed_by_id, self.env.user)
+        self.assertEqual(
+            snapshot.assignment_reviewed_by_id, self.assignment.reviewed_by_id
+        )
         self.assertEqual(
             snapshot.assignment_reviewed_event_revision, self.event.revision
         )
@@ -207,15 +209,12 @@ class TestThrPayslip(BaseCommon):
             self._make_payslip()
 
     def test_write_cannot_move_a_payslip_to_an_existing_event(self):
-        other_event = self.env["l10n.id.payroll.thr.event"].create(
-            {
-                "name": "THR Second Occurrence",
-                "event_date": date(2026, 12, 26),
-                "company_id": self.company.id,
-            }
+        other_event = self._make_event(
+            "THR Second Occurrence", date(2026, 12, 26)
         )
+        other_assignment = self._make_assignment(self.employee, other_event)
         self._make_payslip()
-        payslip = self._make_payslip(event=other_event)
+        payslip = self._make_payslip(event=other_event, assignment=other_assignment)
 
         with self.assertRaisesRegex(
             ValidationError, "already has an active payslip for this THR occurrence"
@@ -517,10 +516,41 @@ class TestThrPayslip(BaseCommon):
         with self.assertRaises(IntegrityError), self.cr.savepoint():
             self._make_event(self.event.name, self.event.event_date)
 
+    def test_assignment_duplicate_precheck_covers_create_and_write(self):
+        assignment_model = self.env["l10n.id.payroll.thr.assignment"]
+        with self.assertRaisesRegex(
+            ValidationError,
+            "A worker can only have one assignment for a holiday occurrence",
+        ):
+            assignment_model.create(
+                {
+                    "event_id": self.event.id,
+                    "employee_id": self.employee.id,
+                    "company_id": self.company.id,
+                    "assignment_evidence": "Duplicate assignment attempt.",
+                }
+            )
+
+        other_event = self._make_event(
+            "THR Duplicate Assignment Target", date(2026, 12, 27), reviewed=False
+        )
+        assignment = self._make_assignment(
+            self.employee, other_event, reviewed=False
+        )
+        with self.assertRaisesRegex(
+            ValidationError,
+            "A worker can only have one assignment for a holiday occurrence",
+        ):
+            assignment.write({"event_id": self.event.id})
+        self.assertEqual(assignment.event_id, other_event)
+
     def test_alternate_date_requires_agreement_and_reviewer_evidence(self):
+        event = self._make_event(
+            "THR Alternate Date Occurrence", date(2026, 12, 26)
+        )
         assignment = self._make_assignment(
             self.employee,
-            self.event,
+            event,
             reviewed=False,
             alternate_date=date(2026, 12, 20),
         )
@@ -535,7 +565,7 @@ class TestThrPayslip(BaseCommon):
         )
         assignment.action_review()
 
-        payslip = self._make_payslip(assignment=assignment)
+        payslip = self._make_payslip(event=event, assignment=assignment)
         payslip.action_payslip_done()
         snapshot = payslip.l10n_id_thr_snapshot_ids
 
@@ -557,10 +587,15 @@ class TestThrPayslip(BaseCommon):
             assignment.unlink()
 
     def test_missing_or_unreviewed_assignment_blocks_confirmation(self):
-        unreviewed_assignment = self._make_assignment(
-            self.employee, self.event, reviewed=False
+        event = self._make_event(
+            "THR Unreviewed Assignment Occurrence", date(2026, 12, 26)
         )
-        unreviewed_payslip = self._make_payslip(assignment=unreviewed_assignment)
+        unreviewed_assignment = self._make_assignment(
+            self.employee, event, reviewed=False
+        )
+        unreviewed_payslip = self._make_payslip(
+            event=event, assignment=unreviewed_assignment
+        )
 
         with self.assertRaises(UserError):
             unreviewed_payslip.action_payslip_done()
@@ -696,10 +731,15 @@ class TestThrPayslip(BaseCommon):
             .with_context(default_state="reviewed")
         )
         with self.assertRaises(UserError), self.cr.savepoint():
-            with Form(event_model) as form:
-                form.name = "Unreviewed Calendar Entry"
-                form.event_date = date(2026, 11, 20)
-                form.review_evidence = "Calendar evidence entered."
+            event_model.create(
+                {
+                    "name": "Unreviewed Calendar Entry",
+                    "holiday_year": 2026,
+                    "event_date": date(2026, 11, 20),
+                    "payment_deadline": date(2026, 11, 13),
+                    "review_evidence": "Calendar evidence entered.",
+                }
+            )
 
         assignment_model = (
             self.env["l10n.id.payroll.thr.assignment"]
@@ -708,10 +748,14 @@ class TestThrPayslip(BaseCommon):
             .with_context(default_state="reviewed")
         )
         with self.assertRaises(UserError), self.cr.savepoint():
-            with Form(assignment_model) as form:
-                form.event_id = self.event.with_user(user)
-                form.employee_id = self.employee.with_user(user)
-                form.assignment_evidence = "Assignment evidence entered."
+            assignment_model.create(
+                {
+                    "event_id": self.event.id,
+                    "employee_id": self.employee.id,
+                    "company_id": self.company.id,
+                    "assignment_evidence": "Assignment evidence entered.",
+                }
+            )
 
     def test_payroll_user_can_review_event_and_assignment(self):
         user = new_test_user(
