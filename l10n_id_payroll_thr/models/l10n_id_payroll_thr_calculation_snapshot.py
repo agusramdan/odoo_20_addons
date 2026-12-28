@@ -56,6 +56,14 @@ class L10nIdPayrollThrCalculationSnapshot(models.Model):
         ondelete="restrict",
         readonly=True,
     )
+    contract_type = fields.Selection(
+        [("pkwtt", "PKWTT"), ("pkwt", "PKWT")], required=True, readonly=True
+    )
+    contract_start_date = fields.Date(required=True, readonly=True)
+    contract_end_date = fields.Date(readonly=True)
+    termination_date = fields.Date(readonly=True)
+    service_start_date = fields.Date(required=True, readonly=True)
+    service_end_date = fields.Date(required=True, readonly=True)
     monthly_wage = fields.Monetary(currency_field="currency_id", readonly=True)
     completed_service_months = fields.Integer(required=True, readonly=True)
     formula_version = fields.Char(required=True, readonly=True)
