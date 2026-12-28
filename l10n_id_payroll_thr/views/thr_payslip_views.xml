@@ -8,7 +8,12 @@
             <xpath expr="//group[@name='right']" position="inside">
                 <field
                     name="l10n_id_thr_event_id"
-                    domain="[('company_id', '=', company_id)]"
+                    domain="[('company_id', '=', company_id), ('state', '=', 'reviewed')]"
+                    readonly="state != 'draft'"
+                />
+                <field
+                    name="l10n_id_thr_assignment_id"
+                    domain="[('company_id', '=', company_id), ('event_id', '=', l10n_id_thr_event_id), ('employee_id', '=', employee_id), ('state', '=', 'reviewed'), ('needs_review', '=', False)]"
                     readonly="state != 'draft'"
                 />
                 <field
@@ -86,7 +91,11 @@
                     <field name="l10n_id_thr_snapshot_ids" readonly="1">
                         <list create="0" delete="0" edit="0">
                             <field name="event_name" />
+                            <field name="holiday_year" />
                             <field name="event_date" />
+                            <field name="payment_deadline" />
+                            <field name="assignment_id" />
+                            <field name="assignment_alternate_date" />
                             <field name="contract_type" />
                             <field name="contract_start_date" />
                             <field name="contract_end_date" />
@@ -128,6 +137,6 @@
         parent="payroll.payroll_menu_root"
         action="thr_payslip_action"
         sequence="72"
-        groups="payroll.group_payroll_user"
+        groups="payroll.group_payroll_user,payroll.group_payroll_manager,hr.group_hr_manager"
     />
 </odoo>

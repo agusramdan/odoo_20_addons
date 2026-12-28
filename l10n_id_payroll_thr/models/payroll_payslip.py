@@ -35,6 +35,13 @@ class PayrollPayslip(models.Model):
         ondelete="restrict",
         copy=False,
     )
+    l10n_id_thr_assignment_id = fields.Many2one(
+        "l10n.id.payroll.thr.assignment",
+        string="THR Worker Assignment",
+        index=True,
+        ondelete="restrict",
+        copy=False,
+    )
     l10n_id_thr_wage_review_id = fields.Many2one(
         "l10n.id.payroll.thr.wage.review",
         string="Reviewed THR Wage Basis",
@@ -165,6 +172,78 @@ class PayrollPayslip(models.Model):
                 contract_start_date, service_end_date
             ),
         }
+
+    def _l10n_id_thr_policy_for_calculation(self):
+        self.ensure_one()
+        event_date = self.l10n_id_thr_event_id.event_date
+        Policy = self.env["l10n.id.payroll.thr.employer.policy"]
+        domain = (
+            fields.Domain("company_id", "=", self.company_id.id)
+            & fields.Domain("active", "=", True)
+            & fields.Domain("effective_from", "<=", event_date)
+            & (
+                fields.Domain("effective_to", "=", False)
+                | fields.Domain("effective_to", ">=", event_date)
+            )
+            & (
+                fields.Domain("contract_id", "=", False)
+                | fields.Domain("contract_id", "=", self.contract_id.id)
+            )
+        )
+        candidates = Policy.search(domain)
+        contract_policies = candidates.filtered(
+            lambda policy: policy.contract_id == self.contract_id
+        )
+        applicable = contract_policies or candidates.filtered(
+            lambda policy: not policy.contract_id
+        )
+        if not applicable:
+            raise UserError(
+                self.env._(
+                    "No active THR employer policy covers this holiday date. "
+                    "Review a statutory or more-generous policy first."
+                )
+            )
+        if len(applicable) != 1:
+            raise UserError(
+                self.env._(
+                    "Several THR employer policies apply to this contract and "
+                    "holiday date. Resolve overlapping policies before calculation."
+                )
+            )
+        policy = applicable
+        if policy.state != "reviewed":
+            raise UserError(
+                self.env._(
+                    "Review the effective THR employer policy before calculation."
+                )
+            )
+        return policy
+
+    def _l10n_id_thr_calculation_details(self):
+        self.ensure_one()
+        policy = self._l10n_id_thr_policy_for_calculation()
+        service_months = min(
+            self._l10n_id_thr_service_values()["completed_service_months"], 12
+        )
+        service_ratio = service_months / 12
+        currency = self.company_id.currency_id
+        statutory_amount = currency.round(
+            self.l10n_id_thr_wage_review_id.monthly_wage * service_ratio
+        )
+        policy_amount = currency.round(policy.monthly_thr_amount * service_ratio)
+        return {
+            "policy": policy,
+            "statutory_amount": statutory_amount,
+            "policy_amount": policy_amount,
+            "result_amount": max(statutory_amount, policy_amount),
+        }
+
+    def _l10n_id_thr_result_amount(self):
+        self.ensure_one()
+        if self.credit_note:
+            return self.l10n_id_thr_correction_snapshot_id.result_amount
+        return self._l10n_id_thr_calculation_details()["result_amount"]
 
     def _l10n_id_thr_check_active_pairs(self, pairs, excluded_ids=()):
         pairs = [
@@ -376,6 +455,7 @@ class PayrollPayslip(models.Model):
                 "date_from",
                 "date_to",
                 "l10n_id_thr_event_id",
+                "l10n_id_thr_assignment_id",
                 "l10n_id_thr_wage_review_id",
                 "l10n_id_thr_correction_of_id",
                 "l10n_id_thr_correction_snapshot_id",
@@ -582,6 +662,7 @@ class PayrollPayslip(models.Model):
                     "date_from": self.date_from,
                     "date_to": self.date_to,
                     "l10n_id_thr_event_id": self.l10n_id_thr_event_id.id,
+                    "l10n_id_thr_assignment_id": self.l10n_id_thr_assignment_id.id,
                     "l10n_id_thr_wage_review_id": (
                         self.l10n_id_thr_wage_review_id.id
                     ),
@@ -618,6 +699,7 @@ class PayrollPayslip(models.Model):
 
     @api.constrains(
         "l10n_id_thr_event_id",
+        "l10n_id_thr_assignment_id",
         "l10n_id_thr_correction_of_id",
         "l10n_id_thr_correction_snapshot_id",
         "l10n_id_thr_correction_reason",
@@ -666,6 +748,8 @@ class PayrollPayslip(models.Model):
                 or payslip.employee_id != original.employee_id
                 or payslip.company_id != original.company_id
                 or payslip.l10n_id_thr_event_id != original.l10n_id_thr_event_id
+                or payslip.l10n_id_thr_assignment_id
+                != original.l10n_id_thr_assignment_id
             ):
                 raise ValidationError(
                     self.env._(
@@ -696,6 +780,7 @@ class PayrollPayslip(models.Model):
 
     @api.constrains(
         "l10n_id_thr_event_id",
+        "l10n_id_thr_assignment_id",
         "l10n_id_thr_wage_review_id",
         "company_id",
         "employee_id",
@@ -705,8 +790,9 @@ class PayrollPayslip(models.Model):
     def _check_thr_inputs(self):
         for payslip in self:
             event = payslip.l10n_id_thr_event_id
+            assignment = payslip.l10n_id_thr_assignment_id
             review = payslip.l10n_id_thr_wage_review_id
-            if not event and not review:
+            if not event and not assignment and not review:
                 continue
             if not event or not review:
                 raise ValidationError(
@@ -724,6 +810,17 @@ class PayrollPayslip(models.Model):
                     self.env._(
                         "The THR event, wage review, employee, contract, and payslip "
                         "must belong to the same company and worker."
+                    )
+                )
+            if assignment and (
+                assignment.event_id != event
+                or assignment.employee_id != payslip.employee_id
+                or assignment.company_id != payslip.company_id
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "The THR assignment, event, employee, and payslip must belong "
+                        "to the same company and worker."
                     )
                 )
 
@@ -764,14 +861,20 @@ class PayrollPayslip(models.Model):
                         "for the PKWTT termination exception."
                     )
                 )
-        elif contract.contract_date_end:
+        elif contract.contract_date_end and (
+            contract.contract_date_end != termination_date
+        ):
             raise UserError(
                 self.env._(
                     "The contract type and contract end date conflict. Review the "
                     "contract as PKWT or clear its end date before calculating THR."
                 )
             )
-        elif termination_date and termination_date < event_date:
+        if (
+            not contract.fixed_term
+            and termination_date
+            and termination_date < event_date
+        ):
             days_before_event = (event_date - termination_date).days
             if days_before_event > 30:
                 raise UserError(
@@ -800,6 +903,22 @@ class PayrollPayslip(models.Model):
             raise UserError(
                 self.env._("THR calculation is available for IDR companies only.")
             )
+        event = self.l10n_id_thr_event_id
+        assignment = self.l10n_id_thr_assignment_id
+        if event.state != "reviewed":
+            raise UserError(
+                self.env._(
+                    "Review the THR holiday occurrence before confirming the payslip."
+                )
+            )
+        if not assignment or assignment.needs_review:
+            raise UserError(
+                self.env._(
+                    "Assign and review this worker's holiday occurrence before "
+                    "confirming the THR payslip. Review it again after occurrence "
+                    "details change."
+                )
+            )
         review = self.l10n_id_thr_wage_review_id
         if not review or review.state != "reviewed":
             raise UserError(
@@ -807,7 +926,8 @@ class PayrollPayslip(models.Model):
                     "Review the monthly THR wage basis before confirming the payslip."
                 )
             )
-        if not (self.date_from <= self.l10n_id_thr_event_id.event_date <= self.date_to):
+        self._l10n_id_thr_policy_for_calculation()
+        if not (self.date_from <= event.event_date <= self.date_to):
             raise ValidationError(
                 self.env._(
                     "The payslip period must include the THR holiday occurrence date."
@@ -886,7 +1006,10 @@ class PayrollPayslip(models.Model):
             if payslip.credit_note:
                 continue
             event = payslip.l10n_id_thr_event_id
+            assignment = payslip.l10n_id_thr_assignment_id
             review = payslip.l10n_id_thr_wage_review_id
+            calculation_details = payslip._l10n_id_thr_calculation_details()
+            policy = calculation_details["policy"]
             payslip.env["l10n.id.payroll.thr.calculation.snapshot"].with_context(
                 _l10n_id_thr_snapshot_create_token=_SNAPSHOT_CREATE_TOKEN
             ).create(
@@ -894,13 +1017,41 @@ class PayrollPayslip(models.Model):
                     "payslip_id": payslip.id,
                     "event_id": event.id,
                     "event_name": event.name,
+                    "holiday_year": event.holiday_year,
                     "event_date": event.event_date,
+                    "payment_deadline": event.payment_deadline,
+                    "event_revision": event.revision,
+                    "event_review_evidence": event.review_evidence,
+                    "event_reviewed_by_id": event.reviewed_by_id.id,
+                    "assignment_id": assignment.id,
+                    "assignment_alternate_date": assignment.alternate_date,
+                    "assignment_review_evidence": assignment.assignment_evidence,
+                    "assignment_agreement_evidence": assignment.agreement_evidence,
+                    "assignment_reviewed_by_id": assignment.reviewed_by_id.id,
+                    "assignment_reviewed_at": assignment.reviewed_at,
+                    "assignment_reviewed_event_revision": (
+                        assignment.reviewed_event_revision
+                    ),
                     "employee_id": payslip.employee_id.id,
                     "contract_id": payslip.contract_id.id,
                     "company_id": payslip.company_id.id,
                     "currency_id": payslip.company_id.currency_id.id,
                     "wage_review_id": review.id,
+                    "wage_reviewed_by_id": review.reviewed_by_id.id,
+                    "wage_reviewed_at": review.reviewed_at,
                     "monthly_wage": review.monthly_wage,
+                    "wage_basis_method": review.wage_basis_method,
+                    "wage_source_values": review.source_values,
+                    "policy_id": policy.id,
+                    "policy_name": policy.name,
+                    "policy_source_type": policy.source_type,
+                    "policy_source_reference": policy.source_reference,
+                    "policy_version": policy.version,
+                    "policy_reviewed_by_id": policy.reviewed_by_id.id,
+                    "policy_reviewed_at": policy.reviewed_at,
+                    "policy_effective_from": policy.effective_from,
+                    "policy_effective_to": policy.effective_to,
+                    "policy_monthly_thr_amount": policy.monthly_thr_amount,
                     "contract_type": service_details["contract_type"],
                     "contract_start_date": service_details["contract_start_date"],
                     "contract_end_date": service_details["contract_end_date"],
@@ -910,12 +1061,15 @@ class PayrollPayslip(models.Model):
                     "completed_service_months": service_details[
                         "completed_service_months"
                     ],
-                    "formula_version": "thr-service-month-v2",
+                    "statutory_amount": calculation_details["statutory_amount"],
+                    "policy_amount": calculation_details["policy_amount"],
+                    "formula_version": "thr-service-policy-v3",
                     "result_amount": result_lines.total,
                     "created_by_id": self.env.user.id,
                     "confirmed_at": fields.Datetime.now(),
                 }
             )
+            event._mark_calculation_confirmed()
         return result
 
     def action_payslip_cancel(self):
