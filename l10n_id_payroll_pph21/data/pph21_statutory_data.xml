@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <data noupdate="1">
+        <function model="l10n.id.payroll.pph21.statutory.version" name="_load_builtin_versions" />
+    </data>
+</odoo>

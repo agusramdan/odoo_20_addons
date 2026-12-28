@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hr_employee_view_form_pph21_tax_profiles" model="ir.ui.view">
+        <field name="name">hr.employee.form.pph21.tax.profiles</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='payroll_information']/group[@name='payroll_group']" position="after">
+                <group
+                    name="pph21_employee_tax_profiles"
+                    string="PPh 21 Annual Tax Profiles"
+                    groups="l10n_id_payroll_pph21.group_pph21_user"
+                >
+                    <field name="l10n_id_pph21_profile_ids" nolabel="1" colspan="2">
+                        <list>
+                            <field name="tax_year"/>
+                            <field name="employee_category"/>
+                            <field name="tax_subject_start_date"/>
+                            <field name="tax_subject_end_date"/>
+                            <field name="ptkp_code"/>
+                            <field name="ptkp_review_state"/>
+                            <field name="residency_scope"/>
+                            <field name="tax_id_state"/>
+                            <field name="tax_id_type"/>
+                            <field name="tax_id_number"/>
+                            <field name="review_state" readonly="1"/>
+                            <field name="calculation_status" readonly="1"/>
+                            <field name="company_id" column_invisible="True"/>
+                        </list>
+                        <form string="PPh 21 Annual Employee Tax Profile">
+                            <sheet>
+                                <group>
+                                    <group string="Employee Tax Profile">
+                                        <field name="employee_id" invisible="1"/>
+                                        <field name="tax_year"/>
+                                        <field name="employee_category"/>
+                                        <field name="tax_subject_start_date"/>
+                                        <field name="tax_subject_end_date"/>
+                                        <field name="ptkp_code"/>
+                                        <field name="ptkp_review_state"/>
+                                    </group>
+                                    <group string="Taxpayer Review">
+                                        <field name="residency_scope"/>
+                                        <field name="tax_id_state"/>
+                                        <field name="tax_id_type"/>
+                                        <field name="tax_id_number"/>
+                                        <field name="review_state" readonly="1"/>
+                                        <field name="calculation_status" readonly="1"/>
+                                    </group>
+                                </group>
+                                <notebook>
+                                    <page name="prior_employer_certificates" string="Prior-Employer Certificates">
+                                        <field
+                                            name="prior_employer_certificate_ids"
+                                            nolabel="1"
+                                            context="{'default_tax_year': tax_year}"
+                                        >
+                                            <list editable="bottom">
+                                                <field name="certificate_type"/>
+                                                <field name="certificate_number"/>
+                                                <field name="prior_employer_npwp"/>
+                                                <field name="tax_year"/>
+                                                <field name="net_income_amount"/>
+                                                <field name="pph21_withheld_amount"/>
+                                                <field name="combine_choice"/>
+                                                <field name="special_facility_manual_review"/>
+                                            </list>
+                                            <form string="Prior-Employer Certificate">
+                                                <sheet>
+                                                    <group>
+                                                        <field name="employee_profile_id" invisible="1"/>
+                                                        <field name="certificate_type"/>
+                                                        <field name="certificate_number"/>
+                                                        <field name="prior_employer_npwp"/>
+                                                        <field name="tax_year"/>
+                                                        <field name="net_income_amount"/>
+                                                        <field name="pph21_withheld_amount"/>
+                                                        <field name="combine_choice"/>
+                                                        <field name="special_facility_manual_review"/>
+                                                    </group>
+                                                </sheet>
+                                            </form>
+                                        </field>
+                                    </page>
+                                </notebook>
+                            </sheet>
+                        </form>
+                    </field>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

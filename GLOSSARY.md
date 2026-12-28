@@ -14,6 +14,24 @@ Tarif Efektif Rata-rata, an effective rate used to calculate **PPh 21** withhold
 The **PPh 21** calculation for a permanent employee's final tax period that compares tax due for the year or applicable part-year with tax withheld in earlier periods of the same tax year.
 _Avoid_: Tax consolidation
 
+**PPh 21 tax period**:
+A calendar month or part of a calendar month in which PPh 21 income is paid or becomes due. It is distinct from a BPJS contribution month or reporting month.
+
+**PPh 21 tax year**:
+The calendar year used for annual PPh 21 calculations and the employee's annual PTKP profile.
+
+**PPh 21 employer profile**:
+A PPh 21 withholding employer identified by one NPWP and linked to the Odoo companies and NITKU branches that pay income for that employer. It is the boundary for combining payroll history across companies.
+
+**PPh 21 employee tax profile**:
+An employee's HR-reviewed record for one PPh 21 tax year. It contains the PTKP code and reviewed NIK/NPWP status used by the applicable tax rules.
+
+**PPh 21 calculation snapshot**:
+The confirmed PPh 21 result together with the employee tax profile, employer and branch context, salary-rule tax classifications, payroll amounts, and statutory table versions used to calculate it.
+
+**Non-monthly employee payment**:
+A payment to a non-permanent employee made daily, weekly, by units, or by job completion. Its payroll record identifies the payment event and records gross pay and the applicable workdays needed for the daily calculation.
+
 **BPJS Ketenagakerjaan**:
 Indonesia's administrator of employment-related social security programs.
 

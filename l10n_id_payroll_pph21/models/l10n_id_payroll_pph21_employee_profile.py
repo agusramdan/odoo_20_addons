@@ -1,0 +1,316 @@
+from datetime import date
+
+from odoo import api, fields, models
+from odoo.exceptions import UserError, ValidationError
+
+
+class L10nIdPayrollPph21EmployeeProfile(models.Model):
+    _name = "l10n.id.payroll.pph21.employee.profile"
+    _description = "PPh 21 Employee Tax Profile"
+    _rec_name = "employee_id"
+    _order = "employee_id, tax_year desc, id"
+
+    employee_id = fields.Many2one(
+        "hr.employee",
+        string="Employee",
+        required=True,
+        ondelete="cascade",
+        index=True,
+    )
+    prior_employer_certificate_ids = fields.One2many(
+        "l10n.id.payroll.pph21.prior.employer.certificate",
+        "employee_profile_id",
+        string="Prior-Employer Certificates",
+        groups="l10n_id_payroll_pph21.group_pph21_user",
+    )
+    company_id = fields.Many2one(
+        "res.company",
+        related="employee_id.company_id",
+        store=True,
+        readonly=True,
+        index=True,
+    )
+    tax_year = fields.Integer(required=True, index=True)
+    tax_subject_start_date = fields.Date(
+        string="Tax Obligation Start Date",
+        required=True,
+        help="The date the employee's domestic tax obligation began. Full-year "
+        "obligation starts on January 1.",
+    )
+    tax_subject_end_date = fields.Date(
+        string="Tax Obligation End Date",
+        required=True,
+        help="The date the employee's domestic tax obligation ended. Full-year "
+        "obligation ends on December 31.",
+    )
+    ptkp_code = fields.Char(
+        string="PTKP Code",
+        help="Enter the reviewed code for this tax year, such as TK/0 or K/1.",
+    )
+    ptkp_review_state = fields.Selection(
+        [("not_reviewed", "Not Reviewed"), ("reviewed", "Reviewed")],
+        string="PTKP Review",
+        required=True,
+        default="not_reviewed",
+    )
+    residency_scope = fields.Selection(
+        [
+            ("domestic_resident", "Domestic Resident Individual"),
+            ("non_resident", "Non-Resident Individual"),
+        ],
+        string="Taxpayer Scope",
+        required=True,
+        default="domestic_resident",
+    )
+    tax_id_state = fields.Selection(
+        [
+            ("not_reviewed", "Not Reviewed"),
+            ("valid", "Valid NIK/NPWP"),
+            ("no_valid_tax_id", "No Valid Tax ID"),
+        ],
+        string="Tax ID Review",
+        required=True,
+        default="not_reviewed",
+    )
+    tax_id_type = fields.Selection(
+        [("nik", "NIK"), ("npwp", "NPWP")],
+        string="Tax ID Type",
+    )
+    tax_id_number = fields.Char(string="NIK/NPWP")
+    review_state = fields.Selection(
+        [("needs_review", "Needs Review"), ("reviewed", "Reviewed")],
+        compute="_compute_review_state",
+        store=True,
+        index=True,
+    )
+    calculation_status = fields.Selection(
+        [
+            ("needs_review", "Needs Review"),
+            ("ready", "Ready for PPh 21"),
+            ("unsupported_residency", "Unsupported Taxpayer Scope"),
+        ],
+        compute="_compute_review_state",
+        store=True,
+        index=True,
+    )
+    withholding_multiplier = fields.Float(
+        string="Tax ID Withholding Multiplier",
+        compute="_compute_review_state",
+        store=True,
+        help="The applicable tax ID factor: 1.0 for a valid NIK/NPWP and 1.2 when no "
+        "valid tax ID is recorded.",
+    )
+
+    _unique_employee_year = models.Constraint(
+        "UNIQUE(employee_id, tax_year)",
+        "An employee can have only one PPh 21 tax profile per tax year.",
+    )
+    _valid_tax_year = models.Constraint(
+        "CHECK (tax_year >= 1900 AND tax_year <= 9999)",
+        "The PPh 21 tax year must be a valid calendar year.",
+    )
+
+    @api.depends(
+        "tax_year",
+        "employee_category",
+        "tax_subject_start_date",
+        "tax_subject_end_date",
+        "ptkp_code",
+        "ptkp_review_state",
+        "residency_scope",
+        "tax_id_state",
+        "tax_id_type",
+        "tax_id_number",
+    )
+    def _compute_review_state(self):
+        for profile in self:
+            tax_id_is_reviewed = profile.tax_id_state in ("valid", "no_valid_tax_id")
+            employee_category_is_reviewed = profile.employee_category in (
+                "permanent",
+                "non_permanent",
+            )
+            has_ptkp = bool(profile.ptkp_code and profile.ptkp_code.strip())
+            subject_period_is_valid = (
+                profile._l10n_id_pph21_has_valid_tax_subject_period()
+            )
+            profile.review_state = (
+                "reviewed"
+                if (
+                    employee_category_is_reviewed
+                    and subject_period_is_valid
+                    and has_ptkp
+                    and profile.ptkp_review_state == "reviewed"
+                    and tax_id_is_reviewed
+                )
+                else "needs_review"
+            )
+            if profile.residency_scope != "domestic_resident":
+                profile.calculation_status = "unsupported_residency"
+                profile.withholding_multiplier = 0.0
+            elif profile.review_state != "reviewed":
+                profile.calculation_status = "needs_review"
+                profile.withholding_multiplier = 0.0
+            else:
+                profile.calculation_status = "ready"
+                profile.withholding_multiplier = (
+                    1.2 if profile.tax_id_state == "no_valid_tax_id" else 1.0
+                )
+
+    @api.constrains("tax_year")
+    def _check_tax_year(self):
+        for profile in self:
+            if not 1900 <= profile.tax_year <= 9999:
+                raise ValidationError(
+                    self.env._("The PPh 21 tax year must be a valid calendar year.")
+                )
+
+    @api.constrains("tax_year", "tax_subject_start_date", "tax_subject_end_date")
+    def _check_tax_subject_period(self):
+        for profile in self:
+            start_date = fields.Date.to_date(profile.tax_subject_start_date)
+            end_date = fields.Date.to_date(profile.tax_subject_end_date)
+            if not start_date or not end_date:
+                raise ValidationError(
+                    self.env._("Enter the PPh 21 tax obligation start and end dates.")
+                )
+            if not 1900 <= profile.tax_year <= 9999:
+                continue
+            year_start = date(profile.tax_year, 1, 1)
+            year_end = date(profile.tax_year, 12, 31)
+            if start_date < year_start or end_date > year_end or start_date > end_date:
+                raise ValidationError(
+                    self.env._(
+                        "The PPh 21 tax obligation period must fall within its tax "
+                        "year and be in order."
+                    )
+                )
+
+    @api.constrains("ptkp_code", "ptkp_review_state")
+    def _check_reviewed_ptkp_code(self):
+        for profile in self:
+            if profile.ptkp_review_state == "reviewed" and not (
+                profile.ptkp_code and profile.ptkp_code.strip()
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "Enter a PTKP code before marking the PTKP profile as reviewed."
+                    )
+                )
+
+    @api.constrains("tax_id_state", "tax_id_type", "tax_id_number")
+    def _check_tax_id_review(self):
+        for profile in self:
+            has_tax_id_type = bool(profile.tax_id_type)
+            has_tax_id_number = bool(
+                profile.tax_id_number and profile.tax_id_number.strip()
+            )
+            if profile.tax_id_state == "valid" and not (
+                has_tax_id_type and has_tax_id_number
+            ):
+                raise ValidationError(
+                    self.env._("A valid tax ID review requires its type and number.")
+                )
+            if profile.tax_id_state == "no_valid_tax_id" and (
+                has_tax_id_type or has_tax_id_number
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "Clear the tax ID type and number when no valid tax ID is "
+                        "recorded."
+                    )
+                )
+
+    def _prepare_create_values(self, vals_list):
+        vals_list = super()._prepare_create_values(vals_list)
+        for vals in vals_list:
+            tax_year = vals.get("tax_year")
+            if tax_year:
+                if not vals.get("tax_subject_start_date"):
+                    vals["tax_subject_start_date"] = date(tax_year, 1, 1)
+                if not vals.get("tax_subject_end_date"):
+                    vals["tax_subject_end_date"] = date(tax_year, 12, 31)
+            if vals.get("ptkp_code"):
+                vals["ptkp_code"] = str(vals["ptkp_code"]).strip()
+            if vals.get("tax_id_number"):
+                vals["tax_id_number"] = str(vals["tax_id_number"]).strip()
+        return vals_list
+
+    def _l10n_id_pph21_has_valid_tax_subject_period(self):
+        self.ensure_one()
+        start_date = fields.Date.to_date(self.tax_subject_start_date)
+        end_date = fields.Date.to_date(self.tax_subject_end_date)
+        if not start_date or not end_date:
+            return False
+        return (
+            start_date.year == self.tax_year
+            and end_date.year == self.tax_year
+            and start_date <= end_date
+        )
+
+    def write(self, vals):
+        if "ptkp_code" in vals or "tax_id_number" in vals:
+            vals = dict(vals)
+            if vals.get("ptkp_code"):
+                vals["ptkp_code"] = str(vals["ptkp_code"]).strip()
+            if vals.get("tax_id_number"):
+                vals["tax_id_number"] = str(vals["tax_id_number"]).strip()
+        if "ptkp_code" in vals and "ptkp_review_state" not in vals:
+            vals = dict(vals, ptkp_review_state="not_reviewed")
+        if {
+            "tax_id_type",
+            "tax_id_number",
+        } & vals.keys() and "tax_id_state" not in vals:
+            vals = dict(vals, tax_id_state="not_reviewed")
+        return super().write(vals)
+
+    def _check_calculation_ready(self):
+        self.ensure_one()
+        if self.calculation_status == "needs_review":
+            raise UserError(
+                self.env._(
+                    "Review the employee category, tax obligation period, PTKP code, "
+                    "and tax ID state "
+                    "before calculating PPh 21."
+                )
+            )
+        if self.calculation_status == "unsupported_residency":
+            raise UserError(
+                self.env._("PPh 21 v1 supports domestic resident individuals only.")
+            )
+        if not self._l10n_id_pph21_has_valid_tax_subject_period():
+            raise UserError(
+                self.env._(
+                    "Review the employee's PPh 21 tax obligation period before "
+                    "calculating."
+                )
+            )
+        return self
+
+    @api.model
+    def _get_for_employee(self, employee, tax_year):
+        profiles = self.search(
+            [
+                ("employee_id", "=", employee.id),
+                ("tax_year", "=", tax_year),
+            ],
+            limit=2,
+        )
+        if len(profiles) != 1:
+            raise UserError(
+                self.env._(
+                    "Create one PPh 21 employee tax profile for this employee and tax "
+                    "year before calculating."
+                )
+            )
+        return profiles._check_calculation_ready()
+
+
+class HrEmployee(models.Model):
+    _inherit = "hr.employee"
+
+    l10n_id_pph21_profile_ids = fields.One2many(
+        "l10n.id.payroll.pph21.employee.profile",
+        "employee_id",
+        string="PPh 21 Tax Profiles",
+        groups="l10n_id_payroll_pph21.group_pph21_user",
+    )

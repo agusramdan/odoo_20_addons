@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <!-- PPh assignments span linked companies; ordinary payslip access stays under Payroll rules. -->
+    <record id="res_groups_privilege_pph21" model="res.groups.privilege">
+        <field name="name">PPh 21</field>
+        <field name="sequence" eval="21" />
+        <field name="category_id" ref="payroll.module_category_payroll" />
+    </record>
+    <record id="group_pph21_user" model="res.groups">
+        <field name="name">Officer</field>
+        <field name="privilege_id" ref="res_groups_privilege_pph21" />
+    </record>
+    <record id="rule_pph21_snapshot_company" model="ir.access">
+        <field name="name">PPh 21 snapshots: available companies</field>
+        <field name="model_id" ref="model_l10n_id_payroll_pph21_calculation_snapshot" />
+        <field name="operation">crud</field>
+        <field name="domain">
+            ['|', ('paying_company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]
+        </field>
+    </record>
+    <record id="rule_pph21_snapshot_line_company" model="ir.access">
+        <field name="name">PPh 21 snapshot sources: available companies</field>
+        <field name="model_id" ref="model_l10n_id_payroll_pph21_calculation_snapshot_line" />
+        <field name="operation">crud</field>
+        <field name="domain">
+            ['|', ('snapshot_id.paying_company_id', 'in', company_ids),
+            ('snapshot_id.employer_id.user_ids', 'in', [user.id])]
+        </field>
+    </record>
+    <record id="rule_pph21_prior_certificate_company" model="ir.access">
+        <field name="name">PPh 21 prior-employer certificates: accessible employee</field>
+        <field name="model_id" ref="model_l10n_id_payroll_pph21_prior_employer_certificate" />
+        <field name="operation">crud</field>
+        <field name="domain">
+            [('company_id', 'in', company_ids), ('employee_profile_id.employee_id', 'access', 'read')]
+        </field>
+    </record>
+    <record id="rule_pph21_snapshot_certificate_company" model="ir.access">
+        <field name="name">PPh 21 snapshot certificates: available companies</field>
+        <field name="model_id" ref="model_l10n_id_payroll_pph21_calculation_snapshot_certificate" />
+        <field name="operation">crud</field>
+        <field name="domain">
+            ['|', ('snapshot_id.paying_company_id', 'in', company_ids),
+            ('snapshot_id.employer_id.user_ids', 'in', [user.id])]
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="payroll_payslip_view_form_pph21_weekly" model="ir.ui.view">
+        <field name="name">payroll.payslip.form.pph21.weekly</field>
+        <field name="model">payroll.payslip</field>
+        <field name="inherit_id" ref="l10n_id_payroll_pph21.payroll_payslip_view_form_pph21" />
+        <field name="arch" type="xml">
+            <field name="l10n_id_pph21_payment_method" position="after">
+                <field
+                    name="l10n_id_pph21_workdays"
+                    readonly="state != 'draft'"
+                    invisible="l10n_id_pph21_payment_method not in ['weekly', 'unit', 'job_completion']"
+                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                />
+            </field>
+            <xpath expr="//field[@name='l10n_id_pph21_snapshot_ids']/list/field[@name='taxable_gross']" position="after">
+                <field name="workdays" />
+                <field name="average_daily_gross" />
+            </xpath>
+            <xpath expr="//field[@name='l10n_id_pph21_snapshot_ids']/form//field[@name='taxable_gross']" position="after">
+                <field name="workdays" />
+                <field name="average_daily_gross" />
+            </xpath>
+        </field>
+    </record>
+</odoo>

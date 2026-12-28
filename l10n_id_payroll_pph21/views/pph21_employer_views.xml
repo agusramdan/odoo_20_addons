@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="pph21_employer_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.employer.list</field>
+        <field name="model">l10n.id.payroll.pph21.employer</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name" />
+                <field name="npwp" />
+                <field name="user_ids" widget="many2many_tags" />
+                <field name="active" optional="hide" />
+            </list>
+        </field>
+    </record>
+    <record id="pph21_employer_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.employer.form</field>
+        <field name="model">l10n.id.payroll.pph21.employer</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name" />
+                        <h1><field name="name" /></h1>
+                    </div>
+                    <group>
+                        <field name="npwp" />
+                        <field name="user_ids" widget="many2many_tags" />
+                        <field name="active" />
+                    </group>
+                    <notebook>
+                        <page name="company_mapping" string="Companies and NITKU">
+                            <field name="mapping_ids">
+                                <list editable="bottom">
+                                    <field name="company_id" />
+                                    <field name="nitku" />
+                                    <field name="date_start" />
+                                    <field name="date_end" />
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="pph21_employer_action" model="ir.actions.act_window">
+        <field name="name">PPh 21 Employers</field>
+        <field name="res_model">l10n.id.payroll.pph21.employer</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem
+        id="pph21_menu_root"
+        name="PPh 21"
+        sequence="70"
+        groups="l10n_id_payroll_pph21.group_pph21_user"
+    />
+    <menuitem
+        id="pph21_employer_menu"
+        name="Withholding Employers"
+        parent="l10n_id_payroll_pph21.pph21_menu_root"
+        action="l10n_id_payroll_pph21.pph21_employer_action"
+        sequence="10"
+        groups="l10n_id_payroll_pph21.group_pph21_user"
+    />
+</odoo>
