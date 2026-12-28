@@ -1,6 +1,6 @@
 # Indonesian Payroll
 
-This context covers Indonesian payroll and BPJS Kesehatan contributions processed through employer payroll.
+This context covers Indonesian payroll, BPJS contributions, PPh 21, and THR Keagamaan processed through employer payroll.
 
 ## Language
 
@@ -16,6 +16,12 @@ _Avoid_: Tax consolidation
 
 **PPh 21 tax period**:
 A calendar month or part of a calendar month in which PPh 21 income is paid or becomes due. It is distinct from a BPJS contribution month or reporting month.
+
+**PPh 21 monthly aggregation**:
+The calculation of PPh 21 from all taxable employment income in one **PPh 21 tax period** for an employee under one **PPh 21 employer profile**, less PPh 21 already withheld for that period.
+
+**THR PPh 21 bridge**:
+An optional addon integration that supplies a **THR payslip** result to PPh 21 for same-period withholding; it follows the worker's PPh method and does not replace THR calculation.
 
 **PPh 21 tax year**:
 The calendar year used for annual PPh 21 calculations and the employee's annual PTKP profile.
@@ -35,8 +41,30 @@ A payment to a non-permanent employee made daily, weekly, by units, or by job co
 **BPJS Ketenagakerjaan**:
 Indonesia's administrator of employment-related social security programs.
 
-**THR**:
-A religious holiday allowance provided to eligible employees under Indonesian employment rules.
+**THR Keagamaan**:
+A mandatory non-wage allowance paid by an employer to an eligible worker in connection with the worker's religious holiday.
+_Avoid_: Holiday bonus, generic THR bonus
+
+**THR holiday occurrence**:
+A dated instance of a worker's religious holiday for which the employer's THR obligation is calculated and paid. A repeated occurrence of the same religious holiday in one year is a separate occurrence.
+
+**THR eligibility**:
+A worker's entitlement to a specific **THR holiday occurrence**, based on the applicable employment relationship, continuous service, separation or transfer history, and whether THR for that occurrence has already been paid.
+
+**THR wage basis**:
+The amount of one month's wages used to calculate **THR Keagamaan**, based on the applicable wage components or required wage-averaging period.
+
+**THR employer policy**:
+An employment agreement, company regulation, collective labor agreement, or established practice that provides a more generous **THR Keagamaan** amount than the statutory minimum.
+
+**THR payslip**:
+A payslip recording a worker's **THR Keagamaan** payment for one **THR holiday occurrence**.
+
+**THR calculation snapshot**:
+A finalized record of the eligibility, wage basis, policy, source values, and result used for one **THR payslip**.
+
+**THR payment status**:
+The state showing whether the full **THR Keagamaan** amount for a **THR holiday occurrence** has been paid by its due date.
 
 **PPU employee**:
 An employee registered as a wage-earner participant in BPJS Kesehatan through an employer.
