@@ -332,14 +332,20 @@ class PayrollPayslip(models.Model):
                         "for the PKWTT termination exception."
                     )
                 )
-        elif contract.contract_date_end:
+        elif contract.contract_date_end and (
+            contract.contract_date_end != termination_date
+        ):
             raise UserError(
                 self.env._(
                     "The contract type and contract end date conflict. Review the "
                     "contract as PKWT or clear its end date before calculating THR."
                 )
             )
-        elif termination_date and termination_date < event_date:
+        if (
+            not contract.fixed_term
+            and termination_date
+            and termination_date < event_date
+        ):
             days_before_event = (event_date - termination_date).days
             if days_before_event > 30:
                 raise UserError(
