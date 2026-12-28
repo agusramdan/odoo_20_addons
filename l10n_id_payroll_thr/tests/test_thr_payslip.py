@@ -22,6 +22,13 @@ class TestThrPayslip(BaseCommon):
     def setUp(self):
         super().setUp()
         self.company = self.env.company
+        self.hr_user = new_test_user(
+            self.env,
+            login="thr_wage_review_hr_manager",
+            groups="hr.group_hr_manager,payroll.group_payroll_user",
+            company_id=self.company.id,
+            company_ids=[Command.set([self.company.id])],
+        )
         idr = self.env.ref("base.IDR")
         idr.sudo().rounding = 1.0
         self.company.sudo().currency_id = idr
@@ -35,17 +42,31 @@ class TestThrPayslip(BaseCommon):
                 "contract_date_start": date(2025, 1, 1),
                 "contract_date_end": False,
                 "fixed_term": False,
-                "wage": 12_000_000,
+                "wage": 10_000_000,
             }
         )
         self.event = self._make_event("THR Test Holiday", date(2026, 12, 25))
+        self.policy = self.env[
+            "l10n.id.payroll.thr.employer.policy"
+        ].with_user(self.hr_user).create(
+            {
+                "name": "THR statutory minimum 2026",
+                "company_id": self.company.id,
+                "source_type": "statutory_only",
+                "effective_from": date(2025, 1, 1),
+                "monthly_thr_amount": 0,
+            }
+        )
+        self.policy.action_review()
 
         with Form(
-            self.env["l10n.id.payroll.thr.wage.review"].with_company(self.company)
+            self.env["l10n.id.payroll.thr.wage.review"]
+            .with_user(self.hr_user)
+            .with_company(self.company)
         ) as review_form:
             review_form.employee_id = self.employee
             review_form.contract_id = self.contract
-            review_form.monthly_wage = 12_000_000
+            review_form.wage_basis_method = "monthly_without_allowances"
             review = review_form.save()
         review.action_review()
         self.wage_review = review
@@ -132,10 +153,11 @@ class TestThrPayslip(BaseCommon):
             )
             self.contract.write({"departure_id": departure.id})
 
-    def _make_payslip(self, event=None, assignment=None):
+    def _make_payslip(self, event=None, assignment=None, wage_review=None):
         event = event or self.event
         if assignment is None:
             assignment = self.assignment
+        wage_review = wage_review or self.wage_review
         return self.env["payroll.payslip"].with_company(self.company).create(
             {
                 "name": "THR December 2026",
@@ -147,7 +169,7 @@ class TestThrPayslip(BaseCommon):
                 "date_to": date(2026, 12, 31),
                 "l10n_id_thr_event_id": event.id,
                 "l10n_id_thr_assignment_id": assignment.id if assignment else False,
-                "l10n_id_thr_wage_review_id": self.wage_review.id,
+                "l10n_id_thr_wage_review_id": wage_review.id,
             }
         )
 
@@ -160,7 +182,7 @@ class TestThrPayslip(BaseCommon):
         )
         self.assertEqual(payslip.state, "done")
         self.assertEqual(len(thr_line), 1)
-        self.assertEqual(thr_line.total, 12_000_000)
+        self.assertEqual(thr_line.total, 10_000_000)
         self.assertEqual(payslip.company_id.currency_id.name, "IDR")
 
         snapshot = payslip.l10n_id_thr_snapshot_ids
@@ -172,12 +194,14 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(snapshot.payment_deadline, self.event.payment_deadline)
         self.assertEqual(snapshot.event_revision, self.event.revision)
         self.assertEqual(snapshot.event_review_evidence, self.event.review_evidence)
-        self.assertEqual(snapshot.event_reviewed_by_id, self.env.user)
+        self.assertEqual(snapshot.event_reviewed_by_id, self.event.reviewed_by_id)
         self.assertEqual(snapshot.assignment_id, self.assignment)
         self.assertEqual(
             snapshot.assignment_review_evidence, self.assignment.assignment_evidence
         )
-        self.assertEqual(snapshot.assignment_reviewed_by_id, self.env.user)
+        self.assertEqual(
+            snapshot.assignment_reviewed_by_id, self.assignment.reviewed_by_id
+        )
         self.assertEqual(
             snapshot.assignment_reviewed_event_revision, self.event.revision
         )
@@ -185,10 +209,21 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(snapshot.contract_id, self.contract)
         self.assertEqual(snapshot.company_id, self.company)
         self.assertEqual(snapshot.wage_review_id, self.wage_review)
-        self.assertEqual(snapshot.monthly_wage, 12_000_000)
+        self.assertEqual(snapshot.monthly_wage, 10_000_000)
+        self.assertEqual(snapshot.wage_basis_method, "monthly_without_allowances")
+        self.assertEqual(snapshot.wage_source_values["basic_wage"], 10_000_000)
+        self.assertEqual(snapshot.policy_id, self.policy)
+        self.assertEqual(snapshot.policy_source_type, "statutory_only")
+        self.assertEqual(snapshot.policy_version, "1")
+        self.assertEqual(
+            snapshot.policy_reviewed_by_id, self.policy.reviewed_by_id
+        )
+        self.assertEqual(
+            snapshot.wage_reviewed_by_id, self.wage_review.reviewed_by_id
+        )
         self.assertGreaterEqual(snapshot.completed_service_months, 12)
-        self.assertEqual(snapshot.result_amount, 12_000_000)
-        self.assertEqual(snapshot.formula_version, "thr-service-month-v2")
+        self.assertEqual(snapshot.result_amount, 10_000_000)
+        self.assertEqual(snapshot.formula_version, "thr-service-policy-v3")
         self.assertEqual(snapshot.contract_type, "pkwtt")
         self.assertEqual(snapshot.service_start_date, date(2025, 1, 1))
         self.assertEqual(snapshot.service_end_date, self.event.event_date)
@@ -281,15 +316,12 @@ class TestThrPayslip(BaseCommon):
             self._make_payslip()
 
     def test_write_cannot_move_a_payslip_to_an_existing_event(self):
-        other_event = self.env["l10n.id.payroll.thr.event"].create(
-            {
-                "name": "THR Second Occurrence",
-                "event_date": date(2026, 12, 26),
-                "company_id": self.company.id,
-            }
+        other_event = self._make_event(
+            "THR Second Occurrence", date(2026, 12, 26)
         )
+        other_assignment = self._make_assignment(self.employee, other_event)
         self._make_payslip()
-        payslip = self._make_payslip(event=other_event)
+        payslip = self._make_payslip(event=other_event, assignment=other_assignment)
 
         with self.assertRaisesRegex(
             ValidationError, "already has an active payslip for this THR occurrence"
@@ -308,7 +340,7 @@ class TestThrPayslip(BaseCommon):
             lambda line: line.salary_rule_id.l10n_id_thr_result_kind == "thr_amount"
         )
         snapshot = payslip.l10n_id_thr_snapshot_ids
-        self.assertEqual(result_line.total, 1_000_000)
+        self.assertEqual(result_line.total, 833_333)
         self.assertEqual(snapshot.completed_service_months, 1)
         self.assertEqual(snapshot.service_start_date, date(2026, 11, 25))
         self.assertEqual(snapshot.service_end_date, self.event.event_date)
@@ -324,7 +356,7 @@ class TestThrPayslip(BaseCommon):
         )
         snapshot = payslip.l10n_id_thr_snapshot_ids
         self.assertEqual(snapshot.completed_service_months, 10)
-        self.assertEqual(result_line.total, 10_000_000)
+        self.assertEqual(result_line.total, 8_333_333)
 
     def test_twelve_completed_months_receive_one_month_wage(self):
         self._set_contract_dates(date(2025, 12, 25))
@@ -337,7 +369,7 @@ class TestThrPayslip(BaseCommon):
         )
         snapshot = payslip.l10n_id_thr_snapshot_ids
         self.assertEqual(snapshot.completed_service_months, 12)
-        self.assertEqual(result_line.total, 12_000_000)
+        self.assertEqual(result_line.total, 10_000_000)
 
     def test_less_than_one_completed_month_is_ineligible(self):
         self._set_contract_dates(date(2026, 12, 1))
@@ -353,6 +385,8 @@ class TestThrPayslip(BaseCommon):
         self._set_contract_dates(
             date(2025, 12, 5), departure_date=date(2026, 12, 5)
         )
+        # Odoo HR departure sets the active version end date to the departure date.
+        self.assertEqual(self.contract.contract_date_end, date(2026, 12, 5))
         payslip = self._make_payslip()
 
         payslip.action_payslip_done()
@@ -363,7 +397,7 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(snapshot.service_end_date, date(2026, 12, 5))
         self.assertEqual(snapshot.termination_date, date(2026, 12, 5))
         self.assertEqual(snapshot.completed_service_months, 12)
-        self.assertEqual(snapshot.result_amount, 12_000_000)
+        self.assertEqual(snapshot.result_amount, 10_000_000)
 
     def test_pkwtt_termination_more_than_thirty_days_before_event_is_ineligible(self):
         self._set_contract_dates(
@@ -403,7 +437,7 @@ class TestThrPayslip(BaseCommon):
         snapshot = payslip.l10n_id_thr_snapshot_ids
         self.assertEqual(snapshot.contract_type, "pkwt")
         self.assertEqual(snapshot.completed_service_months, 12)
-        self.assertEqual(snapshot.result_amount, 12_000_000)
+        self.assertEqual(snapshot.result_amount, 10_000_000)
 
     def test_missing_contract_start_date_blocks_calculation(self):
         self._set_contract_dates(False)
@@ -481,7 +515,7 @@ class TestThrPayslip(BaseCommon):
         with Form(review_model) as form:
             form.employee_id = self.employee.with_user(user)
             form.contract_id = self.contract.with_user(user)
-            form.monthly_wage = 10_000_000
+            form.wage_basis_method = "monthly_without_allowances"
             review = form.save()
         review.action_review()
 
@@ -509,7 +543,7 @@ class TestThrPayslip(BaseCommon):
                 {
                     "employee_id": self.employee.id,
                     "contract_id": self.contract.id,
-                    "monthly_wage": 10_000_000,
+                    "wage_basis_method": "monthly_without_allowances",
                 }
             )
 
@@ -547,7 +581,7 @@ class TestThrPayslip(BaseCommon):
                 "employee_id": employee.id,
                 "contract_id": employee.version_id.id,
                 "company_id": other_company.id,
-                "monthly_wage": 12_000_000,
+                "wage_basis_method": "monthly_without_allowances",
             }
         )
         user = new_test_user(
@@ -591,10 +625,41 @@ class TestThrPayslip(BaseCommon):
         with self.assertRaises(IntegrityError), self.cr.savepoint():
             self._make_event(self.event.name, self.event.event_date)
 
+    def test_assignment_duplicate_precheck_covers_create_and_write(self):
+        assignment_model = self.env["l10n.id.payroll.thr.assignment"]
+        with self.assertRaisesRegex(
+            ValidationError,
+            "A worker can only have one assignment for a holiday occurrence",
+        ):
+            assignment_model.create(
+                {
+                    "event_id": self.event.id,
+                    "employee_id": self.employee.id,
+                    "company_id": self.company.id,
+                    "assignment_evidence": "Duplicate assignment attempt.",
+                }
+            )
+
+        other_event = self._make_event(
+            "THR Duplicate Assignment Target", date(2026, 12, 27), reviewed=False
+        )
+        assignment = self._make_assignment(
+            self.employee, other_event, reviewed=False
+        )
+        with self.assertRaisesRegex(
+            ValidationError,
+            "A worker can only have one assignment for a holiday occurrence",
+        ):
+            assignment.write({"event_id": self.event.id})
+        self.assertEqual(assignment.event_id, other_event)
+
     def test_alternate_date_requires_agreement_and_reviewer_evidence(self):
+        event = self._make_event(
+            "THR Alternate Date Occurrence", date(2026, 12, 26)
+        )
         assignment = self._make_assignment(
             self.employee,
-            self.event,
+            event,
             reviewed=False,
             alternate_date=date(2026, 12, 20),
         )
@@ -609,7 +674,7 @@ class TestThrPayslip(BaseCommon):
         )
         assignment.action_review()
 
-        payslip = self._make_payslip(assignment=assignment)
+        payslip = self._make_payslip(event=event, assignment=assignment)
         payslip.action_payslip_done()
         snapshot = payslip.l10n_id_thr_snapshot_ids
 
@@ -631,10 +696,15 @@ class TestThrPayslip(BaseCommon):
             assignment.unlink()
 
     def test_missing_or_unreviewed_assignment_blocks_confirmation(self):
-        unreviewed_assignment = self._make_assignment(
-            self.employee, self.event, reviewed=False
+        event = self._make_event(
+            "THR Unreviewed Assignment Occurrence", date(2026, 12, 26)
         )
-        unreviewed_payslip = self._make_payslip(assignment=unreviewed_assignment)
+        unreviewed_assignment = self._make_assignment(
+            self.employee, event, reviewed=False
+        )
+        unreviewed_payslip = self._make_payslip(
+            event=event, assignment=unreviewed_assignment
+        )
 
         with self.assertRaises(UserError):
             unreviewed_payslip.action_payslip_done()
@@ -770,10 +840,15 @@ class TestThrPayslip(BaseCommon):
             .with_context(default_state="reviewed")
         )
         with self.assertRaises(UserError), self.cr.savepoint():
-            with Form(event_model) as form:
-                form.name = "Unreviewed Calendar Entry"
-                form.event_date = date(2026, 11, 20)
-                form.review_evidence = "Calendar evidence entered."
+            event_model.create(
+                {
+                    "name": "Unreviewed Calendar Entry",
+                    "holiday_year": 2026,
+                    "event_date": date(2026, 11, 20),
+                    "payment_deadline": date(2026, 11, 13),
+                    "review_evidence": "Calendar evidence entered.",
+                }
+            )
 
         assignment_model = (
             self.env["l10n.id.payroll.thr.assignment"]
@@ -782,10 +857,14 @@ class TestThrPayslip(BaseCommon):
             .with_context(default_state="reviewed")
         )
         with self.assertRaises(UserError), self.cr.savepoint():
-            with Form(assignment_model) as form:
-                form.event_id = self.event.with_user(user)
-                form.employee_id = self.employee.with_user(user)
-                form.assignment_evidence = "Assignment evidence entered."
+            assignment_model.create(
+                {
+                    "event_id": self.event.id,
+                    "employee_id": self.employee.id,
+                    "company_id": self.company.id,
+                    "assignment_evidence": "Assignment evidence entered.",
+                }
+            )
 
     def test_payroll_user_can_review_event_and_assignment(self):
         user = new_test_user(
@@ -810,3 +889,298 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(event.reviewed_by_id, user)
         self.assertEqual(assignment.state, "reviewed")
         self.assertEqual(assignment.reviewed_by_id, user)
+
+    def _make_wage_review(self, method, allowance_ids=(), mapping_reviewed=False):
+        review_model = self.env["l10n.id.payroll.thr.wage.review"].with_user(
+            self.hr_user
+        )
+        review = review_model.create(
+            {
+                "employee_id": self.employee.id,
+                "contract_id": self.contract.id,
+                "company_id": self.company.id,
+                "wage_basis_method": method,
+                "included_fixed_allowance_ids": [Command.set(list(allowance_ids))],
+                "fixed_allowance_mapping_reviewed": mapping_reviewed,
+            }
+        )
+        review.action_review()
+        return review
+
+    def _make_policy(
+        self,
+        name,
+        source_type,
+        monthly_thr_amount,
+        *,
+        contract=None,
+        effective_from=date(2026, 1, 1),
+        effective_to=False,
+        state="reviewed",
+        source_reference="",
+    ):
+        policy = self.env["l10n.id.payroll.thr.employer.policy"].with_user(
+            self.hr_user
+        ).create(
+            {
+                "name": name,
+                "company_id": self.company.id,
+                "contract_id": contract.id if contract else False,
+                "source_type": source_type,
+                "source_reference": source_reference,
+                "effective_from": effective_from,
+                "effective_to": effective_to,
+                "monthly_thr_amount": monthly_thr_amount,
+                "state": "draft",
+            }
+        )
+        if state == "reviewed":
+            policy.action_review()
+        return policy
+
+    def test_monthly_basis_excludes_allowances_when_method_says_without(self):
+        self.env["l10n.id.payroll.fixed.allowance"].with_user(self.hr_user).create(
+            {
+                "name": "Monthly Fixed Transport",
+                "version_id": self.contract.id,
+                "amount_type": "fixed",
+                "amount": 200_000,
+            }
+        )
+        review = self._make_wage_review("monthly_without_allowances")
+
+        self.assertEqual(review.monthly_wage, 10_000_000)
+        self.assertFalse(review.source_values["fixed_allowances"])
+        payslip = self._make_payslip(wage_review=review)
+        payslip.action_payslip_done()
+        thr_line = payslip.line_ids.filtered(
+            lambda line: line.salary_rule_id.l10n_id_thr_result_kind == "thr_amount"
+        )
+        self.assertEqual(thr_line.total, 10_000_000)
+
+    def test_monthly_basis_includes_only_mapped_fixed_allowances(self):
+        Allowance = self.env["l10n.id.payroll.fixed.allowance"].with_user(self.hr_user)
+        included = Allowance.create(
+            {
+                "name": "Monthly Fixed Housing",
+                "version_id": self.contract.id,
+                "amount_type": "fixed",
+                "amount": 500_000,
+            }
+        )
+        excluded = Allowance.create(
+            {
+                "name": "Optional Commuter Allowance",
+                "version_id": self.contract.id,
+                "amount_type": "fixed",
+                "amount": 300_000,
+            }
+        )
+        review = self._make_wage_review(
+            "basic_plus_fixed_allowances",
+            [included.id],
+            mapping_reviewed=True,
+        )
+
+        self.assertEqual(review.monthly_wage, 10_500_000)
+        source_lines = review.source_values["fixed_allowances"]
+        self.assertEqual(
+            [line["included"] for line in source_lines], [True, False]
+        )
+        self.assertEqual(source_lines[1]["id"], excluded.id)
+        bonus_category = self.env["payroll.salary.rule.category"].with_company(
+            self.company
+        ).create(
+            {"name": "THR Test Variable Bonus", "code": "THR_VARIABLE_BONUS"}
+        )
+        bonus_rule = self.env["payroll.salary.rule"].with_company(self.company).create(
+            {
+                "name": "Variable Bonus",
+                "code": "THR_VARIABLE_BONUS",
+                "category_id": bonus_category.id,
+                "condition_select": "none",
+                "amount_select": "code",
+                "amount_python_compute": "result = 2000000",
+            }
+        )
+        self.structure.write({"rule_ids": [Command.link(bonus_rule.id)]})
+        payslip = self._make_payslip(wage_review=review)
+        payslip.action_payslip_done()
+        thr_line = payslip.line_ids.filtered(
+            lambda line: line.salary_rule_id.l10n_id_thr_result_kind == "thr_amount"
+        )
+        bonus_line = payslip.line_ids.filtered(
+            lambda line: line.salary_rule_id == bonus_rule
+        )
+        self.assertEqual(thr_line.total, 10_500_000)
+        self.assertEqual(bonus_line.total, 2_000_000)
+
+    def test_basic_plus_fixed_allowances_requires_reviewed_mapping(self):
+        self.env["l10n.id.payroll.fixed.allowance"].with_user(self.hr_user).create(
+            {
+                "name": "Monthly Fixed Housing",
+                "version_id": self.contract.id,
+                "amount_type": "fixed",
+                "amount": 500_000,
+            }
+        )
+        review = self.env["l10n.id.payroll.thr.wage.review"].with_user(
+            self.hr_user
+        ).create(
+            {
+                "employee_id": self.employee.id,
+                "contract_id": self.contract.id,
+                "company_id": self.company.id,
+                "wage_basis_method": "basic_plus_fixed_allowances",
+            }
+        )
+
+        with self.assertRaises(UserError):
+            review.action_review()
+
+    def test_fixed_allowance_mapping_cannot_use_another_contract(self):
+        other_employee = self.env["hr.employee"].with_user(self.hr_user).create(
+            {
+                "name": "Other THR Wage Employee",
+                "company_id": self.company.id,
+            }
+        )
+        allowance = self.env["l10n.id.payroll.fixed.allowance"].with_user(
+            self.hr_user
+        ).create(
+            {
+                "name": "Other Contract Housing",
+                "version_id": other_employee.version_id.id,
+                "amount_type": "fixed",
+                "amount": 500_000,
+            }
+        )
+
+        with self.assertRaises(ValidationError):
+            self.env["l10n.id.payroll.thr.wage.review"].with_user(
+                self.hr_user
+            ).create(
+                {
+                    "employee_id": self.employee.id,
+                    "contract_id": self.contract.id,
+                    "company_id": self.company.id,
+                    "wage_basis_method": "basic_plus_fixed_allowances",
+                    "included_fixed_allowance_ids": [Command.set([allowance.id])],
+                    "fixed_allowance_mapping_reviewed": True,
+                }
+            )
+
+    def test_effective_contract_policy_raises_amount_and_is_snapshotted(self):
+        policy = self._make_policy(
+            "Collective agreement THR floor",
+            "collective_agreement",
+            12_000_000,
+            contract=self.contract,
+            effective_from=date(2026, 12, 1),
+            effective_to=date(2026, 12, 31),
+            source_reference="PKB 2026 clause 18",
+        )
+        payslip = self._make_payslip()
+        payslip.action_payslip_done()
+
+        thr_line = payslip.line_ids.filtered(
+            lambda line: line.salary_rule_id.l10n_id_thr_result_kind == "thr_amount"
+        )
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+        self.assertEqual(thr_line.total, 12_000_000)
+        self.assertEqual(snapshot.policy_id, policy)
+        self.assertEqual(snapshot.policy_source_reference, "PKB 2026 clause 18")
+        self.assertEqual(snapshot.policy_version, "1")
+        self.assertEqual(snapshot.policy_monthly_thr_amount, 12_000_000)
+        self.assertEqual(snapshot.policy_reviewed_by_id, policy.reviewed_by_id)
+        self.assertEqual(snapshot.policy_effective_to, date(2026, 12, 31))
+        self.assertEqual(snapshot.result_amount, 12_000_000)
+
+    def test_expired_effective_policy_is_not_applied(self):
+        self._make_policy(
+            "Expired employer policy",
+            "company_regulation",
+            12_000_000,
+            effective_from=date(2025, 1, 1),
+            effective_to=date(2026, 1, 1),
+            source_reference="Company regulation 2025 clause 6",
+        )
+
+        payslip = self._make_payslip()
+        payslip.action_payslip_done()
+
+        thr_line = payslip.line_ids.filtered(
+            lambda line: line.salary_rule_id.l10n_id_thr_result_kind == "thr_amount"
+        )
+        self.assertEqual(thr_line.total, 10_000_000)
+        self.assertEqual(payslip.l10n_id_thr_snapshot_ids.policy_id, self.policy)
+
+    def test_unreviewed_contract_policy_blocks_calculation(self):
+        self._make_policy(
+            "Unreviewed contract policy",
+            "employment_contract",
+            12_000_000,
+            contract=self.contract,
+            source_reference="Contract clause 5",
+            state="draft",
+        )
+
+        with self.assertRaises(UserError):
+            self._make_payslip().action_payslip_done()
+
+    def test_conflicting_effective_policies_block_calculation(self):
+        for name in ("Collective agreement A", "Collective agreement B"):
+            self._make_policy(
+                name,
+                "collective_agreement",
+                12_000_000,
+                contract=self.contract,
+                source_reference=f"{name} clause 4",
+            )
+
+        with self.assertRaises(UserError):
+            self._make_payslip().action_payslip_done()
+
+    def test_no_effective_policy_blocks_calculation(self):
+        self.policy.action_archive()
+
+        with self.assertRaises(UserError):
+            self._make_payslip().action_payslip_done()
+
+    def test_payroll_user_cannot_read_another_company_policy(self):
+        other_company = self.env["res.company"].create(
+            {"name": "Other THR Policy Company"}
+        )
+        other_hr_user = new_test_user(
+            self.env,
+            login="thr_other_company_hr_manager",
+            groups="hr.group_hr_manager,payroll.group_payroll_user",
+            company_id=other_company.id,
+            company_ids=[Command.set([other_company.id])],
+        )
+        other_policy = self.env[
+            "l10n.id.payroll.thr.employer.policy"
+        ].with_user(other_hr_user).create(
+            {
+                "name": "Other company statutory THR policy",
+                "company_id": other_company.id,
+                "source_type": "statutory_only",
+                "effective_from": date(2026, 1, 1),
+            }
+        )
+        other_policy.action_review()
+        user = new_test_user(
+            self.env,
+            login="thr_single_company_policy_user",
+            groups="payroll.group_payroll_user",
+            company_id=self.company.id,
+            company_ids=[Command.set([self.company.id])],
+        )
+        self.env.invalidate_all()
+        policy_model = self.env["l10n.id.payroll.thr.employer.policy"].with_user(
+            user
+        ).with_context(allowed_company_ids=[self.company.id])
+
+        self.assertFalse(policy_model.search([("id", "=", other_policy.id)]))
+        with self.assertRaises(AccessError):
+            policy_model.browse(other_policy.id).read(["monthly_thr_amount"])

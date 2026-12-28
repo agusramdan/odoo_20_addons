@@ -7,6 +7,7 @@
             <list decoration-success="state == 'reviewed'">
                 <field name="employee_id" />
                 <field name="contract_id" />
+                <field name="wage_basis_method" />
                 <field name="monthly_wage" />
                 <field name="state" widget="badge" />
                 <field name="company_id" groups="base.group_multi_company" />
@@ -37,6 +38,21 @@
                             readonly="state == 'reviewed'"
                         />
                         <field name="company_id" groups="base.group_multi_company" readonly="state == 'reviewed'" />
+                        <field name="wage_basis_method" readonly="state == 'reviewed'" />
+                        <field
+                            name="included_fixed_allowance_ids"
+                            domain="[('version_id', '=', contract_id)]"
+                            widget="many2many_tags"
+                            invisible="wage_basis_method != 'basic_plus_fixed_allowances'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
+                        <field
+                            name="fixed_allowance_mapping_reviewed"
+                            invisible="wage_basis_method != 'basic_plus_fixed_allowances'"
+                            readonly="state == 'reviewed'"
+                            groups="hr.group_hr_manager"
+                        />
                         <field name="monthly_wage" readonly="state == 'reviewed'" />
                         <field name="reviewed_by_id" invisible="not reviewed_by_id" />
                         <field name="reviewed_at" invisible="not reviewed_at" />

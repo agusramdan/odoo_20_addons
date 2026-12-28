@@ -78,6 +78,10 @@ class L10nIdPayrollThrCalculationSnapshot(models.Model):
         ondelete="restrict",
         readonly=True,
     )
+    wage_reviewed_by_id = fields.Many2one(
+        "res.users", required=True, ondelete="restrict", readonly=True
+    )
+    wage_reviewed_at = fields.Datetime(required=True, readonly=True)
     contract_type = fields.Selection(
         [("pkwtt", "PKWTT"), ("pkwt", "PKWT")], required=True, readonly=True
     )
@@ -87,6 +91,30 @@ class L10nIdPayrollThrCalculationSnapshot(models.Model):
     service_start_date = fields.Date(required=True, readonly=True)
     service_end_date = fields.Date(required=True, readonly=True)
     monthly_wage = fields.Monetary(currency_field="currency_id", readonly=True)
+    wage_basis_method = fields.Char(required=True, readonly=True)
+    wage_source_values = fields.Json(required=True, readonly=True)
+    policy_id = fields.Many2one(
+        "l10n.id.payroll.thr.employer.policy",
+        required=True,
+        index=True,
+        ondelete="restrict",
+        readonly=True,
+    )
+    policy_name = fields.Char(required=True, readonly=True)
+    policy_source_type = fields.Char(required=True, readonly=True)
+    policy_source_reference = fields.Char(readonly=True)
+    policy_version = fields.Char(required=True, readonly=True)
+    policy_reviewed_by_id = fields.Many2one(
+        "res.users", required=True, ondelete="restrict", readonly=True
+    )
+    policy_reviewed_at = fields.Datetime(required=True, readonly=True)
+    policy_effective_from = fields.Date(required=True, readonly=True)
+    policy_effective_to = fields.Date(readonly=True)
+    policy_monthly_thr_amount = fields.Monetary(
+        currency_field="currency_id", readonly=True
+    )
+    statutory_amount = fields.Monetary(currency_field="currency_id", readonly=True)
+    policy_amount = fields.Monetary(currency_field="currency_id", readonly=True)
     completed_service_months = fields.Integer(required=True, readonly=True)
     formula_version = fields.Char(required=True, readonly=True)
     result_amount = fields.Monetary(currency_field="currency_id", readonly=True)
