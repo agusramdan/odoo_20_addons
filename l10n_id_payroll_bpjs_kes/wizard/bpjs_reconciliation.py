@@ -30,7 +30,9 @@ class L10nIdBpjsKesReconciliationWizard(models.TransientModel):
     def _check_company_access(self):
         for wizard in self:
             if wizard.company_id not in self.env.user.company_ids:
-                raise AccessError(self.env._("Select a company you are allowed to access."))
+                raise AccessError(
+                    self.env._("Select a company you are allowed to access.")
+                )
 
     @api.constrains("reporting_month")
     def _check_reporting_month(self):

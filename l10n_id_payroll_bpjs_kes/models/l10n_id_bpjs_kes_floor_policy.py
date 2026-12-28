@@ -9,9 +9,14 @@ class L10nIdBpjsKesFloorPolicy(models.Model):
     _description = "BPJS Kesehatan Wage Floor Policy"
     _order = "company_id, date_start, id"
 
-    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company, index=True)
+    company_id = fields.Many2one(
+        "res.company", required=True, default=lambda self: self.env.company, index=True
+    )
     floor_type = fields.Selection(
-        [("regional", "Selected UMP or UMK"), ("micro_small", "Micro or small employer floor")],
+        [
+            ("regional", "Selected UMP or UMK"),
+            ("micro_small", "Micro or small employer floor"),
+        ],
         required=True,
     )
     currency_id = fields.Many2one("res.currency", compute="_compute_currency_id")
@@ -25,14 +30,16 @@ class L10nIdBpjsKesFloorPolicy(models.Model):
         "The effective end date cannot be earlier than the start date.",
     )
     _nonnegative_floor = models.Constraint(
-        "CHECK (micro_small_floor_amount >= 0 AND micro_small_floor_amount < 'Infinity')",
+        "CHECK (micro_small_floor_amount >= 0 AND micro_small_floor_amount < "
+        "'Infinity')",
         "The micro or small employer floor must be a nonnegative finite amount.",
     )
     _no_overlapping_periods = models.Constraint(
         "EXCLUDE USING gist ("
         "(int8range(company_id::bigint, company_id::bigint, '[]')) WITH &&, "
         "(daterange(date_start, date_end, '[]')) WITH &&)",
-        "Only one BPJS Kesehatan wage floor policy can apply to a company on a given date.",
+        "Only one BPJS Kesehatan wage floor policy can apply to a company on a given "
+        "date.",
     )
 
     def _compute_currency_id(self):
@@ -41,8 +48,16 @@ class L10nIdBpjsKesFloorPolicy(models.Model):
     @api.constrains("floor_type", "micro_small_floor_confirmed")
     def _check_floor_confirmation(self):
         for policy in self:
-            if policy.floor_type == "micro_small" and not policy.micro_small_floor_confirmed:
-                raise ValidationError(self.env._("Confirm the micro or small employer floor, including when its amount is zero."))
+            if (
+                policy.floor_type == "micro_small"
+                and not policy.micro_small_floor_confirmed
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "Confirm the micro or small employer floor, including when its "
+                        "amount is zero."
+                    )
+                )
 
     def _check_currency_values(self, values):
         _bpjs_validate_idr_currency(
@@ -71,12 +86,37 @@ class L10nIdBpjsKesFloorPolicy(models.Model):
             )
         )
         if not policies:
-            raise UserError(self.env._("Configure a BPJS Kesehatan wage floor policy for this company and contribution month."))
+            raise UserError(
+                self.env._(
+                    "Configure a BPJS Kesehatan wage floor policy for this company and "
+                    "contribution month."
+                )
+            )
         if len(policies) > 1:
-            raise UserError(self.env._("The BPJS Kesehatan wage floor policy changes during this contribution month; review the period before calculating payroll."))
+            raise UserError(
+                self.env._(
+                    "The BPJS Kesehatan wage floor policy changes during this "
+                    "contribution month; review the period before calculating payroll."
+                )
+            )
         policy = policies
-        if policy.date_start > date_start or (policy.date_end and policy.date_end < date_end):
-            raise UserError(self.env._("The BPJS Kesehatan wage floor policy does not cover the full contribution month."))
-        if policy.floor_type == "micro_small" and not policy.micro_small_floor_confirmed:
-            raise UserError(self.env._("Confirm the micro or small employer floor before calculating BPJS Kesehatan."))
+        if policy.date_start > date_start or (
+            policy.date_end and policy.date_end < date_end
+        ):
+            raise UserError(
+                self.env._(
+                    "The BPJS Kesehatan wage floor policy does not cover the full "
+                    "contribution month."
+                )
+            )
+        if (
+            policy.floor_type == "micro_small"
+            and not policy.micro_small_floor_confirmed
+        ):
+            raise UserError(
+                self.env._(
+                    "Confirm the micro or small employer floor before calculating BPJS "
+                    "Kesehatan."
+                )
+            )
         return policy

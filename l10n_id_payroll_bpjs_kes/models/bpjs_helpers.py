@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
 from dateutil.relativedelta import relativedelta
 
@@ -33,12 +33,17 @@ def _bpjs_decimal(value):
 
 
 def _bpjs_round_rupiah(amount):
-    return int(amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return int(amount.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 def _bpjs_month_period(env, contribution_month):
     if not contribution_month or contribution_month.day != 1:
-        raise UserError(env._("Choose the first day of a calendar month for the BPJS contribution review."))
+        raise UserError(
+            env._(
+                "Choose the first day of a calendar month for the BPJS contribution "
+                "review."
+            )
+        )
     month_start = contribution_month
     month_end = month_start + relativedelta(months=1, days=-1)
     return month_start, month_end
@@ -92,21 +97,30 @@ def _bpjs_allowance_monthly_amount(allowance):
         return _bpjs_decimal(allowance.amount)
     basic_wage = _bpjs_monthly_basic_wage(protected_version)
     if basic_wage is None:
-        return Decimal("0")
-    return basic_wage * _bpjs_decimal(allowance.percentage) / Decimal("100")
+        return Decimal(0)
+    return basic_wage * _bpjs_decimal(allowance.percentage) / Decimal(100)
 
 
 def _bpjs_versions(employee, company, month_start, month_end):
-    versions = employee._get_versions_with_contract_overlap_with_period(month_start, month_end)
+    versions = employee._get_versions_with_contract_overlap_with_period(
+        month_start, month_end
+    )
     return versions.filtered(lambda version: version.company_id == company)
 
 
 def _bpjs_eligible_wage(version):
     basic_wage = _bpjs_reviewed_monthly_basic_wage(version)
     if not version.l10n_id_bpjs_kes_wage_reviewed:
-        raise UserError(version.env._("Review the BPJS monthly basic wage and fixed allowances for every contract version in this contribution month."))
+        raise UserError(
+            version.env._(
+                "Review the BPJS monthly basic wage and fixed allowances for every "
+                "contract version in this contribution month."
+            )
+        )
     if basic_wage is None:
-        raise UserError(version.env._("Confirm a monthly basic wage for hourly or daily workers."))
+        raise UserError(
+            version.env._("Confirm a monthly basic wage for hourly or daily workers.")
+        )
     # Payroll users can read the computed total but cannot read private allowance rows.
     protected_version = version.sudo()
     fixed_allowances = _bpjs_decimal(protected_version.l10n_id_fixed_allowance_total)

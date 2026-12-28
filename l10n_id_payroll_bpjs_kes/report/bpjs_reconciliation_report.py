@@ -1,7 +1,6 @@
 from odoo import fields, models
 from odoo.exceptions import AccessError, ValidationError
 
-
 _RESULT_SHARES = {
     "standard_employee": ("employee", "Employee"),
     "standard_employer": ("employer", "Employer"),
@@ -20,17 +19,27 @@ class BpjsReconciliationSummaryReport(models.AbstractModel):
     _description = "BPJS Kesehatan Reconciliation Summary Report"
 
     def _get_report_values(self, docids, data=None):
-        docs = self.env["l10n.id.bpjs.kes.reconciliation.wizard"].browse(docids).exists()
+        docs = (
+            self.env["l10n.id.bpjs.kes.reconciliation.wizard"].browse(docids).exists()
+        )
         docs.check_access("read")
         if len(docs) != 1:
-            raise ValidationError(self.env._("Print one BPJS reconciliation summary at a time."))
+            raise ValidationError(
+                self.env._("Print one BPJS reconciliation summary at a time.")
+            )
         wizard = docs
         company = wizard.company_id
         if company not in self.env.user.company_ids:
-            raise AccessError(self.env._("You can only report on a company you are allowed to access."))
+            raise AccessError(
+                self.env._(
+                    "You can only report on a company you are allowed to access."
+                )
+            )
         reporting_month = wizard.reporting_month
         if not reporting_month or reporting_month.day != 1:
-            raise ValidationError(self.env._("Select the first day of the BPJS reporting month."))
+            raise ValidationError(
+                self.env._("Select the first day of the BPJS reporting month.")
+            )
 
         report_month_domain = fields.Domain(
             "l10n_id_bpjs_kes_reporting_month", "=", reporting_month
@@ -64,25 +73,29 @@ class BpjsReconciliationSummaryReport(models.AbstractModel):
                     amount = -amount
                 amount = int(company.currency_id.round(amount))
                 totals[share] += amount
-                rows.append({
-                    "employee": payslip.employee_id.name,
-                    "payslip": payslip.number or payslip.display_name,
-                    "share": share,
-                    "share_label": share_label,
-                    "transaction_label": "Reversal" if payslip.credit_note else "Contribution",
-                    "amount": amount,
-                    "reporting_month": transaction_month,
-                    "original_contribution_month": (
-                        line.l10n_id_bpjs_kes_contribution_month
-                        or payslip.date_from.replace(day=1)
-                    ),
-                    "reverses": (
-                        payslip.l10n_id_bpjs_kes_refund_original_id.number
-                        if payslip.l10n_id_bpjs_kes_refund_original_id
-                        else False
-                    ),
-                    "reason": False,
-                })
+                rows.append(
+                    {
+                        "employee": payslip.employee_id.name,
+                        "payslip": payslip.number or payslip.display_name,
+                        "share": share,
+                        "share_label": share_label,
+                        "transaction_label": "Reversal"
+                        if payslip.credit_note
+                        else "Contribution",
+                        "amount": amount,
+                        "reporting_month": transaction_month,
+                        "original_contribution_month": (
+                            line.l10n_id_bpjs_kes_contribution_month
+                            or payslip.date_from.replace(day=1)
+                        ),
+                        "reverses": (
+                            payslip.l10n_id_bpjs_kes_refund_original_id.number
+                            if payslip.l10n_id_bpjs_kes_refund_original_id
+                            else False
+                        ),
+                        "reason": False,
+                    }
+                )
 
             for adjustment in payslip.l10n_id_bpjs_kes_adjustment_ids:
                 share, share_label = _ADJUSTMENT_SHARES[adjustment.share]
@@ -92,29 +105,38 @@ class BpjsReconciliationSummaryReport(models.AbstractModel):
                 amount = int(company.currency_id.round(amount))
                 totals[share] += amount
                 reversed_adjustment = adjustment.reversal_of_id
-                rows.append({
-                    "employee": payslip.employee_id.name,
-                    "payslip": payslip.number or payslip.display_name,
-                    "share": share,
-                    "share_label": share_label,
-                    "transaction_label": "Adjustment reversal" if payslip.credit_note else "Adjustment",
-                    "amount": amount,
-                    "reporting_month": transaction_month,
-                    "original_contribution_month": adjustment.contribution_month,
-                    "reverses": (
-                        (reversed_adjustment.payslip_id.number or reversed_adjustment.payslip_id.display_name)
-                        if reversed_adjustment
-                        else False
-                    ),
-                    "reason": adjustment.reason,
-                })
+                rows.append(
+                    {
+                        "employee": payslip.employee_id.name,
+                        "payslip": payslip.number or payslip.display_name,
+                        "share": share,
+                        "share_label": share_label,
+                        "transaction_label": "Adjustment reversal"
+                        if payslip.credit_note
+                        else "Adjustment",
+                        "amount": amount,
+                        "reporting_month": transaction_month,
+                        "original_contribution_month": adjustment.contribution_month,
+                        "reverses": (
+                            (
+                                reversed_adjustment.payslip_id.number
+                                or reversed_adjustment.payslip_id.display_name
+                            )
+                            if reversed_adjustment
+                            else False
+                        ),
+                        "reason": adjustment.reason,
+                    }
+                )
 
         net = sum(totals.values())
-        totals.update({
-            "net": net,
-            "due": max(net, 0),
-            "credit": max(-net, 0),
-        })
+        totals.update(
+            {
+                "net": net,
+                "due": max(net, 0),
+                "credit": max(-net, 0),
+            }
+        )
         return {
             "doc_ids": docs.ids,
             "doc_model": "l10n.id.bpjs.kes.reconciliation.wizard",
@@ -123,5 +145,7 @@ class BpjsReconciliationSummaryReport(models.AbstractModel):
             "reporting_month": reporting_month,
             "rows": rows,
             "totals": totals,
-            "is_partial_scope": not self.env.user.has_group("payroll.group_payroll_manager"),
+            "is_partial_scope": not self.env.user.has_group(
+                "payroll.group_payroll_manager"
+            ),
         }
