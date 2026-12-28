@@ -22,3 +22,9 @@ Added an event-linked daily wage review with an HR-reviewed salary-rule mapping 
 Odoo 20's `payroll.group_payroll_user` implies both `hr.group_hr_user` and `hr.group_hr_manager`, so the previous test user was not actually a non-HR user. The role test now uses `base.group_user`, asserts that the test user lacks the HR manager group, and calls the review action with `sudo()` to exercise the workflow-level authorization guard.
 
 Merger static checks passed: `git diff --check`, the 88-character scan of added Python lines, Python AST parsing for 13 addon files, XML parsing for 6 views/data files, ACL CSV parsing for 24 entries, and uniqueness across 57 test names. Ruff is unavailable in the installed environment. The full Odoo runtime suite rerun after this fixture correction is pending.
+
+## Comments
+
+- 2026-12-28: Fresh Odoo 20/PostgreSQL 16 run passed all 59
+  `l10n_id_payroll_thr` tests with 0 failures and 0 errors. The run includes the
+  non-HR workflow guard test and daily wage-history source coverage.
