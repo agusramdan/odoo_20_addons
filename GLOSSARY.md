@@ -35,11 +35,20 @@ An employee's HR-reviewed record for one PPh 21 tax year. It contains the PTKP c
 **PPh 21 calculation snapshot**:
 The confirmed PPh 21 result together with the employee tax profile, employer and branch context, salary-rule tax classifications, payroll amounts, and statutory table versions used to calculate it.
 
+**Coretax export batch**:
+An immutable XML file generated for manual Coretax import from a recorded set of confirmed PPh 21 snapshots. Corrected tax results use a new batch; Coretax correction or cancellation is tracked separately.
+
 **Non-monthly employee payment**:
 A payment to a non-permanent employee made daily, weekly, by units, or by job completion. Its payroll record identifies the payment event and records gross pay and the applicable workdays needed for the daily calculation.
 
 **BPJS Ketenagakerjaan**:
 Indonesia's administrator of employment-related social security programs.
+
+**Statutory employer mapping**:
+A reviewed mapping between a legal employer, its Odoo companies or branches, and each agency's reporting account or unit. NPWP alone does not establish a shared BPJS or THR reporting scope.
+
+**BPJS operations record**:
+A program-specific record of employer or participant changes, applicable reporting deadlines and status, monthly bill reconciliation, and payment evidence.
 
 **THR Keagamaan**:
 A mandatory non-wage allowance paid by an employer to an eligible worker in connection with the worker's religious holiday.
