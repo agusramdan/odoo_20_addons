@@ -215,6 +215,43 @@ class TestThrPayslip(BaseCommon):
             )
         return self.env["payroll.payslip"].with_company(self.company).create(values)
 
+    def _assert_event_reconciliation_matches_snapshot(
+        self, event, assignment, payslip
+    ):
+        event_id = event.id
+        assignment_id = assignment.id
+        payslip_id = payslip.id
+        self.env.invalidate_all()
+        event = self.env["l10n.id.payroll.thr.event"].browse(event_id)
+        assignment = self.env["l10n.id.payroll.thr.assignment"].browse(
+            assignment_id
+        )
+        payslip = self.env["payroll.payslip"].browse(payslip_id)
+        snapshot = payslip.l10n_id_thr_snapshot_ids
+
+        self.assertEqual(assignment.reconciliation_eligibility, "eligible")
+        self.assertEqual(assignment.reconciliation_payslip_id, payslip)
+        self.assertEqual(assignment.reconciliation_amount, snapshot.result_amount)
+        self.assertEqual(
+            assignment.reconciliation_wage_basis_method, snapshot.wage_basis_method
+        )
+        self.assertEqual(
+            assignment.reconciliation_service_start_date, snapshot.service_start_date
+        )
+        self.assertEqual(
+            assignment.reconciliation_service_end_date, snapshot.service_end_date
+        )
+        self.assertEqual(
+            assignment.reconciliation_completed_service_months,
+            snapshot.completed_service_months,
+        )
+        self.assertEqual(assignment.reconciliation_due_date, snapshot.payment_deadline)
+        self.assertEqual(assignment.reconciliation_payment_status, "unpaid")
+        self.assertEqual(event.reconciliation_assigned_count, 1)
+        self.assertEqual(event.reconciliation_eligible_count, 1)
+        self.assertTrue(event.reconciliation_total_amount_available)
+        self.assertEqual(event.reconciliation_total_amount, snapshot.result_amount)
+
     def test_confirmation_creates_one_thr_payslip_and_frozen_snapshot(self):
         payslip = self._make_payslip()
         payslip.action_payslip_done()
@@ -270,6 +307,9 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(snapshot.service_start_date, date(2025, 1, 1))
         self.assertEqual(snapshot.service_end_date, self.event.event_date)
         self.assertFalse(snapshot.termination_date)
+        self._assert_event_reconciliation_matches_snapshot(
+            self.event, self.assignment, payslip
+        )
 
         with self.assertRaises(UserError):
             snapshot.write({"result_amount": 1})
@@ -342,6 +382,9 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(replacement.l10n_id_thr_correction_of_id, original)
         self.assertEqual(
             replacement.l10n_id_thr_correction_snapshot_id, original_snapshot
+        )
+        self._assert_event_reconciliation_matches_snapshot(
+            self.event, self.assignment, replacement
         )
         self.assertEqual(
             replacement.l10n_id_thr_correction_reviewed_by_id, self.env.user
@@ -482,6 +525,12 @@ class TestThrPayslip(BaseCommon):
         payslip.write({"l10n_id_thr_paid_date": date(2026, 12, 18)})
 
         self.assertEqual(payslip.l10n_id_thr_payment_status, "paid_on_time")
+        self.env.invalidate_all()
+        assignment = self.env["l10n.id.payroll.thr.assignment"].browse(
+            self.assignment.id
+        )
+        self.assertEqual(assignment.reconciliation_paid_date, date(2026, 12, 18))
+        self.assertEqual(assignment.reconciliation_payment_status, "paid_on_time")
 
     def test_full_payment_date_sets_late_status_for_its_event(self):
         event = self._make_event("THR Late Payment Holiday", date(2026, 12, 26))
@@ -493,6 +542,10 @@ class TestThrPayslip(BaseCommon):
         payslip.write({"l10n_id_thr_paid_date": date(2026, 12, 20)})
 
         self.assertEqual(payslip.l10n_id_thr_payment_status, "paid_late")
+        self.env.invalidate_all()
+        assignment = self.env["l10n.id.payroll.thr.assignment"].browse(assignment.id)
+        self.assertEqual(assignment.reconciliation_paid_date, date(2026, 12, 20))
+        self.assertEqual(assignment.reconciliation_payment_status, "paid_late")
 
     def test_missing_full_payment_date_stays_unpaid(self):
         payslip = self._make_payslip()
@@ -942,6 +995,36 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(missing_assignment_payslip.state, "draft")
         self.assertFalse(missing_assignment_payslip.l10n_id_thr_snapshot_ids)
 
+    def test_event_reconciliation_shows_missing_inputs_as_actionable_exception(self):
+        event = self._make_event(
+            "THR Reconciliation Missing Wage Basis", date(2026, 12, 26)
+        )
+        employee = self.env["hr.employee"].create(
+            {
+                "name": "THR Reconciliation Missing Wage Worker",
+                "company_id": self.company.id,
+            }
+        )
+        employee.version_id.write(
+            {
+                "contract_date_start": date(2025, 1, 1),
+                "contract_date_end": False,
+                "fixed_term": False,
+            }
+        )
+        assignment = self._make_assignment(employee, event)
+        self.env.invalidate_all()
+
+        assignment = self.env["l10n.id.payroll.thr.assignment"].browse(assignment.id)
+        event = self.env["l10n.id.payroll.thr.event"].browse(event.id)
+        self.assertEqual(assignment.reconciliation_eligibility, "blocked")
+        self.assertIn("Review a THR wage basis", assignment.reconciliation_exception)
+        self.assertFalse(assignment.reconciliation_amount_available)
+        self.assertEqual(event.reconciliation_assigned_count, 1)
+        self.assertEqual(event.reconciliation_eligible_count, 0)
+        self.assertFalse(event.reconciliation_total_amount_available)
+        self.assertEqual(event.reconciliation_total_amount, 0)
+
     def test_continued_service_transfer_uses_prior_service_and_snapshots_evidence(self):
         self._set_contract_dates(date(2026, 7, 1))
         event = self._make_event("THR Transfer Continuity", date(2026, 12, 25))
@@ -1118,6 +1201,10 @@ class TestThrPayslip(BaseCommon):
                 ["transfer_prior_employer"]
             )
         with self.assertRaises(AccessError):
+            self.env["l10n.id.payroll.thr.event"].with_user(
+                single_company_user
+            ).browse(other_event.id).read(["reconciliation_total_amount"])
+        with self.assertRaises(AccessError):
             single_company_model.browse(other_assignment.id).write(
                 {"assignment_evidence": "Changed by a user outside the company."}
             )
@@ -1244,17 +1331,20 @@ class TestThrPayslip(BaseCommon):
                 "code": "THR_DAILY_HISTORY_TEST",
             }
         )
+        values = {
+            "name": "Daily Wage History",
+            "code": "THR_DAILY_HISTORY_TEST",
+            "category_id": category.id,
+            "condition_select": "none",
+            "amount_select": "code",
+            "amount_python_compute": "result = payslip.date_from.month * 100000",
+        }
+        if "l10n_id_pph21_classification" in self.env[
+            "payroll.salary.rule"
+        ]._fields:
+            values["l10n_id_pph21_classification"] = "taxable_income"
         return self.env["payroll.salary.rule"].with_company(self.company).create(
-            {
-                "name": "Daily Wage History",
-                "code": "THR_DAILY_HISTORY_TEST",
-                "category_id": category.id,
-                "condition_select": "none",
-                "amount_select": "code",
-                "amount_python_compute": (
-                    "result = payslip.date_from.month * 100000"
-                ),
-            }
+            values
         )
 
     def _make_daily_wage_history(self, rule, periods):
@@ -1280,7 +1370,7 @@ class TestThrPayslip(BaseCommon):
                     "date_to": period_end,
                 }
             )
-            payslip.action_payslip_done()
+            payslip.sudo().action_payslip_done()
             payslips |= payslip
         return payslips
 
@@ -1347,17 +1437,20 @@ class TestThrPayslip(BaseCommon):
                 "code": "THR_UNIT_HISTORY_TEST",
             }
         )
+        values = {
+            "name": "Unit Result History",
+            "code": "THR_UNIT_HISTORY_TEST",
+            "category_id": category.id,
+            "condition_select": "none",
+            "amount_select": "code",
+            "amount_python_compute": "result = payslip.date_from.month * 100000",
+        }
+        if "l10n_id_pph21_classification" in self.env[
+            "payroll.salary.rule"
+        ]._fields:
+            values["l10n_id_pph21_classification"] = "taxable_income"
         return self.env["payroll.salary.rule"].with_company(self.company).create(
-            {
-                "name": "Unit Result History",
-                "code": "THR_UNIT_HISTORY_TEST",
-                "category_id": category.id,
-                "condition_select": "none",
-                "amount_select": "code",
-                "amount_python_compute": (
-                    "result = payslip.date_from.month * 100000"
-                ),
-            }
+            values
         )
 
     def _make_unit_result_wage_review(
@@ -1449,6 +1542,9 @@ class TestThrPayslip(BaseCommon):
         source_values = snapshot.wage_source_values
         self.assertEqual(snapshot.monthly_wage, 650_000)
         self.assertEqual(source_values, review.source_values)
+        self._assert_event_reconciliation_matches_snapshot(
+            self.event, self.assignment, payslip
+        )
 
         rule.write({"name": "Renamed Daily Wage History"})
         self.assertEqual(snapshot.wage_source_values, source_values)
@@ -1605,6 +1701,9 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(snapshot.wage_source_values, review.source_values)
         self.assertEqual(snapshot.monthly_wage, 3_150_000)
         self.assertEqual(snapshot.result_amount, 3_150_000)
+        self._assert_event_reconciliation_matches_snapshot(
+            self.event, self.assignment, payslip
+        )
 
         with self.assertRaises(UserError):
             review.write({"hourly_rate": 30_000})
@@ -1688,6 +1787,9 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(snapshot.monthly_wage, 650_000)
         self.assertEqual(snapshot.result_amount, 650_000)
         self.assertEqual(snapshot.wage_source_values, source_values)
+        self._assert_event_reconciliation_matches_snapshot(
+            self.event, self.assignment, payslip
+        )
 
         rule.write({"name": "Renamed Unit Result History"})
         self.assertEqual(snapshot.wage_source_values, source_values)
@@ -1896,6 +1998,8 @@ class TestThrPayslip(BaseCommon):
                 "amount_python_compute": "result = 2000000",
             }
         )
+        if "l10n_id_pph21_classification" in bonus_rule._fields:
+            bonus_rule.l10n_id_pph21_classification = "taxable_income"
         self.structure.write({"rule_ids": [Command.link(bonus_rule.id)]})
         payslip = self._make_payslip(wage_review=review)
         payslip.action_payslip_done()

@@ -44,15 +44,52 @@
                             <field name="reviewed_at" invisible="state != 'reviewed'" />
                         </group>
                     </group>
+                    <group string="Reconciliation Summary">
+                        <field name="reconciliation_assigned_count" readonly="1" />
+                        <field name="reconciliation_eligible_count" readonly="1" />
+                        <field
+                            name="reconciliation_total_amount_available"
+                            invisible="1"
+                        />
+                        <field
+                            name="reconciliation_total_amount"
+                            readonly="1"
+                            invisible="not reconciliation_total_amount_available"
+                        />
+                        <div
+                            class="alert alert-warning"
+                            role="alert"
+                            invisible="reconciliation_total_amount_available"
+                        >
+                            Resolve blocked worker rows before relying on the event total.
+                        </div>
+                    </group>
                     <notebook>
-                        <page string="Worker Assignments" name="assignments">
+                        <page string="Worker Reconciliation" name="assignments">
                             <field name="assignment_ids" readonly="state != 'reviewed'">
                                 <list>
                                     <field name="employee_id" />
-                                    <field name="alternate_date" />
-                                    <field name="state" />
-                                    <field name="needs_review" />
-                                    <field name="reviewed_by_id" />
+                                    <field name="reconciliation_eligibility" />
+                                    <field name="reconciliation_service_start_date" />
+                                    <field name="reconciliation_service_end_date" />
+                                    <field
+                                        name="reconciliation_completed_service_months"
+                                    />
+                                    <field name="reconciliation_wage_basis_method" />
+                                    <field name="reconciliation_monthly_wage" />
+                                    <field
+                                        name="reconciliation_amount_available"
+                                        column_invisible="True"
+                                    />
+                                    <field
+                                        name="reconciliation_amount"
+                                        invisible="not reconciliation_amount_available"
+                                    />
+                                    <field name="reconciliation_payslip_id" />
+                                    <field name="reconciliation_due_date" />
+                                    <field name="reconciliation_paid_date" />
+                                    <field name="reconciliation_payment_status" />
+                                    <field name="reconciliation_exception" />
                                 </list>
                             </field>
                         </page>

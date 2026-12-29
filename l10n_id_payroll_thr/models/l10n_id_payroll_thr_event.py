@@ -38,11 +38,52 @@ class L10nIdPayrollThrEvent(models.Model):
     assignment_ids = fields.One2many(
         "l10n.id.payroll.thr.assignment", "event_id", string="Worker Assignments"
     )
+    reconciliation_currency_id = fields.Many2one(
+        related="company_id.currency_id", readonly=True, related_sudo=False
+    )
+    reconciliation_assigned_count = fields.Integer(
+        compute="_compute_reconciliation_totals"
+    )
+    reconciliation_eligible_count = fields.Integer(
+        compute="_compute_reconciliation_totals"
+    )
+    reconciliation_total_amount_available = fields.Boolean(
+        compute="_compute_reconciliation_totals"
+    )
+    reconciliation_total_amount = fields.Monetary(
+        currency_field="reconciliation_currency_id",
+        compute="_compute_reconciliation_totals",
+    )
 
     _unique_company_occurrence = models.UniqueIndex(
         "(company_id, name, holiday_year, event_date)",
         "A company can only have one record for a named holiday occurrence.",
     )
+
+    @api.depends(
+        "assignment_ids.reconciliation_eligibility",
+        "assignment_ids.reconciliation_amount",
+        "assignment_ids.reconciliation_amount_available",
+        "assignment_ids.reconciliation_payment_status",
+    )
+    def _compute_reconciliation_totals(self):
+        for event in self:
+            assignments = event.assignment_ids
+            eligible_assignments = assignments.filtered(
+                lambda assignment: assignment.reconciliation_eligibility == "eligible"
+            )
+            event.reconciliation_assigned_count = len(assignments)
+            event.reconciliation_eligible_count = len(eligible_assignments)
+            event.reconciliation_total_amount_available = bool(assignments) and all(
+                assignment.reconciliation_eligibility != "blocked"
+                or assignment.reconciliation_payment_status == "prior_paid"
+                for assignment in assignments
+            )
+            event.reconciliation_total_amount = sum(
+                assignment.reconciliation_amount
+                for assignment in eligible_assignments
+                if assignment.reconciliation_amount_available
+            )
 
     @api.onchange("event_date")
     def _onchange_event_date(self):

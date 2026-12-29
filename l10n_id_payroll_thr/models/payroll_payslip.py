@@ -265,8 +265,10 @@ class PayrollPayslip(models.Model):
             ),
         }
 
-    def _l10n_id_thr_policy_for_calculation(self):
+    def _l10n_id_thr_policy_for_calculation(self, policy=None):
         self.ensure_one()
+        if policy:
+            return policy
         event_date = self.l10n_id_thr_event_id.event_date
         Policy = self.env["l10n.id.payroll.thr.employer.policy"]
         domain = (
@@ -312,9 +314,9 @@ class PayrollPayslip(models.Model):
             )
         return policy
 
-    def _l10n_id_thr_calculation_details(self):
+    def _l10n_id_thr_calculation_details(self, policy=None):
         self.ensure_one()
-        policy = self._l10n_id_thr_policy_for_calculation()
+        policy = policy or self._l10n_id_thr_policy_for_calculation()
         service_months = min(
             self._l10n_id_thr_service_values()["completed_service_months"], 12
         )
@@ -582,6 +584,7 @@ class PayrollPayslip(models.Model):
                 lambda payslip: payslip.state in ("done", "cancel")
                 or payslip.credit_note
             )
+            confirmed_payslips &= self.filtered("l10n_id_thr_event_id")
             if {"company_id", "employee_id", "l10n_id_thr_event_id"}.intersection(
                 values
             ) and any(payslip.l10n_id_thr_paid_date for payslip in self):
@@ -630,7 +633,10 @@ class PayrollPayslip(models.Model):
                     )
                 )
             if values.get("state") in ("cancel", "draft") and any(
-                payslip.credit_note and payslip.state == "done" for payslip in self
+                payslip.l10n_id_thr_event_id
+                and payslip.credit_note
+                and payslip.state == "done"
+                for payslip in self
             ):
                 raise UserError(
                     self.env._(
@@ -640,7 +646,9 @@ class PayrollPayslip(models.Model):
                     )
                 )
             if values.get("state") == "cancel" and any(
-                payslip.refunded_id and payslip.refunded_id.state == "done"
+                payslip.l10n_id_thr_event_id
+                and payslip.refunded_id
+                and payslip.refunded_id.state == "done"
                 for payslip in self
             ):
                 raise UserError(
@@ -741,7 +749,11 @@ class PayrollPayslip(models.Model):
                     and not payslip.credit_note
                 ):
                     payslip._l10n_id_thr_create_correction_record("cancellation")
-                elif payslip.state == "done" and prior_state != "done":
+                elif (
+                    payslip.state == "done"
+                    and prior_state != "done"
+                    and payslip.l10n_id_thr_event_id
+                ):
                     if payslip.credit_note:
                         payslip._l10n_id_thr_create_correction_record("refund")
                     elif payslip.l10n_id_thr_correction_of_id:
@@ -1071,7 +1083,7 @@ class PayrollPayslip(models.Model):
             )
         return details
 
-    def _l10n_id_thr_validate_for_confirmation(self):
+    def _l10n_id_thr_validate_for_confirmation(self, policy=None):
         self.ensure_one()
         if not self.l10n_id_thr_event_id:
             return self.env["payroll.salary.rule"]
@@ -1165,7 +1177,7 @@ class PayrollPayslip(models.Model):
                         "Review the hourly wage basis again."
                     )
                 )
-        self._l10n_id_thr_policy_for_calculation()
+        self._l10n_id_thr_policy_for_calculation(policy=policy)
         if not (self.date_from <= event.event_date <= self.date_to):
             raise ValidationError(
                 self.env._(
@@ -1254,6 +1266,7 @@ class PayrollPayslip(models.Model):
             ).create(
                 {
                     "payslip_id": payslip.id,
+                    "result_kind": "thr_amount",
                     "event_id": event.id,
                     "event_name": event.name,
                     "holiday_year": event.holiday_year,

@@ -16,6 +16,12 @@ class L10nIdPayrollThrCalculationSnapshot(models.Model):
         ondelete="restrict",
         readonly=True,
     )
+    result_kind = fields.Selection(
+        [("thr_amount", "THR Allowance")],
+        required=True,
+        default="thr_amount",
+        readonly=True,
+    )
     event_id = fields.Many2one(
         "l10n.id.payroll.thr.event",
         required=True,
