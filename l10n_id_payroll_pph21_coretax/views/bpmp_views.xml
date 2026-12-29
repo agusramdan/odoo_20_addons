@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="bpmp_template_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.bpmp.template.list</field>
+        <field name="model">l10n.id.bpmp.template</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="create_date"/>
+                <field name="template_date"/>
+                <field name="converter_date"/>
+                <field name="checksum"/>
+                <field name="state"/>
+                <field name="reviewed_by_id"/>
+                <field name="officially_verified"/>
+            </list>
+        </field>
+    </record>
+    <record id="bpmp_template_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bpmp.template.form</field>
+        <field name="model">l10n.id.bpmp.template</field>
+        <field name="arch" type="xml">
+            <form duplicate="0" delete="0">
+                <header>
+                    <button name="action_review" type="object" string="Record Layout Review"
+                            invisible="not id or state != 'draft'" groups="base.group_system"
+                            confirm="Have you checked the official files, dates, checksum and column layout?"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning" role="alert">
+                        Layout review alone cannot enable export. This release has no verified
+                        official BPMP file pair. Register only the DJP template and a single-row
+                        XML example from its converter, using fictitious data.
+                    </div>
+                    <group>
+                        <field name="catalog_url" widget="url"/>
+                        <field name="template_date"/>
+                        <field name="converter_date"/>
+                        <field name="template_file" readonly="id"/>
+                        <field name="checksum" readonly="id"/>
+                        <field name="converter_file" string="Reference Converter XML" readonly="id"/>
+                        <field name="reviewed_by_id"/>
+                        <field name="reviewed_at"/>
+                        <field name="officially_verified" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="bpmp_export_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bpmp.export.form</field>
+        <field name="model">l10n.id.bpmp.export</field>
+        <field name="arch" type="xml">
+            <form>
+                <div class="alert alert-warning" role="alert" invisible="verified">
+                    Export is blocked until a reviewed template matches an official BPMP
+                    layout verified for this release. You can still check snapshot eligibility.
+                </div>
+                <group>
+                    <field name="employer_id" options="{'no_create': True}"/>
+                    <field name="company_id" options="{'no_create': True}"/>
+                    <field name="tax_period" string="First Day of Tax Month"/>
+                    <field name="tax_object_code"/>
+                    <field name="verified" invisible="1"/>
+                    <field name="ready_count"/>
+                    <field name="blocked_rows" invisible="not blocked_rows"/>
+                    <field name="allow_partial" invisible="not blocked_rows or not ready_count"/>
+                </group>
+                <p>Only this company's confirmed permanent monthly TER snapshots are checked.
+                    This is not an employer-wide filing.</p>
+                <footer>
+                    <button type="object" name="action_generate" string="Generate BPMP XML"
+                            class="btn-primary" invisible="not verified or not ready_count"/>
+                    <button string="Close" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="bpmp_batch_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.bpmp.batch.list</field>
+        <field name="model">l10n.id.bpmp.batch</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-warning="is_partial">
+                <field name="filename"/>
+                <field name="tax_period"/>
+                <field name="company_id"/>
+                <field name="employer_id"/>
+                <field name="is_partial"/>
+                <field name="create_uid"/>
+                <field name="create_date"/>
+            </list>
+        </field>
+    </record>
+    <record id="bpmp_batch_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bpmp.batch.form</field>
+        <field name="model">l10n.id.bpmp.batch</field>
+        <field name="arch" type="xml">
+            <form edit="0" create="0" duplicate="0" delete="0">
+                <header>
+                    <button name="action_record_outcome" type="object"
+                            string="Record Manual Coretax Outcome" class="btn-primary"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning" role="alert" invisible="not is_partial">
+                        Partial company batch. Blocked snapshots were excluded.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="employer_id"/>
+                            <field name="company_id"/>
+                            <field name="tax_period"/>
+                            <field name="is_partial"/>
+                            <field name="blocked_rows" invisible="not is_partial"/>
+                        </group>
+                        <group>
+                            <field name="filename" invisible="1"/>
+                            <field name="xml_file" filename="filename"/>
+                            <field name="file_checksum"/>
+                            <field name="template_identity"/>
+                            <field name="template_checksum"/>
+                            <field name="create_uid" string="Generated By"/>
+                            <field name="create_date" string="Generated At"/>
+                        </group>
+                    </group>
+                    <separator string="Confirmed PPh 21 Snapshots"/>
+                    <field name="snapshot_ids">
+                        <list>
+                            <field name="id"/>
+                            <field name="employee_id"/>
+                            <field name="paying_company_id"/>
+                            <field name="nitku"/>
+                            <field name="payment_date"/>
+                            <field name="taxable_gross"/>
+                            <field name="ter_rate_percent"/>
+                            <field name="withholding_amount"/>
+                        </list>
+                    </field>
+                    <separator string="Manual Coretax History"/>
+                    <field name="outcome_ids">
+                        <list>
+                            <field name="create_date"/>
+                            <field name="create_uid"/>
+                            <field name="snapshot_id"/>
+                            <field name="state"/>
+                            <field name="document_reference"/>
+                            <field name="action_reference"/>
+                            <field name="details"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="bpmp_outcome_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bpmp.outcome.form</field>
+        <field name="model">l10n.id.bpmp.outcome</field>
+        <field name="arch" type="xml">
+            <form duplicate="0">
+                <p>Record actions already taken in Coretax. Odoo does not submit or issue documents.</p>
+                <group>
+                    <field name="batch_id" readonly="1" force_save="1"/>
+                    <field name="state"/>
+                    <field name="snapshot_id" domain="[('id','in',eligible_snapshot_ids)]"
+                           options="{'no_create': True}" required="state in ('issued','corrected','cancelled')"/>
+                    <field name="eligible_snapshot_ids" invisible="1"/>
+                    <field name="document_reference" required="state in ('issued','corrected','cancelled')"/>
+                    <field name="action_reference" required="state in ('corrected','cancelled')"/>
+                    <field name="details"/>
+                </group>
+            </form>
+        </field>
+    </record>
+    <record id="bpmp_export_action" model="ir.actions.act_window">
+        <field name="name">Prepare BPMP</field>
+        <field name="res_model">l10n.id.bpmp.export</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="bpmp_batch_action" model="ir.actions.act_window">
+        <field name="name">BPMP Company Batches</field>
+        <field name="res_model">l10n.id.bpmp.batch</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="bpmp_template_action" model="ir.actions.act_window">
+        <field name="name">BPMP Template Reviews</field>
+        <field name="res_model">l10n.id.bpmp.template</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="bpmp_export_menu" parent="l10n_id_payroll_pph21.pph21_menu_root"
+              action="bpmp_export_action" sequence="20"/>
+    <menuitem id="bpmp_batch_menu" parent="l10n_id_payroll_pph21.pph21_menu_root"
+              action="bpmp_batch_action" sequence="21"/>
+    <menuitem id="bpmp_template_menu" parent="base.menu_administration"
+              action="bpmp_template_action" groups="base.group_system" sequence="85"/>
+</odoo>

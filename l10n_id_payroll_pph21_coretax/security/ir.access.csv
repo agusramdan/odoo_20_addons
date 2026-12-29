@@ -1,0 +1,9 @@
+id,name,model_id/id,group_id/id,operation,domain
+bpmp_template_admin,BPMP template review,model_l10n_id_bpmp_template,base.group_system,cru,
+bpmp_template_read,BPMP template,model_l10n_id_bpmp_template,l10n_id_payroll_pph21.group_pph21_user,r,
+bpmp_export_user,BPMP preparation,model_l10n_id_bpmp_export,l10n_id_payroll_pph21.group_pph21_user,crud,
+bpmp_export_scope,BPMP preparation scope,model_l10n_id_bpmp_export,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
+bpmp_batch_user,BPMP batch,model_l10n_id_bpmp_batch,l10n_id_payroll_pph21.group_pph21_user,r,
+bpmp_batch_scope,BPMP batch scope,model_l10n_id_bpmp_batch,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
+bpmp_outcome_user,BPMP manual history,model_l10n_id_bpmp_outcome,l10n_id_payroll_pph21.group_pph21_user,cr,
+bpmp_outcome_scope,BPMP history scope,model_l10n_id_bpmp_outcome,,crud,"[('batch_id.company_id','in',company_ids),('batch_id.employer_id.user_ids','in',[user.id])]"
