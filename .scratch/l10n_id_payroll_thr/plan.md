@@ -16,7 +16,7 @@ This plan stages the approved THR feature as an independent payroll addon. The s
 - Keep the core addon in IDR. Do not depend on accounting or either BPJS addon.
 - Before defining addon models or salary rules, inspect the exact Odoo 20 target build and installed Indonesian payroll addons for existing THR support. The article's public-documentation review does not establish what is present in the deployment target.
 - Recheck current implementing regulations and the annual Kemnaker circular for each supported holiday year. Do not treat the 2026 circular as an evergreen rule; keep late-fine calculation outside v1 until the current legal basis is confirmed.
-- For PPh, aggregate taxable same-period gross for permanent workers and monthly-paid non-permanent workers, subtract prior same-period withholding, and put the delta on the current payslip. Include THR in the permanent worker's existing final-period reconciliation. Do not apply monthly TER to non-monthly non-permanent THR; block that bridge path until a reviewed legal method is available.
+- For PPh, aggregate taxable same-period gross for permanent workers and monthly-paid non-permanent workers, subtract prior same-period withholding, and put the delta on the current payslip. Confirmation-order independence applies to ordinary non-final monthly periods. In a final period, a separate THR slip uses monthly TER and the later regular final payslip includes that source and withholding in the annual/part-year reconciliation; a later THR after final confirmation is blocked until the final payslip is explicitly replaced. Do not apply monthly TER to non-monthly non-permanent THR; block that bridge path until a reviewed legal method is available.
 
 ## Implementation stages
 
@@ -91,8 +91,8 @@ Stages 02 and 03 can proceed independently after stage 01. Stage 04 needs both t
 
 ### 07. Event reconciliation view and access verification
 
-- Add a company-scoped event summary with assigned and eligible workers, wage basis, entitlement amount, THR payslip, due date, actual paid date, and payment status.
-- Show validation failures separately so HR can resolve missing assignments or wage history without treating them as zero entitlements.
+- Add a company-scoped event reconciliation with assigned and eligible counts, service interval, wage basis, entitlement amount, THR payslip, due date, actual paid date, and payment status. Use confirmed snapshots for finalized rows and follow explicit correction/replacement links.
+- Show actionable validation failures and hide blocked row amounts. Mark the event total incomplete while a worker row is blocked so missing assignments, wage history, or policies are never treated as zero entitlements.
 - Enforce THR role and company access for event, assignment, snapshot, and summary data. Keep ordinary payslip record rules intact.
 - Verify the summary against confirmed snapshots and prevent it from silently pooling records from another company.
 
@@ -100,11 +100,11 @@ Stages 02 and 03 can proceed independently after stage 01. Stage 04 needs both t
 
 - Create `l10n_id_payroll_pph21_thr` with dependencies only on the Community addons `l10n_id_payroll_thr` and `l10n_id_payroll_pph21`, and `auto_install` enabled. Do not add a reverse dependency and do not depend on Odoo Enterprise modules, models, or fields.
 - Keep stable semantic THR source kind and provenance in THR-owned result metadata: employee, paying company, holiday occurrence, calculation snapshot, and amount. Map those results into Community PPh snapshot lines through the optional bridge and use the host payslip's payment/due date for the tax period. Do not key integration on editable salary-rule codes.
-- For a permanent employee, combine same-period taxable THR and other PPh income under the same employee, employer NPWP profile, and PPh tax period. Calculate current period tax on cumulative gross and subtract the amount already withheld in that period; put the delta on the current payslip whichever of regular pay or THR is confirmed later.
+- For a permanent employee in an ordinary, non-final monthly period, combine taxable THR and other PPh income under the same employee, employer NPWP profile, and PPh tax period. Calculate current period tax on cumulative gross and subtract the amount already withheld in that period; put the delta on whichever of regular pay or THR is confirmed later.
 - For a monthly-paid non-permanent employee, use the monthly PPh method and same-period aggregate only when the THR result has a reviewed taxable classification.
-- In a permanent employee final tax period, include the THR source in existing annual/part-year tax history and retain exactly one active final snapshot. A THR slip must not create a second final reconciliation.
+- In a permanent employee final tax period, confirm a separate THR slip with the monthly method, then include its source and withholding in the later regular annual/part-year final reconciliation. Retain exactly one active final snapshot. Block a later THR source after final confirmation until an explicit final replacement/recalculation; never mutate the final snapshot or create a second independent final.
 - For a non-monthly non-permanent employee, preserve the daily/average-daily or Article 17 method. Since PMK 168/2023 does not state a specific method for a separate THR payment to this category, return a clear blocking error until an authorized tax reviewer supplies a documented legal method. Do not substitute monthly TER, guess workdays, or silently omit THR.
-- Test tax and THR addons installed independently, bridge auto-install, regular/THR confirmation orders, same-period delta, stable THR-owned source identity/provenance, final-period inclusion, adjustment/refund/replacement, and the non-monthly blocking path.
+- Test tax and THR addons installed independently, bridge auto-install, regular/THR confirmation orders in ordinary non-final periods, same-period delta, stable THR-owned source identity/provenance, final-period inclusion and late-source blocking, explicit final replacement, adjustment/refund/replacement, and the non-monthly blocking path.
 
 ### 09. Privacy, correction, and cross-company hardening
 
@@ -123,6 +123,7 @@ Stages 02 and 03 can proceed independently after stage 01. Stage 04 needs both t
 - Confirm tests were collected for the intended modules in the Odoo/PostgreSQL integration environment. Do not count a command that selected no THR or bridge tests as verification.
 - Confirm no bank payment, accounting posting, tax reporting, Coretax, bukti potong, or late-fine calculation was introduced.
 - Recheck the current implementing regulations and the applicable annual Kemnaker circular for each supported holiday year. Do not reuse 2026 guidance as a permanent default.
+- Record the official source review date and exact Odoo image version/digest. Review completed 2026-12-28 against the current JDIH records and the 2026 circular M/3/HK.04.00/III/2026; no 2027 circular was available, so keep 2027 support behind a release gate and recheck before release. Integration verification used Odoo Server 20.0-20261223, image digest `sha256:839a056252415d56c130ac520c2fdb0cca2d851ad6c9d5f5eccce94f047aa5be`.
 - Verify the exact Odoo 20 target build and installed Indonesian addons before release; public documentation cannot prove that the target has or lacks a built-in THR capability.
 - Keep the 5% late-fine calculation out of v1 unless a legal review confirms its application under UU 27/2026 and current implementing rules.
 - Do not enable automated unit-result averaging for less than 12 months of history unless the applicable rule or a documented legal interpretation confirms the period.

@@ -13,11 +13,23 @@
 - 09: Full THR payment, deadline, and status
 - 10: THR snapshot corrections and replacement
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A payroll manager can see assigned workers, eligibility state, service basis, wage basis, calculated amount, payslip, deadline, actual paid date, and payment status for one occurrence.
-- [ ] Missing or blocked calculation inputs are shown as actionable exceptions and are never represented as zero entitlements.
-- [ ] Reconciliation uses confirmed snapshots for finalized amounts and reflects explicit corrections/replacements.
-- [ ] Event totals and worker details remain within the paying Odoo company and authorized THR roles.
-- [ ] The view does not add CSV/PDF export, tax reporting, bank output, or accounting posting.
-- [ ] Public workflow tests compare event rows and totals to confirmed snapshots across supported wage bases and access boundaries.
+- [x] A payroll manager can see assigned workers, eligibility state, complete service interval, wage basis, calculated amount, payslip, deadline, actual paid date, and payment status for one occurrence.
+- [x] Missing or blocked calculation inputs show actionable exceptions; blocked row amounts are hidden and the event total is marked incomplete.
+- [x] Reconciliation uses confirmed snapshots for finalized amounts and selects a replacement payslip after explicit cancellation/refund history.
+- [x] Event totals and worker details remain within the paying Odoo company and authorized THR roles.
+- [x] The view adds no CSV/PDF export, tax reporting, bank output, or accounting posting.
+- [x] Public workflow tests compare event rows and totals to confirmed snapshots across monthly, daily, hourly, and unit-result wage bases and test access boundaries.
+
+## Answer
+
+Added a company-scoped reconciliation summary to each holiday occurrence. It shows assignment eligibility and exceptions, completed service interval, reviewed wage method and monthly basis, payable amount, active THR payslip, deadline, paid date, and payment status. Ready rows calculate through the same payslip validation and formula methods as confirmation. Finalized rows use their frozen snapshots; cancellation/refund without a replacement is shown as a blocked replacement exception. Hidden row amounts and an incomplete-total notice keep missing inputs from appearing as zero entitlements. All queries use the current user's existing company and employee access rules.
+
+## Comments
+
+- 2026-12-28: A fresh Odoo 20/PostgreSQL 16 integration run passed all 74
+  `l10n_id_payroll_thr` tests with 0 failures and 0 errors. Coverage compares
+  monthly, daily, hourly, and unit-result rows to snapshots, checks payment
+  status and replacement selection, and verifies blocked-input and company
+  access behavior.

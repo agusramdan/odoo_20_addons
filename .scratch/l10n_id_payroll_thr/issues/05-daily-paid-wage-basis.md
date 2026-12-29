@@ -28,3 +28,9 @@ Merger static checks passed: `git diff --check`, the 88-character scan of added 
 - 2026-12-28: Fresh Odoo 20/PostgreSQL 16 run passed all 59
   `l10n_id_payroll_thr` tests with 0 failures and 0 errors. The run includes the
   non-HR workflow guard test and daily wage-history source coverage.
+- 2026-12-28: Final T05 decision uses 12 complete payroll-month buckets before
+  the holiday month for service of 12 or more months. Shorter service uses the
+  available complete payroll-month buckets during employment through the last
+  full month before the holiday month. The event-month partial bucket is not
+  included; THR proration still uses completed service months. Final standalone
+  THR verification passed 74 tests with 0 failures and 0 errors.
