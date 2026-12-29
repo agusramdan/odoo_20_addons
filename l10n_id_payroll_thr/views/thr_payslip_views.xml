@@ -92,12 +92,12 @@
                 />
                 <field
                     name="l10n_id_thr_paid_date"
-                    invisible="not l10n_id_thr_event_id"
+                    invisible="not l10n_id_thr_event_id or credit_note"
                     readonly="state != 'done' or l10n_id_thr_paid_date"
                 />
                 <field
                     name="l10n_id_thr_payment_status"
-                    invisible="not l10n_id_thr_event_id"
+                    invisible="not l10n_id_thr_event_id or credit_note"
                     readonly="1"
                     widget="badge"
                 />

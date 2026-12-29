@@ -705,6 +705,13 @@ class PayrollPayslip(models.Model):
                             "A full payment date is only valid on a THR payslip."
                         )
                     )
+                if payslip.credit_note:
+                    raise UserError(
+                        self.env._(
+                            "A full THR payment date cannot be recorded on a refund "
+                            "payslip."
+                        )
+                    )
                 if payslip.state != "done":
                     raise UserError(
                         self.env._(

@@ -553,6 +553,11 @@ class L10nIdPayrollThrAssignment(models.Model):
                 )
             )
 
+        event_ids = list({event_id for event_id, _employee_id in pairs})
+        employee_ids = list({employee_id for _event_id, employee_id in pairs})
+        self.env["l10n.id.payroll.thr.event"].browse(event_ids).check_access("read")
+        self.env["hr.employee"].browse(employee_ids).check_access("read")
+
         domain = Domain.OR(
             [
                 [("event_id", "=", event_id), ("employee_id", "=", employee_id)]
