@@ -923,6 +923,10 @@ class PayrollPayslip(models.Model):
             sorted(employer_ids)
         )._lock_npwp_identity()
         result = super().action_payslip_done()
+        self._l10n_id_pph21_create_snapshots()
+        return result
+
+    def _l10n_id_pph21_create_snapshots(self):
         for payslip in self.filtered(
             lambda slip: (
                 slip.state == "done"
@@ -952,7 +956,6 @@ class PayrollPayslip(models.Model):
                 l10n_id_pph21_snapshot_create_token=_PPH21_SNAPSHOT_CREATE_TOKEN,
             )
             snapshot_model.create(payslip._l10n_id_pph21_snapshot_values(values))
-        return result
 
     def _l10n_id_pph21_snapshot_values(self, values):
         self.ensure_one()
