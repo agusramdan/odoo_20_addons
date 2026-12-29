@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="l10n_id_payroll_thr.salary_rule_thr" model="payroll.salary.rule">
+        <field name="l10n_id_pph21_classification">taxable_income</field>
+    </record>
+</odoo>

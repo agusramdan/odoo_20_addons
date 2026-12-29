@@ -1,0 +1,2 @@
+id,name,model_id/id,group_id/id,operation,domain
+access_pph21_thr_classification_user,PPh 21 THR classification: assigned officer,model_l10n_id_payroll_pph21_thr_classification,l10n_id_payroll_pph21.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"

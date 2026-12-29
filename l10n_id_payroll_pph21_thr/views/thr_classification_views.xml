@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="pph21_thr_classification_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.thr.classification.list</field>
+        <field name="model">l10n.id.payroll.pph21.thr.classification</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="employer_id" />
+                <field name="classification" />
+                <field name="effective_from" />
+                <field name="effective_to" />
+                <field name="state" />
+                <field name="reviewed_by_id" optional="hide" />
+            </list>
+        </field>
+    </record>
+    <record id="pph21_thr_classification_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.thr.classification.form</field>
+        <field name="model">l10n.id.payroll.pph21.thr.classification</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button
+                        name="action_review"
+                        type="object"
+                        string="Review Classification"
+                        class="oe_highlight"
+                        invisible="state == 'reviewed'"
+                    />
+                    <field name="state" widget="statusbar" />
+                </header>
+                <sheet>
+                    <group>
+                        <field name="employer_id" readonly="state == 'reviewed'" />
+                        <field name="classification" readonly="state == 'reviewed'" />
+                        <field name="effective_from" readonly="state == 'reviewed'" />
+                        <field name="effective_to" readonly="state == 'reviewed'" />
+                        <field name="review_evidence" readonly="state == 'reviewed'" />
+                        <field name="reviewed_by_id" invisible="state != 'reviewed'" />
+                        <field name="reviewed_at" invisible="state != 'reviewed'" />
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="pph21_thr_classification_action" model="ir.actions.act_window">
+        <field name="name">THR Tax Classifications</field>
+        <field name="res_model">l10n.id.payroll.pph21.thr.classification</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem
+        id="pph21_thr_classification_menu"
+        name="THR Tax Classifications"
+        parent="l10n_id_payroll_pph21.pph21_menu_root"
+        action="pph21_thr_classification_action"
+        sequence="25"
+        groups="l10n_id_payroll_pph21.group_pph21_user"
+    />
+</odoo>
