@@ -1,0 +1,7 @@
+id,name,model_id/id,group_id/id,operation,domain
+access_operation_hr,BPJS Ketenagakerjaan operations,model_l10n_id_bpjs_ket_operation,hr.group_hr_user,cru,
+restriction_operation_company,BPJS Ketenagakerjaan company,model_l10n_id_bpjs_ket_operation,,crud,"[('company_id', 'in', company_ids), '|', ('employee_id', '=', False), ('employee_id', 'access', 'read')]"
+access_history_hr,BPJS Ketenagakerjaan history,model_l10n_id_bpjs_ket_operation_history,hr.group_hr_user,r,
+restriction_history_operation,BPJS Ketenagakerjaan operation scope,model_l10n_id_bpjs_ket_operation_history,,crud,"[('company_id', 'in', company_ids), ('operation_id', 'access', 'read')]"
+access_operation_admin,BPJS administrator operations,model_l10n_id_bpjs_ket_operation,group_bpjs_ket_admin,cru,
+access_history_admin,BPJS administrator history,model_l10n_id_bpjs_ket_operation_history,group_bpjs_ket_admin,r,

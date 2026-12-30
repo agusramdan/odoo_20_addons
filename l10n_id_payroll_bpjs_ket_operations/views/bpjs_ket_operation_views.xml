@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="bpjs_ket_operation_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.bpjs.ket.operation.list</field>
+        <field name="model">l10n.id.bpjs.ket.operation</field>
+        <field name="arch" type="xml">
+            <list delete="0" duplicate="0">
+                <field name="effective_date"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="npp"/>
+                <field name="division"/>
+                <field name="operation_type"/>
+                <field name="employee_id"/>
+                <field name="description"/>
+                <field name="user_id"/>
+                <field name="deadline" decoration-danger="deadline and deadline &lt; today and state == 'preparation'"/>
+                <field name="agency_reference"/>
+                <field name="state" widget="badge" decoration-success="state == 'finalized'"
+                       decoration-danger="state == 'rejected'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="bpjs_ket_operation_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bpjs.ket.operation.form</field>
+        <field name="model">l10n.id.bpjs.ket.operation</field>
+        <field name="arch" type="xml">
+            <form delete="0" duplicate="0">
+                <header>
+                    <button name="action_record_submission" type="object" string="Record Submission"
+                            invisible="state != 'preparation'" class="btn-primary"/>
+                    <button name="action_record_validation" type="object" string="Record Validation"
+                            invisible="state != 'submitted'" class="btn-primary"/>
+                    <button name="action_record_finalization" type="object" string="Record Finalization"
+                            invisible="state != 'validated'" class="btn-primary"/>
+                    <button name="action_record_rejection" type="object" string="Record Rejection"
+                            invisible="state not in ('submitted', 'validated')"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="preparation,submitted,validated,finalized"/>
+                </header>
+                <sheet>
+                    <p class="text-muted">Complete portal actions manually. These buttons only record the outcome in Odoo.</p>
+                    <group>
+                        <group string="Operation">
+                            <field name="company_id" readonly="id"/>
+                            <field name="operation_type" readonly="id"/>
+                            <field name="employee_id" readonly="id"
+                                   invisible="operation_type in (False, 'employer_registration', 'employer_update')"
+                                   required="operation_type not in (False, 'employer_registration', 'employer_update')"/>
+                            <field name="wage" invisible="operation_type != 'wage_change'"
+                                   readonly="state != 'preparation'"/>
+                            <field name="effective_date" readonly="state != 'preparation'"/>
+                            <field name="user_id" readonly="state != 'preparation'"/>
+                        </group>
+                        <group string="Reporting Unit">
+                            <field name="npp" required="operation_type != 'employer_registration'"
+                                   readonly="state != 'preparation' and not (state == 'submitted' and operation_type == 'employer_registration')"/>
+                            <field name="division" required="operation_type != 'employer_registration'"
+                                   readonly="state != 'preparation' and not (state == 'submitted' and operation_type == 'employer_registration')"/>
+                            <field name="deadline" readonly="state != 'preparation'"/>
+                            <field name="deadline_source" required="deadline" readonly="state != 'preparation'"/>
+                            <field name="deadline_verified" readonly="state != 'preparation'"/>
+                        </group>
+                        <group string="Source">
+                            <field name="description" readonly="state != 'preparation'"/>
+                            <field name="source_evidence" readonly="state != 'preparation'"/>
+                        </group>
+                        <group string="Manual Portal Outcome">
+                            <field name="agency_reference" readonly="state != 'preparation'"/>
+                            <field name="portal_evidence" readonly="state in ('rejected', 'finalized')"/>
+                        </group>
+                    </group>
+                    <separator string="Operation History"/>
+                    <field name="history_ids" readonly="1" nolabel="1">
+                        <list>
+                            <field name="create_date" string="Recorded At"/>
+                            <field name="create_uid" string="Recorded By"/>
+                            <field name="state"/>
+                            <field name="user_id"/>
+                            <field name="npp"/>
+                            <field name="division"/>
+                            <field name="effective_date" optional="hide"/>
+                            <field name="description" optional="hide"/>
+                            <field name="wage" optional="hide"/>
+                            <field name="source_evidence" optional="hide"/>
+                            <field name="deadline"/>
+                            <field name="deadline_source" optional="hide"/>
+                            <field name="deadline_verified" optional="hide"/>
+                            <field name="agency_reference"/>
+                            <field name="portal_evidence"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="bpjs_ket_operation_view_search" model="ir.ui.view">
+        <field name="name">l10n.id.bpjs.ket.operation.search</field>
+        <field name="model">l10n.id.bpjs.ket.operation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="description"/>
+                <field name="employee_id"/>
+                <field name="npp"/>
+                <field name="division"/>
+                <field name="agency_reference"/>
+                <field name="operation_type"/>
+                <field name="user_id"/>
+                <filter name="mine" string="My Operations" domain="[('user_id', '=', uid)]"/>
+                <separator/>
+                <filter name="pending" string="In Progress" domain="[('state', 'in', ['preparation', 'submitted', 'validated'])]"/>
+                <filter name="rejected" string="Rejected" domain="[('state', '=', 'rejected')]"/>
+                <group>
+                    <filter name="by_npp" string="NPP" context="{'group_by': 'npp'}"/>
+                    <filter name="by_division" string="Division" context="{'group_by': 'division'}"/>
+                    <filter name="by_state" string="Status" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="bpjs_ket_operation_action" model="ir.actions.act_window">
+        <field name="name">BPJS Ketenagakerjaan Operations</field>
+        <field name="res_model">l10n.id.bpjs.ket.operation</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="bpjs_ket_operation_menu" parent="payroll.payroll_menu_root"
+              action="bpjs_ket_operation_action" groups="hr.group_hr_user,group_bpjs_ket_admin"/>
+</odoo>
