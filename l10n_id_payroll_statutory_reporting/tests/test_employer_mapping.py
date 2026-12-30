@@ -333,6 +333,41 @@ class TestStatutoryEmployerMapping(BaseCommon):
             .search([])
         )
 
+    def test_deleting_mapping_revokes_scope_and_access_assignment(self):
+        employer, company_map = self._verified_employer_and_mapping(
+            suffix="delete-invalidate"
+        )
+        scope = self.env["l10n.id.statutory.employer.scope"].sudo().create(
+            {
+                "employer_id": employer.id,
+                "program": "bpjs_kes",
+                "name": "JKN account delete invalidation",
+                "bpjs_kesehatan_account": "77-004",
+                "company_mapping_ids": [Command.set([company_map.id])],
+                "verification_evidence": "Account confirmation 77-004",
+            }
+        )
+        scope.action_verify()
+        user = self._reporter(login="statutory_reporter_delete_invalidate")
+        assignment = self.env["l10n.id.statutory.employer.assignment"].sudo().create(
+            {
+                "scope_id": scope.id,
+                "user_id": user.id,
+                "evidence": "Manager assignment for mapping deletion test",
+            }
+        )
+
+        company_map.sudo().unlink()
+
+        self.assertEqual(scope.verification_state, "draft")
+        self.assertFalse(scope.company_mapping_ids)
+        self.assertFalse(assignment.active)
+        self.assertFalse(
+            self.env["l10n.id.statutory.employer.scope"]
+            .with_user(user)
+            .search([])
+        )
+
     def test_verification_metadata_cannot_be_supplied_on_create_or_write(self):
         with self.assertRaises(ValidationError):
             self.env["l10n.id.statutory.employer"].sudo().create(

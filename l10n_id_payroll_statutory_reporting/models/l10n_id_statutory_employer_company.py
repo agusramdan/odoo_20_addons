@@ -114,6 +114,10 @@ class StatutoryEmployerCompany(models.Model):
             self._invalidate_verification()
         return super().write(vals)
 
+    @api.ondelete(at_uninstall=False)
+    def _unlink_invalidate_verification(self):
+        self.reporting_scope_ids._invalidate_verification()
+
     def action_verify(self):
         self.check_access("write")
         if any(mapping.employer_id.verification_state != "verified" for mapping in self):
