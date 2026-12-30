@@ -23,6 +23,7 @@ Produce a prioritized, review-ready specification for Indonesian statutory payro
 - [Decide cross-company BPJS and THR reporting boundaries](./issues/07-decide-cross-company-reporting.md#answer): aggregate only verified same-employer companies using each program's own agency/employment key, with assigned statutory-role access and source-company provenance; subsidiaries stay separate.
 - [Decide the first BPJS operations slice](./issues/05-decide-bpjs-operations-slice.md#answer): track registration/participant/wage changes, reporting deadlines and status, monthly bill reconciliation, and manual payment evidence; portal submission and bank transfer remain manual.
 - [Decide BPJS delivery channels per operation](./issues/09-decide-bpjs-delivery-channels.md#answer): use manual portals for both programs and track status/evidence in Odoo; defer file exchange until a current employer template is verified and exclude direct APIs from v1.
+- [Implement cross-company THR reporting](./issues/16-cross-company-thr-report.md#answer): report finalized THR snapshots within one verified employer scope with source traceability, reviewed transfer evidence, partial-scope signaling, and assigned-user access.
 
 ## Not yet specified
 
