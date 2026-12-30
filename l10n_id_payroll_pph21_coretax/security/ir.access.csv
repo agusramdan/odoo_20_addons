@@ -20,3 +20,13 @@ bpa1_outcome_scope,BPA1 history scope,model_l10n_id_bpa1_outcome,,crud,"[('batch
 bpa1_export_user,BPA1 export preparation,model_l10n_id_bpa1_export,l10n_id_payroll_pph21.group_pph21_user,crud,
 bpa1_rule_mapping_user,BPA1 mapping management,model_l10n_id_bpa1_rule_mapping,l10n_id_payroll_pph21.group_pph21_user,crud,
 bpa1_rule_mapping_scope,BPA1 mapping company scope,model_l10n_id_bpa1_rule_mapping,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
+bp21_template_admin,BP21 template review,model_l10n_id_bp21_template,base.group_system,cru,
+bp21_template_read,BP21 template,model_l10n_id_bp21_template,l10n_id_payroll_pph21.group_pph21_user,r,
+bp21_export_user,BP21 preparation,model_l10n_id_bp21_export,l10n_id_payroll_pph21.group_pph21_user,crud,
+bp21_export_scope,BP21 preparation scope,model_l10n_id_bp21_export,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
+bp21_export_line_user,BP21 reference rows,model_l10n_id_bp21_export_line,l10n_id_payroll_pph21.group_pph21_user,crud,
+bp21_export_line_scope,BP21 reference row scope,model_l10n_id_bp21_export_line,,crud,"[('wizard_id.company_id','in',company_ids),('wizard_id.employer_id.user_ids','in',[user.id])]"
+bp21_batch_user,BP21 batch,model_l10n_id_bp21_batch,l10n_id_payroll_pph21.group_pph21_user,r,
+bp21_batch_scope,BP21 batch scope,model_l10n_id_bp21_batch,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
+bp21_outcome_user,BP21 manual history,model_l10n_id_bp21_outcome,l10n_id_payroll_pph21.group_pph21_user,cr,
+bp21_outcome_scope,BP21 history scope,model_l10n_id_bp21_outcome,,crud,"[('batch_id.company_id','in',company_ids),('batch_id.employer_id.user_ids','in',[user.id])]"
