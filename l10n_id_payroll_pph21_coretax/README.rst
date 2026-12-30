@@ -95,3 +95,48 @@ Tax officer workflow
 
 BPA1 is an individual final-period export. It is not an employer-wide annual
 return and does not replace the separate BPMP monthly workflow.
+
+Coretax BP21 non-permanent employee export
+==========================================
+
+BP21 generation is enabled for supported non-permanent employee snapshots
+from the Community PPh 21 addon. It remains a separate document workflow from
+BPMP and BPA1. It does not add DTP/special-facility, other recipient-category,
+non-resident, or termination-payment support.
+
+Official BP21 release
+---------------------
+
+The `DJP catalog <https://pajak.go.id/id/kenali-coretax/spt-tahunan/template-xml>`_
+lists the BP21 XML template dated 7 November 2024 and the converter workbook
+dated 17 April 2025. The verified template ZIP SHA-256 is
+``0cda03753cf7c9985358ed68c302e86c53c88a4e7640db55bc8b5504a1aa6f12``; the
+converter workbook SHA-256 is
+``511bec3d57f61f2273112fdbae66b373be372df12c3ae13146d8373d1ca840cf``.
+Generation is enabled only for this exact pair. Review checks the BP21 XML
+layout, converter table mappings, and embedded XSD. Any changed or unverified
+pair remains blocked.
+
+Tax officer workflow
+--------------------
+
+* In PPh 21 / BP21 Export, select an assigned employer, an active paying
+  company, and the first day of a tax month. Only confirmed non-permanent
+  snapshots with supported monthly or non-monthly PPh 21 results are eligible.
+  Monthly payments use BP21 code ``21-100-35``. Daily, weekly, unit, and job
+  completion payments use ``21-100-24`` or ``21-100-30`` based on the recorded
+  daily gross threshold. Unsupported identities, payment methods, periods,
+  source values, or employer/branch identifiers are blocked.
+* Enter one reference-document type, number, and date per XML row. These are
+  explicit operator inputs because the verified XML layout contains these
+  fields; the exporter does not infer a legal document obligation from the
+  schema. Review blocked rows and explicitly accept a partial export when
+  needed.
+* Generate and download the XML from BP21 Export Batches. Each immutable batch
+  retains its exact source snapshots, file checksum, template identity and
+  checksums, and generation user and time. A later confirmed snapshot can be
+  exported into a new batch without changing an earlier file.
+* Record Coretax import, issue or rejection outcomes manually. Enter the
+  document ID and any correction or cancellation reference on a new manual
+  outcome record. Coretax corrections and cancellations remain portal actions;
+  Odoo does not submit to Coretax or PJAP.

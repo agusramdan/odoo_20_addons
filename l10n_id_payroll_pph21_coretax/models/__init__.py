@@ -9,3 +9,8 @@ from . import l10n_id_bpa1_rule_mapping
 from . import l10n_id_bpa1_history
 from . import l10n_id_bpa1_batch
 from . import l10n_id_bpa1_outcome
+from . import l10n_id_bp21_history
+from . import l10n_id_bp21_batch
+from . import l10n_id_bp21_outcome
+from . import l10n_id_bp21_template
+from . import l10n_id_payroll_pph21_calculation_snapshot_bp21

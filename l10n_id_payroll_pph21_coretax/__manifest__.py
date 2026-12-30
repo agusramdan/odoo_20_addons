@@ -9,6 +9,7 @@
     "data": [
         "security/ir.access.csv",
         "views/bpmp_views.xml",
+        "views/bp21_views.xml",
         "views/bpa1_views.xml",
         "views/bpa1_template_views.xml",
     ],
