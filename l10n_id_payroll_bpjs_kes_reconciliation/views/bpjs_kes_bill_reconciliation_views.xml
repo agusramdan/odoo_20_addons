@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="bpjs_kes_bill_reconciliation_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.bpjs.kes.bill.reconciliation.list</field>
+        <field name="model">l10n.id.bpjs.kes.bill.reconciliation</field>
+        <field name="arch" type="xml">
+            <list delete="0" duplicate="0">
+                <field name="contribution_month"/>
+                <field name="employer_account"/>
+                <field name="company_ids" widget="many2many_tags" optional="hide"/>
+                <field name="bill_reference"/>
+                <field name="bill_amount"/>
+                <field name="expected_total"/>
+                <field name="variance_amount" decoration-danger="variance_amount != 0"/>
+                <field name="resolution_status" widget="badge"/>
+                <field name="payment_status" widget="badge"
+                       decoration-success="payment_status == 'paid'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="bpjs_kes_bill_reconciliation_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bpjs.kes.bill.reconciliation.form</field>
+        <field name="model">l10n.id.bpjs.kes.bill.reconciliation</field>
+        <field name="arch" type="xml">
+            <form delete="0" duplicate="0">
+                <header>
+                    <button name="action_record_payment" type="object" string="Record Manual Payment"
+                            class="btn-primary" invisible="payment_status == 'paid'"/>
+                    <field name="payment_status" widget="statusbar" statusbar_visible="unpaid,paid"/>
+                </header>
+                <sheet>
+                    <p class="text-muted">
+                        This record compares an agency bill with finalized BPJS Kesehatan results.
+                        Payment details are evidence of a manually completed payment;
+                        this form does not submit or execute payments.
+                    </p>
+                    <group>
+                        <group string="Verified Employer Account">
+                            <field name="employer_account" readonly="id"/>
+                            <field name="employer_account_verified"
+                                   string="Verified Against Agency Evidence" readonly="id"/>
+                            <field name="account_evidence" readonly="id"/>
+                            <field name="company_ids" widget="many2many_tags" readonly="id"/>
+                            <field name="contribution_month" readonly="id"/>
+                            <field name="currency_id" readonly="id"/>
+                            <field name="source_payslip_count" readonly="1"/>
+                        </group>
+                        <group string="Agency Bill">
+                            <field name="bill_reference"/>
+                            <field name="bill_date"/>
+                            <field name="bill_amount"/>
+                        </group>
+                    </group>
+                    <group string="Finalized BPJS Kesehatan Results">
+                        <field name="employee_amount" readonly="1"/>
+                        <field name="employer_amount" readonly="1"/>
+                        <field name="additional_family_amount" readonly="1"/>
+                        <field name="adjustment_amount" readonly="1"/>
+                        <field name="reversal_amount" readonly="1"/>
+                        <field name="expected_total" readonly="1"/>
+                        <field name="variance_amount" readonly="1"/>
+                    </group>
+                    <group string="Variance Review" invisible="variance_amount == 0">
+                        <field name="variance_reason" required="variance_amount != 0"/>
+                        <field name="resolution_status" required="variance_amount != 0"/>
+                        <field name="resolution_note" required="resolution_status == 'resolved'"/>
+                    </group>
+                    <group string="Manual Payment Evidence">
+                        <field name="payment_date"/>
+                        <field name="payment_channel"/>
+                        <field name="payment_reference"/>
+                        <field name="payment_receipt" filename="payment_receipt_filename"/>
+                        <field name="payment_receipt_filename" invisible="1"/>
+                    </group>
+                    <separator string="Audit History"/>
+                    <field name="history_ids" readonly="1" nolabel="1">
+                        <list create="0" edit="0" delete="0">
+                            <field name="create_date" string="Recorded At"/>
+                            <field name="create_uid" string="Recorded By"/>
+                            <field name="employer_account" optional="hide"/>
+                            <field name="employer_account_verified" optional="hide"/>
+                            <field name="account_evidence" optional="hide"/>
+                            <field name="company_ids" widget="many2many_tags" optional="hide"/>
+                            <field name="contribution_month" optional="hide"/>
+                            <field name="bill_reference"/>
+                            <field name="bill_amount"/>
+                            <field name="employee_amount" optional="hide"/>
+                            <field name="employer_amount" optional="hide"/>
+                            <field name="additional_family_amount" optional="hide"/>
+                            <field name="adjustment_amount" optional="hide"/>
+                            <field name="reversal_amount" optional="hide"/>
+                            <field name="expected_total"/>
+                            <field name="variance_amount"/>
+                            <field name="variance_reason" optional="hide"/>
+                            <field name="resolution_status"/>
+                            <field name="resolution_note" optional="hide"/>
+                            <field name="payment_status"/>
+                            <field name="payment_date"/>
+                            <field name="payment_channel" optional="hide"/>
+                            <field name="payment_reference"/>
+                            <field name="payment_receipt_filename" invisible="1"/>
+                            <field name="payment_receipt" filename="payment_receipt_filename" optional="hide"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="bpjs_kes_bill_reconciliation_view_search" model="ir.ui.view">
+        <field name="name">l10n.id.bpjs.kes.bill.reconciliation.search</field>
+        <field name="model">l10n.id.bpjs.kes.bill.reconciliation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employer_account"/>
+                <field name="contribution_month"/>
+                <field name="bill_reference"/>
+                <filter name="with_variance" string="Variance" domain="[('variance_amount', '!=', 0)]"/>
+                <filter name="open_variance" string="Unresolved Variance"
+                        domain="[('resolution_status', 'in', ['open', 'in_progress'])]"/>
+                <filter name="unpaid" string="Unpaid" domain="[('payment_status', '=', 'unpaid')]"/>
+                <group>
+                    <filter name="by_account" string="Employer Account"
+                            context="{'group_by': 'employer_account'}"/>
+                    <filter name="by_month" string="Contribution Month"
+                            context="{'group_by': 'contribution_month:month'}"/>
+                    <filter name="by_payment_status" string="Payment Status"
+                            context="{'group_by': 'payment_status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="bpjs_kes_bill_reconciliation_action" model="ir.actions.act_window">
+        <field name="name">BPJS Kesehatan Bill Reconciliation</field>
+        <field name="res_model">l10n.id.bpjs.kes.bill.reconciliation</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="bpjs_kes_bill_reconciliation_view_search"/>
+    </record>
+    <menuitem id="bpjs_kes_bill_reconciliation_menu"
+              parent="payroll.payroll_menu_root"
+              action="bpjs_kes_bill_reconciliation_action"
+              groups="group_bpjs_kes_bill_reconciliation_user"/>
+</odoo>

@@ -1,0 +1,5 @@
+id,name,model_id/id,group_id/id,operation,domain
+access_bpjs_kes_bill_reconciliation_user,BPJS bill reconciliation: user,model_l10n_id_bpjs_kes_bill_reconciliation,group_bpjs_kes_bill_reconciliation_user,cru,
+restriction_bpjs_kes_bill_reconciliation_company,BPJS bill reconciliation: allowed companies,model_l10n_id_bpjs_kes_bill_reconciliation,,crud,"[('company_ids', 'not any', [('id', 'not in', company_ids)])]"
+access_bpjs_kes_bill_reconciliation_history_user,BPJS bill reconciliation history: read,model_l10n_id_bpjs_kes_bill_reconciliation_history,group_bpjs_kes_bill_reconciliation_user,r,
+restriction_bpjs_kes_bill_reconciliation_history_company,BPJS bill reconciliation history: allowed companies,model_l10n_id_bpjs_kes_bill_reconciliation_history,,r,"[('company_ids', 'not any', [('id', 'not in', company_ids)])]"
