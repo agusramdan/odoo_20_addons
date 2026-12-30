@@ -14,3 +14,5 @@
 ## Comments
 
 Implemented in `l10n_id_payroll_bpjs_ket_group_report`, commit `8e2d52b`, merged into `20.0-statutory-integration` by `bf49a69`. Odoo 20/PostgreSQL 16 verification ran 4 addon tests with 0 failures or errors (6 total including 2 framework tests).
+
+Security review follow-up (2026-12-30): The report wizard's NPP and division related fields defaulted to sudo computation, allowing an unassigned statutory reporter to read the scope labels over RPC. Fixed in commit `76afac8` by setting `related_sudo=False` on both fields. The regression test confirms an unassigned reporter gets `AccessError`. Fresh Odoo 20/PostgreSQL 16 focused run: 1 T15 test passed, 0 failures, 0 errors (3 total including the two T12 tests).
