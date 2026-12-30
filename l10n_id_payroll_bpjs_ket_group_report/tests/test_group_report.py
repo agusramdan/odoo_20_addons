@@ -422,3 +422,31 @@ class TestBpjsKetGroupReport(BaseCommon):
 
         with self.assertRaises(AccessError):
             report.action_generate()
+
+    def test_unassigned_reporter_cannot_read_related_scope_details(self):
+        month = date(2026, 12, 1)
+        company = self._company("Ketenagakerjaan unassigned detail scope")
+        employer = self._verified_employer()
+        scope = self._verified_scope(employer, [company], "000706", "02")
+        unassigned = new_test_user(
+            self.env,
+            login=f"ket_detail_unassigned_{uuid4().hex}",
+            groups=(
+                "base.group_user,"
+                "l10n_id_payroll_statutory_reporting.group_statutory_reporting_user"
+            ),
+            company_id=company.id,
+            company_ids=[Command.set([company.id])],
+        )
+        self.env.invalidate_all()
+        report = self.env["l10n.id.bpjs.ket.group.report"].sudo().create({
+            "scope_id": scope.id,
+            "reporting_month": month,
+        }).with_user(unassigned)
+        self.env.invalidate_all()
+
+        with self.assertRaises(AccessError):
+            report.read([
+                "bpjs_ketenagakerjaan_npp",
+                "bpjs_ketenagakerjaan_division",
+            ])

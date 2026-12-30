@@ -4,6 +4,7 @@ from io import BytesIO
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from odoo import Command, api
 from lxml import etree
 
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -11,6 +12,7 @@ from odoo.tools import file_open
 from odoo.tools.binary import BinaryBytes
 
 from odoo.addons.l10n_id_payroll_pph21_coretax.models import l10n_id_bp21_template
+from odoo.addons.base.tests.common import new_test_user
 from odoo.addons.l10n_id_payroll_pph21.tests.test_nonpermanent_weekly_payments import (
     TestPph21NonpermanentWeeklyPayments,
 )
@@ -37,12 +39,16 @@ class TestBp21(TestPph21NonpermanentWeeklyPayments):
 
     def _confirm(
         self, payment_method="daily", gross=500_000, workdays=1,
-        tax_id_state="valid",
+        tax_id_state="valid", payment_date=None,
     ):
         case = self._make_case(
-            payment_method, workdays, gross, tax_id_state=tax_id_state
+            payment_method, workdays, gross,
+            tax_id_state=tax_id_state,
+            payment_date=payment_date,
         )
-        self.employer.mapping_ids.nitku = "0123456789012345000000"
+        self.employer.mapping_ids.filtered(
+            lambda mapping: mapping.company_id == self.env.company
+        ).nitku = "0123456789012345000000"
         payslip = case["payslip"]
         payslip.compute_sheet()
         payslip.action_payslip_done()
@@ -253,3 +259,106 @@ class TestBp21(TestPph21NonpermanentWeeklyPayments):
         self.assertNotEqual(batch, replacement)
         self.assertEqual(batch.file_checksum, original_checksum)
         self.assertEqual(batch.snapshot_ids, source)
+
+    def test_bp21_related_fields_do_not_use_sudo(self):
+        Line = self.env["l10n.id.bp21.export.line"]
+        for field_name in ("employee_id", "payment_method", "payment_date"):
+            self.assertFalse(Line._fields[field_name].related_sudo)
+
+    def test_export_line_cannot_attach_unreadable_snapshot(self):
+        eligible = self._confirm(payment_date=date(2026, 2, 5))
+        foreign_company = self.env["res.company"].sudo().create({
+            "name": "BP21 unrelated company",
+            "currency_id": self.env.ref("base.IDR").id,
+        })
+        linked_company_snapshot = self._confirm_for_company(
+            foreign_company,
+            payment_date=date(2026, 3, 5),
+            employer=self.employer,
+        )
+        unrelated_company = self.env["res.company"].sudo().create({
+            "name": "BP21 unrelated employer company",
+            "currency_id": self.env.ref("base.IDR").id,
+        })
+        unrelated = self._confirm_for_company(
+            unrelated_company, payment_date=date(2026, 4, 5)
+        )
+        officer = new_test_user(
+            self.env,
+            login=f"bp21_scope_officer_{eligible.id}",
+            groups="base.group_user,l10n_id_payroll_pph21.group_pph21_user",
+            company_id=eligible.paying_company_id.id,
+            company_ids=[Command.set([eligible.paying_company_id.id])],
+        )
+        self.employer.user_ids = [Command.link(officer.id)]
+        self.env.invalidate_all()
+        linked_snapshot = (
+            self.env["l10n.id.payroll.pph21.calculation.snapshot"]
+            .with_user(officer)
+            .with_context(allowed_company_ids=[eligible.paying_company_id.id])
+            .browse(linked_company_snapshot.id)
+        )
+        linked_values = linked_snapshot.read([
+            "employee_id", "payment_method", "payment_date",
+        ])[0]
+        self.assertEqual(
+            linked_values["employee_id"][0], linked_company_snapshot.employee_id.id
+        )
+        self.assertEqual(
+            linked_values["payment_method"], linked_company_snapshot.payment_method
+        )
+        self.assertEqual(
+            linked_values["payment_date"], linked_company_snapshot.payment_date
+        )
+        wizard = self._prepare(eligible)
+        line = wizard.line_ids.filtered(lambda row: row.snapshot_id == eligible)
+        outsider_snapshot = (
+            self.env["l10n.id.payroll.pph21.calculation.snapshot"]
+            .with_user(officer)
+            .with_context(allowed_company_ids=[eligible.paying_company_id.id])
+            .browse(unrelated.id)
+        )
+
+        with self.assertRaises(AccessError):
+            outsider_snapshot.read(["employee_id", "payment_method", "payment_date"])
+        with self.assertRaises(AccessError):
+            line.with_user(officer).create({
+                "wizard_id": wizard.id,
+                "snapshot_id": unrelated.id,
+            })
+        with self.assertRaises(AccessError):
+            line.with_user(officer).write({"snapshot_id": unrelated.id})
+
+    def _confirm_for_company(self, company, payment_date, employer=None):
+        original_env = self.env
+        original_employer = getattr(self, "employer", False)
+        try:
+            self.env = api.Environment(
+                original_env.cr,
+                original_env.uid,
+                {
+                    **original_env.context,
+                    "allowed_company_ids": [company.id],
+                },
+            )
+            self.employer = employer.with_env(self.env) if employer else self.env[
+                "l10n.id.payroll.pph21.employer"
+            ].create({
+                "name": "BP21 unrelated employer",
+                "npwp": "987654321098765",
+                "user_ids": [Command.set([self.env.user.id])],
+            })
+            self.employer.mapping_ids.create({
+                "employer_id": self.employer.id,
+                "company_id": company.id,
+                "date_start": date(2026, 1, 1),
+                "date_end": date(2026, 12, 31),
+                "nitku": "1234567890123456789012",
+            })
+            return self._confirm(payment_date=payment_date)
+        finally:
+            self.env = original_env
+            if original_employer:
+                self.employer = original_employer
+            elif hasattr(self, "employer"):
+                del self.employer

@@ -34,10 +34,14 @@ class BpjsKetGroupReport(models.TransientModel):
         default=lambda self: fields.Date.context_today(self).replace(day=1),
     )
     bpjs_ketenagakerjaan_npp = fields.Char(
-        related="scope_id.bpjs_ketenagakerjaan_npp", readonly=True
+        related="scope_id.bpjs_ketenagakerjaan_npp",
+        readonly=True,
+        related_sudo=False,
     )
     bpjs_ketenagakerjaan_division = fields.Char(
-        related="scope_id.bpjs_ketenagakerjaan_division", readonly=True
+        related="scope_id.bpjs_ketenagakerjaan_division",
+        readonly=True,
+        related_sudo=False,
     )
     report_line_ids = fields.One2many(
         "l10n.id.bpjs.ket.group.report.line", "wizard_id", readonly=True

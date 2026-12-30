@@ -1,7 +1,7 @@
 import hashlib
 
 from odoo import Command, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tools.binary import BinaryBytes
 
 from ..models.l10n_id_bp21_template import IDENTITY
@@ -193,11 +193,17 @@ class Bp21ExportLine(models.TransientModel):
         readonly=True,
         ondelete="cascade",
     )
-    employee_id = fields.Many2one(related="snapshot_id.employee_id", readonly=True)
-    payment_method = fields.Selection(
-        related="snapshot_id.payment_method", readonly=True
+    employee_id = fields.Many2one(
+        related="snapshot_id.employee_id", readonly=True,
+        related_sudo=False,
     )
-    payment_date = fields.Date(related="snapshot_id.payment_date", readonly=True)
+    payment_method = fields.Selection(
+        related="snapshot_id.payment_method", readonly=True, related_sudo=False
+    )
+    payment_date = fields.Date(
+        related="snapshot_id.payment_date", readonly=True,
+        related_sudo=False,
+    )
     document_type = fields.Selection([
         ("TaxInvoice", "Tax Invoice"),
         ("CommercialInvoice", "Commercial Invoice"),
@@ -219,3 +225,57 @@ class Bp21ExportLine(models.TransientModel):
             and (self.document_number or "").strip()
             and self.document_date
         )
+
+    @api.model
+    def _prepare_create_values(self, vals_list):
+        values = super()._prepare_create_values(vals_list)
+        eligible_by_wizard = {}
+        Wizard = self.env["l10n.id.bp21.export"]
+        for vals in values:
+            wizard_id = vals.get("wizard_id")
+            snapshot_id = vals.get("snapshot_id")
+            if not wizard_id or not snapshot_id:
+                raise AccessError(
+                    self.env._(
+                        "A BP21 row must belong to an export and source snapshot."
+                    )
+                )
+            if wizard_id not in eligible_by_wizard:
+                wizard = Wizard.browse(wizard_id)
+                wizard.check_access("read")
+                snapshots, _blocked = wizard._preflight()
+                eligible_by_wizard[wizard_id] = set(snapshots.ids)
+            if snapshot_id not in eligible_by_wizard[wizard_id]:
+                raise AccessError(
+                    self.env._(
+                        "Choose a snapshot eligible for this BP21 export."
+                    )
+                )
+        return values
+
+    def write(self, vals):
+        self.check_access("write")
+        if {"wizard_id", "snapshot_id"} & vals.keys():
+            Wizard = self.env["l10n.id.bp21.export"]
+            eligible_by_wizard = {}
+            for line in self:
+                wizard_id = vals.get("wizard_id", line.wizard_id.id)
+                snapshot_id = vals.get("snapshot_id", line.snapshot_id.id)
+                if not wizard_id or not snapshot_id:
+                    raise AccessError(
+                        self.env._(
+                            "A BP21 row must belong to an export and source snapshot."
+                        )
+                    )
+                if wizard_id not in eligible_by_wizard:
+                    wizard = Wizard.browse(wizard_id)
+                    wizard.check_access("read")
+                    snapshots, _blocked = wizard._preflight()
+                    eligible_by_wizard[wizard_id] = set(snapshots.ids)
+                if snapshot_id not in eligible_by_wizard[wizard_id]:
+                    raise AccessError(
+                        self.env._(
+                            "Choose a snapshot eligible for this BP21 export."
+                        )
+                    )
+        return super().write(vals)
