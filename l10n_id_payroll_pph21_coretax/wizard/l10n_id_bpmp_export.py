@@ -102,6 +102,7 @@ class BpmpExport(models.TransientModel):
             "template_id": release.id,
             "template_identity": IDENTITY,
             "template_checksum": release.checksum,
+            "converter_checksum": release.converter_checksum,
         })
         return {
             "type": "ir.actions.act_window",

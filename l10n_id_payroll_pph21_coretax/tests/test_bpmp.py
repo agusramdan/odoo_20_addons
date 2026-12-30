@@ -1,12 +1,16 @@
 import hashlib
+from base64 import b64encode
 from datetime import date
+from io import BytesIO
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from lxml import etree
 
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import Form
+from odoo.tools import file_open
 from odoo.tools.binary import BinaryBytes
 
 from odoo.addons.base.tests.common import new_test_user
@@ -36,6 +40,11 @@ fixture_layout = patch.dict(l10n_id_bpmp_template.VERIFIED_LAYOUTS, {
 
 
 class TestBpmp(TestPph21PermanentMonthlyTer):
+    def _artifact(self, name):
+        path = f"l10n_id_payroll_pph21_coretax/tests/data/{name}"
+        with file_open(path, "rb") as artifact:
+            return artifact.read()
+
     def _release(self, template=TEMPLATE, sample=SAMPLE):
         release = self._register(template, sample)
         release.action_review()
@@ -44,7 +53,7 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
     def _register(self, template=TEMPLATE, sample=SAMPLE):
         return self.env["l10n.id.bpmp.template"].create({
             "template_file": BinaryBytes(template),
-            "checksum": hashlib.sha256(TEMPLATE).hexdigest(),
+            "checksum": hashlib.sha256(template).hexdigest(),
             "converter_file": BinaryBytes(sample),
         })
 
@@ -64,6 +73,88 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
             "employer_id": self.employer.id,
             "tax_period": date(2026, 2, 1),
         })
+
+    def test_official_template_pair_generates_converter_schema_valid_xml(self):
+        template = self._artifact("bpmp-template.zip")
+        converter = self._artifact("bpmp-converter.xlsx")
+        release = self._release(template, converter)
+
+        self.assertTrue(release.officially_verified)
+        self.assertEqual(release.template_date, date(2024, 11, 7))
+        self.assertEqual(release.converter_date, date(2025, 4, 17))
+        self.assertEqual(
+            release.checksum,
+            "d4973f18262cef8a0548be1e9b6e7c05fa844ae18360a15c456bc95cd27cbfb3",
+        )
+        self.assertEqual(
+            release.converter_checksum,
+            "2170302c6a210a98ef5edacf32c803d3b4c413a8a18a8abcc0c338e6fdd52b09",
+        )
+
+        slip = self._confirm()
+        source = slip.l10n_id_pph21_snapshot_ids
+        self.employer = source.employer_id
+        with patch("socket.socket.connect", side_effect=AssertionError("Network call")):
+            action = self._prepare().action_generate()
+
+        batch = self.env["l10n.id.bpmp.batch"].browse(action["res_id"])
+        xml = batch.xml_file.content
+        document = etree.fromstring(xml, etree.XMLParser(no_network=True))
+        with ZipFile(BytesIO(converter)) as archive:
+            workbook_map = etree.fromstring(archive.read("xl/xmlMaps.xml"))
+        converter_xsd = workbook_map.find(
+            ".//{http://www.w3.org/2001/XMLSchema}schema"
+        )
+        schema = etree.XMLSchema(converter_xsd)
+
+        self.assertTrue(schema.validate(document), schema.error_log.last_error)
+        self.assertEqual(document.tag, "MmPayrollBulk")
+        self.assertEqual(document.findtext("TIN"), source.employer_npwp)
+        row = document.find("./ListOfMmPayroll/MmPayroll")
+        self.assertEqual(
+            tuple(field.tag for field in row),
+            (
+                "TaxPeriodMonth", "TaxPeriodYear", "CounterpartOpt",
+                "CounterpartPassport", "CounterpartTin", "StatusTaxExemption",
+                "Position", "TaxCertificate", "TaxObjectCode", "Gross", "Rate",
+                "IDPlaceOfBusinessActivity", "WithholdingDate",
+            ),
+        )
+        self.assertEqual(row.findtext("CounterpartTin"), source.tax_id_number)
+        self.assertEqual(row.findtext("Position"), "Sales & IT")
+        self.assertEqual(row.findtext("TaxObjectCode"), "21-100-01")
+        self.assertEqual(batch.template_checksum, release.checksum)
+        self.assertEqual(batch.converter_checksum, release.converter_checksum)
+        self.assertEqual(batch.template_identity, l10n_id_bpmp_template.IDENTITY)
+        self.assertEqual(batch.snapshot_ids, source)
+
+    def test_changed_official_converter_pair_cannot_be_reviewed(self):
+        template = self._artifact("bpmp-template.zip")
+        converter = self._artifact("bpmp-converter.xlsx") + b" "
+
+        with self.assertRaises(ValidationError):
+            self._release(template, converter)
+
+    def test_rpc_binary_uploads_are_hashed_from_decoded_artifact_bytes(self):
+        template = self._artifact("bpmp-template.zip")
+        converter = self._artifact("bpmp-converter.xlsx")
+        release = self.env["l10n.id.bpmp.template"].create({
+            "template_file": b64encode(template).decode("ascii"),
+            "checksum": "caller supplied checksum is ignored",
+            "converter_file": {
+                "content": b64encode(converter).decode("ascii"),
+                "filename": "bpmp-converter.xlsx",
+            },
+            "converter_checksum": "caller supplied checksum is ignored",
+        })
+
+        self.assertEqual(release.checksum, hashlib.sha256(template).hexdigest())
+        self.assertEqual(
+            release.converter_checksum,
+            hashlib.sha256(converter).hexdigest(),
+        )
+        release.action_review()
+        self.assertTrue(release.officially_verified)
 
     @fixture_layout
     def test_monthly_file_uses_confirmed_values_and_reviewed_layout(self):
@@ -93,6 +184,7 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
         self.assertEqual(batch.create_uid, self.env.user)
         self.assertTrue(batch.create_date)
 
+    @fixture_layout
     def test_only_reviewed_template_and_matching_control_row_are_accepted(self):
         for template, sample in [
             (TEMPLATE + b" ", SAMPLE),
@@ -120,10 +212,10 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
             release.write({"checksum": "invalid"})
 
     def test_review_alone_cannot_enable_an_unverified_layout(self):
-        release = self._release()
-        self.employer = self._confirm().l10n_id_pph21_snapshot_ids.employer_id
-        with self.assertRaisesRegex(UserError, "official"):
-            self._prepare().action_generate()
+        release = self._register()
+        with self.assertRaises(ValidationError):
+            release.action_review()
+        self.assertEqual(release.state, "draft")
         self.assertFalse(release.officially_verified)
 
     @fixture_layout
@@ -277,7 +369,7 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
             entry.read(["action_reference"])
 
     def test_preparation_form_warns_when_no_verified_template(self):
-        self._release()
+        self._register()
         self.employer = self._confirm().l10n_id_pph21_snapshot_ids.employer_id
         with Form(self.env["l10n.id.bpmp.export"]) as form:
             form.employer_id = self.employer
