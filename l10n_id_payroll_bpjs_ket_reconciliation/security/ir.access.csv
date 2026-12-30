@@ -1,0 +1,7 @@
+id,name,model_id/id,group_id/id,operation,domain
+access_bpjs_ket_bill_reconciliation_user,BPJS Ketenagakerjaan bill reconciliation,model_l10n_id_bpjs_ket_bill_reconciliation,group_bpjs_ket_bill_reconciliation_user,cru,
+restriction_bpjs_ket_bill_reconciliation_company,BPJS Ketenagakerjaan bill reconciliation company,model_l10n_id_bpjs_ket_bill_reconciliation,,crud,"[('company_id', 'in', company_ids)]"
+access_bpjs_ket_bill_reconciliation_line_user,BPJS Ketenagakerjaan reconciliation source,model_l10n_id_bpjs_ket_bill_reconciliation_line,group_bpjs_ket_bill_reconciliation_user,r,
+restriction_bpjs_ket_bill_reconciliation_line_company,BPJS Ketenagakerjaan reconciliation source company,model_l10n_id_bpjs_ket_bill_reconciliation_line,,crud,"[('company_id', 'in', company_ids)]"
+access_bpjs_ket_bill_reconciliation_history_user,BPJS Ketenagakerjaan reconciliation history,model_l10n_id_bpjs_ket_bill_reconciliation_history,group_bpjs_ket_bill_reconciliation_user,r,
+restriction_bpjs_ket_bill_reconciliation_history_company,BPJS Ketenagakerjaan reconciliation history company,model_l10n_id_bpjs_ket_bill_reconciliation_history,,crud,"[('company_id', 'in', company_ids)]"
