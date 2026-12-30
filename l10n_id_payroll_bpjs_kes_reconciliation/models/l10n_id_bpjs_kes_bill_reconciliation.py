@@ -234,10 +234,6 @@ class BpjsKesBillReconciliation(models.Model):
             values = dict(values)
             if values.get("employer_account"):
                 values["employer_account"] = values["employer_account"].strip()
-            if values.get("payment_status", "unpaid") != "unpaid":
-                raise ValidationError(
-                    self.env._("Record payment evidence before marking the bill paid.")
-                )
             if {
                 "employee_amount", "employer_amount", "additional_family_amount",
                 "adjustment_amount", "reversal_amount", "source_payslip_count",
@@ -249,6 +245,10 @@ class BpjsKesBillReconciliation(models.Model):
                 )
             prepared_values.append(values)
         drafts = [self.new(values) for values in prepared_values]
+        if any(draft.payment_status != "unpaid" for draft in drafts):
+            raise ValidationError(
+                self.env._("Record payment evidence before marking the bill paid.")
+            )
         if drafts:
             draft_records = self.browse()
             for draft in drafts:

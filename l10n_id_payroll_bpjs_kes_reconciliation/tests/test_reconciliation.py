@@ -377,6 +377,30 @@ class TestBpjsKesBillReconciliation(BaseCommon):
             reconciliation.payment_receipt_filename, "bpjs-december-receipt.pdf"
         )
 
+    def test_create_cannot_apply_paid_payment_status_from_context_defaults(self):
+        company, _ = self._confirmed_payslip("Context Payment Source")
+        model = self.env["l10n.id.bpjs.kes.bill.reconciliation"].with_context(
+            default_payment_status="paid",
+            default_payment_date=date(2026, 12, 12),
+            default_payment_channel="Bank transfer",
+            default_payment_reference="TRX-CONTEXT",
+            default_payment_receipt="UkVDRUlQVC1EQVRB",
+            default_payment_receipt_filename="context-receipt.pdf",
+        )
+        with self.assertRaises(ValidationError):
+            model.create(
+                {
+                    "employer_account": "JKN-ACCT-CONTEXT",
+                    "employer_account_verified": True,
+                    "account_evidence": "Verified against the December agency bill.",
+                    "company_ids": [Command.set([company.id])],
+                    "contribution_month": date(2026, 12, 1),
+                    "bill_reference": "TAG-DEC-CONTEXT",
+                    "bill_date": date(2026, 12, 10),
+                    "bill_amount": 400_000,
+                }
+            )
+
     def test_bill_and_payment_changes_create_immutable_user_time_history(self):
         company, _ = self._confirmed_payslip("Audit Source")
         reconciliation = self.env["l10n.id.bpjs.kes.bill.reconciliation"].create(
