@@ -4,9 +4,13 @@
 
 **Blocked by:** 13: Verified statutory employer mappings and access.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The report groups only verified source companies under the matching NPP and division; separate agency reporting units remain separate.
-- [ ] Each row retains source company and branch, employee, contribution period, and finalized source result.
-- [ ] Inaccessible or incomplete source scope is labeled partial, and the read-only report never adjusts finalized payroll.
-- [ ] Cross-company employee detail is limited to assigned statutory roles; ordinary payroll users retain their existing company-scoped access.
+- [x] The report groups only verified source companies under the matching NPP and division; separate agency reporting units remain separate.
+- [x] Each row retains source company and branch, employee, contribution period, and finalized source result.
+- [x] Inaccessible or incomplete source scope is labeled partial, and the read-only report never adjusts finalized payroll.
+- [x] Cross-company employee detail is limited to assigned statutory roles; ordinary payroll users retain their existing company-scoped access.
+
+## Comments
+
+Implemented in `l10n_id_payroll_bpjs_ket_group_report`, commit `8e2d52b`, merged into `20.0-statutory-integration` by `bf49a69`. Odoo 20/PostgreSQL 16 verification ran 4 addon tests with 0 failures or errors (6 total including 2 framework tests).
