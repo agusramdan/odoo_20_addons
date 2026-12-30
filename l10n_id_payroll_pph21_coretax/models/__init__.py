@@ -4,3 +4,8 @@ from . import l10n_id_bpmp_outcome
 from . import l10n_id_bpmp_template
 from . import l10n_id_payroll_pph21_calculation_snapshot
 from . import payroll_payslip
+from . import l10n_id_bpa1_template
+from . import l10n_id_bpa1_rule_mapping
+from . import l10n_id_bpa1_history
+from . import l10n_id_bpa1_batch
+from . import l10n_id_bpa1_outcome
