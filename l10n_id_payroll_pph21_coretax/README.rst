@@ -8,27 +8,29 @@ are manual actions in Coretax.
 Release status
 --------------
 
-**BPMP production XML generation remains blocked.** The
+**BPMP production XML generation is enabled for one verified official pair.** The
 `DJP catalog <https://pajak.go.id/id/kenali-coretax/spt-tahunan/template-xml>`_
 lists a BPMP template dated 7 November 2024 and a converter dated 17 April
-2025. The official BPMP files were unavailable for verification. The test
-fixture uses invented XML names and provides no evidence of DJP compatibility.
+2025. This release pins the template ZIP SHA-256
+``d4973f18262cef8a0548be1e9b6e7c05fa844ae18360a15c456bc95cd27cbfb3`` and
+converter workbook SHA-256
+``2170302c6a210a98ef5edacf32c803d3b4c413a8a18a8abcc0c338e6fdd52b09``.
+Generation is enabled only for this exact pair.
 
-A system administrator can register the template XML, its independently
-checked SHA-256 and a one-row XML export made with fictitious data in the
-current converter under Settings / BPMP Template Reviews. The latest
-registration supersedes older registrations even while awaiting review.
-Record Layout Review checks structure and records the reviewer and time.
-This action cannot establish official compatibility.
+A system administrator registers the official template ZIP and converter
+workbook under Settings / BPMP Template Reviews. Odoo computes and displays
+both checksums. The latest registration supersedes older registrations even
+while awaiting review. Record Layout Review checks the template row order,
+all converter workbook XML paths, and the embedded XSD sequence against the
+pinned release, then records the reviewer and time. A changed or unsupported
+pair cannot be reviewed for production.
 
-Before enabling a release, maintainers must obtain both official artifacts,
-verify the catalog dates and files, and compare the converter output with
-the template. Review the XML structure, field order, constants, optional
-elements, precision, withholding date and encoding against the official
-examples. Update the parser and renderer as required. Pin the SHA-256 of
-the exact template and the reviewed reference XML with their column mapping
-in VERIFIED_LAYOUTS. Include a regression test against that reviewed layout.
-Never use the synthetic test pair as release data.
+The template sample includes a ``TaxCertificate`` value ``ETC``, while the
+converter XSD enumerates ``ECT``. This workflow supports ordinary monthly
+records only and writes ``N/A`` for that field. Every generated BPMP XML file
+is validated against the converter XSD before the immutable batch is created.
+Do not expand certificate support until the official value and converter
+validation behavior are reviewed.
 
 Tax officer workflow
 --------------------
@@ -42,9 +44,11 @@ Tax officer workflow
   captured from the contract job at confirmation. Older snapshots without
   this value remain blocked. Use the payroll correction workflow for
   incorrect inputs. A confirmed replacement requires a new batch.
-* Once an official layout is available, explicitly accept any partial batch,
-  generate the XML and download it from BPMP Company Batches. Verify the
-  file and handle the import and issuance separately in Coretax.
+* Explicitly accept any partial batch, generate the XML and download it from
+  BPMP Company Batches. Each batch retains the exact source snapshots, file
+  checksum, template identity, template and converter checksums, and
+  generation user and time. Verify the file and handle import and issuance
+  separately in Coretax.
 * Use Record Manual Coretax Outcome to append the import or rejection result.
   For issuance, correction or cancellation, select the exported snapshot and
   enter the document ID. Record the correction or cancellation reference

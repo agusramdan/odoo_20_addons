@@ -22,6 +22,7 @@ class BpmpBatch(models.Model):
                                   ondelete="restrict")
     template_identity = fields.Char(required=True)
     template_checksum = fields.Char(string="Template SHA-256", required=True)
+    converter_checksum = fields.Char(string="Converter SHA-256", required=True)
     blocked_rows = fields.Text()
     is_partial = fields.Boolean()
     outcome_ids = fields.One2many("l10n.id.bpmp.outcome", "batch_id")
