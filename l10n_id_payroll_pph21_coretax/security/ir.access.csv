@@ -7,3 +7,16 @@ bpmp_batch_user,BPMP batch,model_l10n_id_bpmp_batch,l10n_id_payroll_pph21.group_
 bpmp_batch_scope,BPMP batch scope,model_l10n_id_bpmp_batch,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
 bpmp_outcome_user,BPMP manual history,model_l10n_id_bpmp_outcome,l10n_id_payroll_pph21.group_pph21_user,cr,
 bpmp_outcome_scope,BPMP history scope,model_l10n_id_bpmp_outcome,,crud,"[('batch_id.company_id','in',company_ids),('batch_id.employer_id.user_ids','in',[user.id])]"
+bpa1_template_admin,BPA1 template review,model_l10n_id_bpa1_template,base.group_system,cru,
+bpa1_template_read,BPA1 template,model_l10n_id_bpa1_template,l10n_id_payroll_pph21.group_pph21_user,r,
+bpa1_rule_mapping_admin,BPA1 rule mapping administration,model_l10n_id_bpa1_rule_mapping,base.group_system,cru,
+bpa1_rule_mapping_read,BPA1 rule mappings,model_l10n_id_bpa1_rule_mapping,l10n_id_payroll_pph21.group_pph21_user,r,
+bpa1_batch_user,BPA1 batch,model_l10n_id_bpa1_batch,l10n_id_payroll_pph21.group_pph21_user,r,
+bpa1_batch_scope,BPA1 batch scope,model_l10n_id_bpa1_batch,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
+bpa1_batch_line_user,BPA1 frozen source lines,model_l10n_id_bpa1_batch_line,l10n_id_payroll_pph21.group_pph21_user,r,
+bpa1_batch_line_scope,BPA1 source line scope,model_l10n_id_bpa1_batch_line,,crud,"[('batch_id.company_id','in',company_ids),('batch_id.employer_id.user_ids','in',[user.id])]"
+bpa1_outcome_user,BPA1 manual history,model_l10n_id_bpa1_outcome,l10n_id_payroll_pph21.group_pph21_user,cr,
+bpa1_outcome_scope,BPA1 history scope,model_l10n_id_bpa1_outcome,,crud,"[('batch_id.company_id','in',company_ids),('batch_id.employer_id.user_ids','in',[user.id])]"
+bpa1_export_user,BPA1 export preparation,model_l10n_id_bpa1_export,l10n_id_payroll_pph21.group_pph21_user,crud,
+bpa1_rule_mapping_user,BPA1 mapping management,model_l10n_id_bpa1_rule_mapping,l10n_id_payroll_pph21.group_pph21_user,crud,
+bpa1_rule_mapping_scope,BPA1 mapping company scope,model_l10n_id_bpa1_rule_mapping,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
