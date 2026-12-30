@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="privilege_bpjs_ket_operations" model="res.groups.privilege">
+        <field name="name">BPJS Ketenagakerjaan Operations</field>
+        <field name="category_id" ref="payroll.module_category_payroll"/>
+    </record>
+    <record id="group_bpjs_ket_admin" model="res.groups">
+        <field name="name">BPJS Ketenagakerjaan Administrator</field>
+        <field name="privilege_id" ref="privilege_bpjs_ket_operations"/>
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
+    </record>
+</odoo>
