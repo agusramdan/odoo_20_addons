@@ -2,7 +2,7 @@
 
 **What to build:** An accountant can install Indonesian payroll accounting integrations through l10n_id_payroll_account, while companies that only run payroll can use l10n_id_payroll without accounting dependencies.
 
-**Blocked by:** 06: Keep BPJS Kesehatan workflows in the payroll addon
+**Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
 

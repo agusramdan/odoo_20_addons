@@ -2,7 +2,7 @@
 
 **What to build:** A company can continue to calculate and review BPJS Ketenagakerjaan payroll, track manual agency operations, and reconcile bills after the capabilities move into l10n_id_payroll.
 
-**Blocked by:** 06: Keep BPJS Kesehatan workflows in the payroll addon
+**Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
 
