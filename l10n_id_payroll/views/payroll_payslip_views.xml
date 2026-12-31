@@ -22,6 +22,12 @@
             </header>
             <field name="date_to" position="after">
                 <field
+                    name="l10n_id_wage_basis"
+                    readonly="1"
+                    invisible="l10n_id_wage_basis != 'daily'"
+                    groups="payroll.group_payroll_user"
+                />
+                <field
                     name="l10n_id_pph21_payment_date"
                     readonly="state != 'draft'"
                     groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"

@@ -155,7 +155,15 @@ class TestMonthlySalaryStructure(BaseCommon):
         self.assertEqual(rule.code, "BASIC_WAGE")
         self.assertEqual(
             rule.amount_python_compute,
-            "result = contract.wage\nresult_rate = PRORATION",
+            (
+                "if contract.l10n_id_wage_basis == 'daily':\n"
+                "    result = contract.l10n_id_daily_wage\n"
+                "    result_qty = worked_days.WORK100 and "
+                "worked_days.WORK100.number_of_days or 0\n"
+                "else:\n"
+                "    result = contract.wage\n"
+                "    result_rate = PRORATION"
+            ),
         )
         self.assertEqual(proration_rule.company_id, company)
         self.assertFalse(proration_rule.appears_on_payslip)
