@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="l10n_id_bpjs_kes_reconciliation_wizard_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bpjs.kes.reconciliation.wizard.form</field>
+        <field name="model">l10n.id.bpjs.kes.reconciliation.wizard</field>
+        <field name="arch" type="xml">
+            <form string="BPJS Kesehatan Reconciliation Summary">
+                <group>
+                    <field name="allowed_company_ids" invisible="True"/>
+                    <field name="company_id" domain="[('id', 'in', allowed_company_ids)]"/>
+                    <field name="reporting_month"/>
+                </group>
+                <footer>
+                    <button name="action_print" type="object" string="Print Summary" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="l10n_id_bpjs_kes_reconciliation_wizard_action" model="ir.actions.act_window">
+        <field name="name">BPJS Kesehatan Reconciliation Summary</field>
+        <field name="res_model">l10n.id.bpjs.kes.reconciliation.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="l10n_id_bpjs_kes_reconciliation_wizard_view_form"/>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="l10n_id_bpjs_kes_reconciliation_wizard_menu"
+              name="BPJS Kesehatan Reconciliation"
+              parent="payroll.payroll_menu_root"
+              action="l10n_id_bpjs_kes_reconciliation_wizard_action"
+              groups="payroll.group_payroll_user,payroll.group_payroll_manager"/>
+    <record id="payroll_payslip_view_form_bpjs_reporting_month" model="ir.ui.view">
+        <field name="name">payroll.payslip.form.inherit.bpjs.reporting.month</field>
+        <field name="model">payroll.payslip</field>
+        <field name="inherit_id" ref="payroll.hr_payslip_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='bpjs_adjustments']//group" position="inside">
+                <field name="l10n_id_bpjs_kes_reporting_month"
+                       help="Month when this BPJS transaction is included in the reconciliation summary."/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

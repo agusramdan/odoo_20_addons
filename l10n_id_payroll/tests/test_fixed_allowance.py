@@ -16,7 +16,7 @@ class TestFixedAllowance(BaseCommon):
 
     def test_salary_rule_uses_full_monthly_entitlements(self):
         idr = self.env.ref("base.IDR")
-        idr.active = True
+        idr.sudo().active = True
         company = self.env["res.company"].create(
             {"name": "Rupiah Company", "currency_id": idr.id}
         )

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="payroll_payslip_view_form_bpjs_review" model="ir.ui.view">
+        <field name="name">payroll.payslip.bpjs.review.form</field>
+        <field name="model">payroll.payslip</field>
+        <field name="inherit_id" ref="payroll.hr_payslip_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button
+                    name="action_l10n_id_bpjs_kes_reopen"
+                    string="Reopen for BPJS Recalculation"
+                    type="object"
+                    groups="payroll.group_payroll_manager"
+                    invisible="state != 'done'"
+                />
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page name="bpjs_reviews" string="BPJS Reviews" groups="payroll.group_payroll_user,hr.group_hr_user">
+                    <group>
+                        <field name="l10n_id_bpjs_kes_month_review_ids" readonly="1">
+                            <list create="0" delete="0" edit="0">
+                                <field name="contribution_month"/>
+                                <field name="wage_version_id"/>
+                                <field name="floor_version_id"/>
+                                <field name="eligible_wage"/>
+                                <field name="reason"/>
+                                <field name="reviewed_by_id"/>
+                                <field name="reviewed_at"/>
+                            </list>
+                        </field>
+                    </group>
+                    <group groups="payroll.group_payroll_manager">
+                        <field name="l10n_id_bpjs_kes_parameter_review_ids" readonly="state != 'draft'">
+                            <list create="1" delete="0" edit="0">
+                                <field name="parameter_id"/>
+                                <field name="floor_version_id"/>
+                                <field name="floor_policy_id"/>
+                                <field name="minimum_wage_id" optional="hide"/>
+                                <field name="employee_rate"/>
+                                <field name="employer_rate"/>
+                                <field name="wage_ceiling"/>
+                                <field name="floor_amount"/>
+                                <field name="reason"/>
+                                <field name="reviewed_by_id"/>
+                                <field name="reviewed_at"/>
+                            </list>
+                            <form string="BPJS Contribution Parameter Review">
+                                <group>
+                                    <field name="month_review_id" domain="[('employee_id', '=', parent.employee_id), ('company_id', '=', parent.company_id), ('contribution_month', '=', parent.date_from)]"/>
+                                    <field name="parameter_id"/>
+                                    <field name="floor_version_id" domain="[('employee_id', '=', parent.employee_id)]"/>
+                                    <field name="floor_policy_id" domain="[('company_id', '=', parent.company_id)]"/>
+                                    <field name="minimum_wage_id" domain="[('company_id', '=', parent.company_id), ('work_location_id', '=', floor_version_id.work_location_id)]"/>
+                                    <field name="employee_rate" readonly="1"/>
+                                    <field name="employer_rate" readonly="1"/>
+                                    <field name="additional_family_rate" readonly="1"/>
+                                    <field name="wage_ceiling" readonly="1"/>
+                                    <field name="floor_amount" readonly="1"/>
+                                    <field name="reason"/>
+                                    <field name="reviewed_by_id" readonly="1"/>
+                                    <field name="reviewed_at" readonly="1"/>
+                                </group>
+                            </form>
+                        </field>
+                    </group>
+                    <group groups="payroll.group_payroll_user">
+                        <separator string="Calculation History"/>
+                        <field name="l10n_id_bpjs_kes_snapshot_ids" readonly="1">
+                            <list create="0" edit="0" delete="0">
+                                <field name="contribution_month"/>
+                                <field name="wage_version_id"/>
+                                <field name="floor_version_id"/>
+                                <field name="parameter_id"/>
+                                <field name="floor_policy_id"/>
+                                <field name="eligible_wage"/>
+                                <field name="floor_amount"/>
+                                <field name="contribution_base"/>
+                                <field name="employee_rate"/>
+                                <field name="employer_rate"/>
+                                <field name="employee_amount"/>
+                                <field name="employer_amount"/>
+                                <field name="calculated_at"/>
+                                <field name="created_by_id"/>
+                            </list>
+                        </field>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
