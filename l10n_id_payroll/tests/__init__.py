@@ -48,3 +48,4 @@ from . import test_hourly_wage_basis
 from . import test_unit_result_wage_basis
 from . import test_bukan_pegawai_service_payment
 from . import test_activity_participant_payment
+from . import test_pph21_pension_payment

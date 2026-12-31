@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pph21_pension_profile_list" model="ir.ui.view">
+        <field name="name">pph21.pension.profile.list</field>
+        <field name="model">l10n.id.payroll.pph21.pension.profile</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="partner_id" />
+                <field name="employer_id" />
+                <field name="pension_provider_name" />
+                <field name="pension_provider_reference" />
+                <field name="tax_year" />
+                <field name="ptkp_code" />
+                <field name="tax_id_state" />
+            </list>
+        </field>
+    </record>
+
+    <record id="pph21_pension_profile_form" model="ir.ui.view">
+        <field name="name">pph21.pension.profile.form</field>
+        <field name="model">l10n.id.payroll.pph21.pension.profile</field>
+        <field name="arch" type="xml">
+            <form string="PPh 21 Pension Tax Profile">
+                <sheet>
+                    <group>
+                        <group string="Payee and Payer">
+                            <field name="partner_id" />
+                            <field name="employer_id" />
+                            <field name="tax_year" />
+                            <field name="pension_provider_name" />
+                            <field name="pension_provider_reference" />
+                            <field name="pension_provider_npwp" />
+                            <field name="pension_provider_source" />
+                        </group>
+                        <group string="Pension and Tax Periods">
+                            <field name="pension_period_start_date" />
+                            <field name="pension_period_end_date" />
+                            <field name="tax_subject_start_date" />
+                            <field name="tax_subject_end_date" />
+                        </group>
+                    </group>
+                    <group>
+                        <group string="PTKP Review">
+                            <field name="ptkp_code" />
+                            <field name="ptkp_review_state" />
+                            <field name="ptkp_source" />
+                        </group>
+                        <group string="Recipient Tax ID">
+                            <field name="tax_id_state" />
+                            <field name="tax_id_type" />
+                            <field name="tax_id_number" />
+                            <field name="tax_id_source" />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="pph21_pension_profile_action" model="ir.actions.act_window">
+        <field name="name">Pension Tax Profiles</field>
+        <field name="res_model">l10n.id.payroll.pph21.pension.profile</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="pph21_pension_payment_list" model="ir.ui.view">
+        <field name="name">pph21.pension.payment.list</field>
+        <field name="model">l10n.id.payroll.pph21.pension.payment</field>
+        <field name="arch" type="xml">
+            <list decoration-success="state == 'confirmed'" decoration-warning="state == 'draft'">
+                <field name="payment_reference" />
+                <field name="payment_date" />
+                <field name="partner_id" />
+                <field name="payment_type" />
+                <field name="pension_provider_name_snapshot" invisible="state == 'draft'" />
+                <field name="company_id" />
+                <field name="gross_amount" />
+                <field name="withholding_amount" />
+                <field name="state" />
+            </list>
+        </field>
+    </record>
+
+    <record id="pph21_pension_payment_form" model="ir.ui.view">
+        <field name="name">pph21.pension.payment.form</field>
+        <field name="model">l10n.id.payroll.pph21.pension.payment</field>
+        <field name="arch" type="xml">
+            <form string="PPh 21 Pension Payment">
+                <header>
+                    <button
+                        name="action_calculate"
+                        type="object"
+                        string="Calculate"
+                        class="oe_highlight"
+                        invisible="state == 'confirmed'"
+                        groups="l10n_id_payroll.group_pph21_user"
+                    />
+                    <button
+                        name="action_confirm"
+                        type="object"
+                        string="Confirm"
+                        class="oe_highlight"
+                        invisible="state != 'calculated'"
+                        groups="l10n_id_payroll.group_pph21_user"
+                    />
+                    <field name="state" widget="statusbar" statusbar_visible="draft,calculated,confirmed" />
+                </header>
+                <sheet>
+                    <group>
+                        <group string="Payment">
+                            <field name="payment_reference" readonly="state == 'confirmed'" />
+                            <field name="payment_type" readonly="state == 'confirmed'" />
+                            <field
+                                name="classification_id"
+                                domain="[('company_id', '=', company_id), ('tax_year', '=', tax_year)]"
+                                options="{'no_create': True}"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field
+                                name="profile_id"
+                                domain="[('partner_id', '=', partner_id), ('employer_id', '=', employer_id), ('tax_year', '=', tax_year)]"
+                                options="{'no_create': True}"
+                                invisible="payment_type != 'periodic_pension'"
+                                required="payment_type == 'periodic_pension'"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field
+                                name="employee_id"
+                                domain="[('work_contact_id', '=', partner_id), ('company_id', '=', company_id)]"
+                                options="{'no_create': True}"
+                                invisible="payment_type != 'partial_withdrawal'"
+                                required="payment_type == 'partial_withdrawal'"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field name="partner_id" readonly="1" />
+                            <field name="company_id" readonly="state == 'confirmed'" />
+                            <field name="payment_date" readonly="state == 'confirmed'" />
+                            <field name="tax_period" readonly="1" />
+                            <field name="tax_year" readonly="1" />
+                            <field name="is_final_period" readonly="1" invisible="payment_type != 'periodic_pension'" />
+                            <field name="gross_amount" readonly="state == 'confirmed'" />
+                            <field name="source_evidence" readonly="state == 'confirmed'" />
+                        </group>
+                        <group
+                            string="Current Employee Withdrawal Evidence"
+                            invisible="payment_type != 'partial_withdrawal'"
+                        >
+                            <field name="withdrawal_program_name" readonly="state == 'confirmed'" />
+                            <field name="withdrawal_source_evidence" readonly="state == 'confirmed'" />
+                            <field name="current_employment_evidence" readonly="state == 'confirmed'" />
+                        </group>
+                    </group>
+                    <group
+                        string="Mandatory Religious Contribution Evidence"
+                        invisible="payment_type != 'periodic_pension'"
+                    >
+                        <group>
+                            <field name="religious_contribution_claimed" readonly="state == 'confirmed'" />
+                            <field name="religious_contribution_amount" readonly="state == 'confirmed'" />
+                            <field name="religious_contribution_paid_through_payer" readonly="state == 'confirmed'" />
+                            <field name="religious_contribution_payment_evidence" readonly="state == 'confirmed'" />
+                            <field name="religious_contribution_obligation_amount" readonly="state == 'confirmed'" />
+                            <field name="religious_contribution_obligation_evidence" readonly="state == 'confirmed'" />
+                        </group>
+                        <group>
+                            <field name="religious_contribution_recipient_name" readonly="state == 'confirmed'" />
+                            <field name="religious_contribution_recipient_npwp" readonly="state == 'confirmed'" />
+                            <field name="religious_contribution_recipient_authorized" readonly="state == 'confirmed'" />
+                            <field name="religious_contribution_recipient_authorization_evidence" readonly="state == 'confirmed'" />
+                            <field name="religious_contribution_no_fiscal_loss_reviewed" readonly="state == 'confirmed'" />
+                            <field name="religious_contribution_no_fiscal_loss_evidence" readonly="state == 'confirmed'" />
+                        </group>
+                    </group>
+                    <group string="Withholding Result" invisible="state == 'draft'">
+                        <group>
+                            <field name="calculation_method" readonly="1" />
+                            <field name="ter_category" readonly="1" />
+                            <field name="ter_rate_percent" readonly="1" />
+                            <field name="taxable_gross" readonly="1" />
+                            <field name="taxable_base" readonly="1" />
+                            <field name="pension_cost_amount" readonly="1" />
+                            <field name="religious_contribution_claimed_amount" readonly="1" />
+                            <field name="religious_contribution_eligible_amount" readonly="1" />
+                            <field name="religious_contribution_deductible_amount" readonly="1" />
+                            <field name="annual_taxable_gross" readonly="1" />
+                            <field name="annual_permitted_deduction" readonly="1" />
+                            <field name="annual_net_income" readonly="1" />
+                            <field name="annualized_net_income" readonly="1" />
+                            <field name="taxable_amount" readonly="1" />
+                            <field name="ptkp_code_snapshot" readonly="1" />
+                            <field name="ptkp_amount_snapshot" readonly="1" />
+                        </group>
+                        <group>
+                            <field name="tax_subject_months" readonly="1" />
+                            <field name="prior_withholding_amount" readonly="1" />
+                            <field name="tax_id_multiplier" readonly="1" />
+                            <field name="tax_amount_before_multiplier" readonly="1" />
+                            <field name="withholding_amount" readonly="1" />
+                            <field name="result_amount" readonly="1" />
+                            <field name="statutory_version_id" readonly="1" />
+                            <field name="statutory_version_code" readonly="1" />
+                            <field name="legal_basis_snapshot" readonly="1" />
+                            <field name="employer_mapping_id" readonly="1" />
+                            <field name="employer_npwp_snapshot" readonly="1" />
+                            <field name="nitku_snapshot" readonly="1" />
+                            <field name="calculated_by_id" readonly="1" />
+                            <field name="calculated_at" readonly="1" />
+                            <field name="confirmed_by_id" readonly="1" />
+                            <field name="confirmed_at" readonly="1" />
+                        </group>
+                    </group>
+                    <group string="Classification and Tax ID at Calculation" invisible="state == 'draft'">
+                        <group>
+                            <field name="recipient_category_snapshot" readonly="1" />
+                            <field name="residency_scope_snapshot" readonly="1" />
+                            <field name="payment_pattern_snapshot" readonly="1" />
+                            <field name="tax_id_state_snapshot" readonly="1" />
+                            <field name="tax_id_type_snapshot" readonly="1" />
+                            <field name="tax_id_number_snapshot" readonly="1" />
+                            <field name="ptkp_review_state_snapshot" readonly="1" />
+                            <field name="ptkp_source_snapshot" readonly="1" />
+                        </group>
+                        <group>
+                            <field name="residency_source_snapshot" readonly="1" />
+                            <field name="recipient_category_source_snapshot" readonly="1" />
+                            <field name="payment_pattern_source_snapshot" readonly="1" />
+                            <field name="tax_id_source_snapshot" readonly="1" />
+                        </group>
+                    </group>
+                    <group string="Payment and Provider Inputs at Calculation" invisible="state == 'draft'">
+                        <group>
+                            <field name="payment_type_snapshot" readonly="1" />
+                            <field name="payment_reference_snapshot" readonly="1" />
+                            <field name="payment_date_snapshot" readonly="1" />
+                            <field name="gross_amount_snapshot" readonly="1" />
+                            <field name="source_evidence_snapshot" readonly="1" />
+                            <field name="pension_provider_name_snapshot" readonly="1" />
+                            <field name="pension_provider_reference_snapshot" readonly="1" />
+                            <field name="pension_provider_npwp_snapshot" readonly="1" />
+                            <field name="pension_provider_source_snapshot" readonly="1" />
+                        </group>
+                        <group>
+                            <field name="pension_period_start_date_snapshot" readonly="1" />
+                            <field name="pension_period_end_date_snapshot" readonly="1" />
+                            <field name="tax_subject_start_date_snapshot" readonly="1" />
+                            <field name="tax_subject_end_date_snapshot" readonly="1" />
+                            <field name="employee_id_snapshot" readonly="1" />
+                            <field name="withdrawal_program_name_snapshot" readonly="1" />
+                            <field name="withdrawal_source_evidence_snapshot" readonly="1" />
+                            <field name="current_employment_evidence_snapshot" readonly="1" />
+                        </group>
+                    </group>
+                    <group
+                        string="Mandatory Contribution Evidence at Calculation"
+                        invisible="state == 'draft' or payment_type != 'periodic_pension'"
+                    >
+                        <group>
+                            <field name="religious_contribution_claimed_snapshot" readonly="1" />
+                            <field name="religious_contribution_amount_snapshot" readonly="1" />
+                            <field name="religious_contribution_paid_through_payer_snapshot" readonly="1" />
+                            <field name="religious_contribution_payment_evidence_snapshot" readonly="1" />
+                            <field name="religious_contribution_obligation_amount_snapshot" readonly="1" />
+                            <field name="religious_contribution_obligation_evidence_snapshot" readonly="1" />
+                        </group>
+                        <group>
+                            <field name="religious_contribution_recipient_name_snapshot" readonly="1" />
+                            <field name="religious_contribution_recipient_npwp_snapshot" readonly="1" />
+                            <field name="religious_contribution_recipient_authorized_snapshot" readonly="1" />
+                            <field name="religious_contribution_recipient_authorization_evidence_snapshot" readonly="1" />
+                            <field name="religious_contribution_no_fiscal_loss_reviewed_snapshot" readonly="1" />
+                            <field name="religious_contribution_no_fiscal_loss_evidence_snapshot" readonly="1" />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="pph21_pension_payment_action" model="ir.actions.act_window">
+        <field name="name">Pension Payments</field>
+        <field name="res_model">l10n.id.payroll.pph21.pension.payment</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem
+        id="pph21_pension_profile_menu"
+        name="Pension Tax Profiles"
+        parent="payroll.payroll_menu_root"
+        action="pph21_pension_profile_action"
+        groups="l10n_id_payroll.group_pph21_user"
+        sequence="66"
+    />
+    <menuitem
+        id="pph21_pension_payment_menu"
+        name="Pension Payments"
+        parent="payroll.payroll_menu_root"
+        action="pph21_pension_payment_action"
+        groups="l10n_id_payroll.group_pph21_user"
+        sequence="67"
+    />
+</odoo>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="rule_pph21_pension_payment_company" model="ir.access">
+        <field name="name">Pension PPh 21 payments: available employer</field>
+        <field name="model_id" ref="model_l10n_id_payroll_pph21_pension_payment" />
+        <field name="operation">crud</field>
+        <field name="domain">
+            [('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]
+        </field>
+    </record>
+</odoo>
