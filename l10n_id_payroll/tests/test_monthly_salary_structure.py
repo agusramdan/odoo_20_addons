@@ -32,6 +32,10 @@ class TestMonthlySalaryStructure(BaseCommon):
             ("company_id", "=", company.id),
             ("code", "=", "FIXED_ALLOWANCES"),
         ]
+        proration_rule_domain = [
+            ("company_id", "=", company.id),
+            ("code", "=", "PRORATION"),
+        ]
         category_domain = [
             ("company_id", "=", company.id),
             ("code", "=", "BASIC_WAGE"),
@@ -43,6 +47,7 @@ class TestMonthlySalaryStructure(BaseCommon):
         structure_count = Structure.search_count(structure_domain)
         rule_count = Rule.search_count(rule_domain)
         allowance_rule_count = Rule.search_count(allowance_rule_domain)
+        proration_rule_count = Rule.search_count(proration_rule_domain)
         category_count = Category.search_count(category_domain)
         allowance_category_count = Category.search_count(allowance_category_domain)
 
@@ -60,6 +65,9 @@ class TestMonthlySalaryStructure(BaseCommon):
         allowance_rule = structure.rule_ids.filtered(
             lambda salary_rule: salary_rule.code == "FIXED_ALLOWANCES"
         )
+        proration_rule = structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "PRORATION"
+        )
         deduction_rule = structure.rule_ids.filtered(
             lambda salary_rule: salary_rule.code == "EMPLOYEE_DEDUCTION"
         )
@@ -71,6 +79,8 @@ class TestMonthlySalaryStructure(BaseCommon):
         category.name = "Company Wage Category"
         allowance_rule.name = "Company Allowance Results"
         allowance_rule.amount_python_compute = "result = 1\nresult_rate = 75"
+        proration_rule.name = "Company Proration"
+        proration_rule.amount_python_compute = "result = 80"
         deduction_rule.name = "Company Authorized Deduction"
         deduction_rule.amount_python_compute = (
             "result = inputs.EMPLOYEE_DEDUCTION.amount * 2"
@@ -83,6 +93,9 @@ class TestMonthlySalaryStructure(BaseCommon):
         self.assertEqual(Rule.search_count(rule_domain), rule_count + 1)
         self.assertEqual(
             Rule.search_count(allowance_rule_domain), allowance_rule_count + 1
+        )
+        self.assertEqual(
+            Rule.search_count(proration_rule_domain), proration_rule_count + 1
         )
         self.assertEqual(Category.search_count(category_domain), category_count + 1)
         self.assertEqual(
@@ -97,6 +110,8 @@ class TestMonthlySalaryStructure(BaseCommon):
         self.assertEqual(
             allowance_rule.amount_python_compute, "result = 1\nresult_rate = 75"
         )
+        self.assertEqual(proration_rule.name, "Company Proration")
+        self.assertEqual(proration_rule.amount_python_compute, "result = 80")
         self.assertEqual(deduction_rule.name, "Company Authorized Deduction")
         self.assertEqual(
             deduction_rule.amount_python_compute,
@@ -128,6 +143,9 @@ class TestMonthlySalaryStructure(BaseCommon):
         rule = structure.rule_ids.filtered(
             lambda salary_rule: salary_rule.code == "BASIC_WAGE"
         )
+        proration_rule = structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "PRORATION"
+        )
         allowance_rule = structure.rule_ids.filtered(
             lambda salary_rule: salary_rule.code == "FIXED_ALLOWANCES"
         )
@@ -135,7 +153,13 @@ class TestMonthlySalaryStructure(BaseCommon):
         self.assertEqual(structure.company_id, company)
         self.assertEqual(rule.company_id, company)
         self.assertEqual(rule.code, "BASIC_WAGE")
-        self.assertEqual(rule.amount_python_compute, "result = contract.wage")
+        self.assertEqual(
+            rule.amount_python_compute,
+            "result = contract.wage\nresult_rate = PRORATION",
+        )
+        self.assertEqual(proration_rule.company_id, company)
+        self.assertFalse(proration_rule.appears_on_payslip)
+        self.assertEqual(proration_rule.amount_python_compute, "result = 100")
         self.assertEqual(allowance_rule.company_id, company)
         self.assertTrue(allowance_rule.l10n_id_fixed_allowance_results)
 
@@ -219,6 +243,7 @@ class TestMonthlySalaryStructure(BaseCommon):
             set(rules_by_code),
             {
                 "BASIC_WAGE",
+                "PRORATION",
                 "FIXED_ALLOWANCES",
                 "EMPLOYEE_DEDUCTION",
                 "EMPLOYER_COST",
@@ -301,8 +326,14 @@ class TestMonthlySalaryStructure(BaseCommon):
         own_rule = own_structure.rule_ids.filtered(
             lambda salary_rule: salary_rule.code == "BASIC_WAGE"
         )
+        own_proration_rule = own_structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "PRORATION"
+        )
         other_rule = other_structure.rule_ids.filtered(
             lambda salary_rule: salary_rule.code == "BASIC_WAGE"
+        )
+        other_proration_rule = other_structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "PRORATION"
         )
         own_allowance_rule = own_structure.rule_ids.filtered(
             lambda salary_rule: salary_rule.code == "FIXED_ALLOWANCES"
@@ -318,10 +349,13 @@ class TestMonthlySalaryStructure(BaseCommon):
         )
 
         self.assertNotEqual(own_rule.id, other_rule.id)
+        self.assertNotEqual(own_proration_rule.id, other_proration_rule.id)
         self.assertNotEqual(own_allowance_rule.id, other_allowance_rule.id)
         self.assertNotEqual(own_deduction_rule.id, other_deduction_rule.id)
         self.assertEqual(own_rule.company_id.id, company.id)
         self.assertEqual(other_rule.company_id.id, other_company.id)
+        self.assertEqual(own_proration_rule.company_id.id, company.id)
+        self.assertEqual(other_proration_rule.company_id.id, other_company.id)
         self.assertEqual(own_allowance_rule.company_id.id, company.id)
         self.assertEqual(other_allowance_rule.company_id.id, other_company.id)
         self.assertEqual(own_deduction_rule.company_id.id, company.id)
@@ -334,6 +368,8 @@ class TestMonthlySalaryStructure(BaseCommon):
         self.assertEqual(other_allowance_rule.name, "Fixed Allowance Entitlements")
         own_deduction_rule.name = "Own Employee Deduction"
         self.assertEqual(other_deduction_rule.name, "Employee Deduction")
+        own_proration_rule.name = "Own Proration"
+        self.assertEqual(other_proration_rule.name, "Proration")
 
         Employee = self.env["hr.employee"].sudo()
         own_employee = Employee.with_company(company).create(
@@ -445,17 +481,23 @@ class TestMonthlySalaryStructure(BaseCommon):
                         [
                             own_rule.id,
                             other_rule.id,
+                            own_proration_rule.id,
+                            other_proration_rule.id,
                             own_deduction_rule.id,
                             other_deduction_rule.id,
                         ],
                     )
                 ]
             ).ids,
-            [own_rule.id, own_deduction_rule.id],
+            [own_proration_rule.id, own_rule.id, own_deduction_rule.id],
         )
         with self.assertRaises(AccessError), self.cr.savepoint():
             restricted_rules.browse(other_rule.id).write(
                 {"name": "Unauthorized Rule Edit"}
+            )
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            restricted_rules.browse(other_proration_rule.id).write(
+                {"name": "Unauthorized Proration Edit"}
             )
         with self.assertRaises(AccessError), self.cr.savepoint():
             restricted_rules.browse(other_deduction_rule.id).write(
@@ -466,4 +508,106 @@ class TestMonthlySalaryStructure(BaseCommon):
                 payroll_user
             ).with_context(allowed_company_ids=[company.id]).create(
                 {"company_id": other_company.id}
+            )
+
+    def test_company_proration_applies_to_employment_and_unpaid_days(self):
+        company = self.env.company
+        with Form(
+            self.env["l10n.id.payroll.monthly.structure.setup"],
+            view="l10n_id_payroll.l10n_id_payroll_monthly_structure_setup_view_form",
+        ) as setup_form:
+            setup_form.company_id = company
+        structure = self.env["payroll.structure"].browse(
+            setup_form.record.action_create_structure()["res_id"]
+        )
+        rules_by_code = {rule.code: rule for rule in structure.rule_ids}
+        proration_rule = rules_by_code["PRORATION"]
+        self.assertEqual(proration_rule.company_id, company)
+        self.assertFalse(proration_rule.appears_on_payslip)
+
+        proration_rule.amount_python_compute = """period_days = (payslip.date_to - payslip.date_from).days + 1
+start_date = max(payslip.date_from, contract.date_start)
+end_date = min(payslip.date_to, contract.date_end or payslip.date_to)
+service_days = max((end_date - start_date).days + 1, 0)
+unpaid_days = worked_days.UNPAID and worked_days.UNPAID.number_of_days or 0
+result = max(service_days - unpaid_days, 0) * 100 / period_days"""
+
+        test_cases = [
+            ("Mid-period Start Employee", "2026-04-16", False, 0, 15),
+            ("Mid-period End Employee", "2026-04-01", "2026-04-15", 0, 15),
+            ("Unpaid Absence Employee", "2026-04-01", False, 3, 27),
+        ]
+        for name, date_start, date_end, unpaid_days, paid_days in test_cases:
+            employee = self.env["hr.employee"].with_company(company).create(
+                {"name": name, "company_id": company.id}
+            )
+            version = employee.version_id
+            version.write(
+                {
+                    "contract_date_start": date_start,
+                    "contract_date_end": date_end,
+                    "wage": 3_100_000,
+                    "payroll_schedule_pay": "monthly",
+                    "payroll_struct_id": structure.id,
+                    "l10n_id_fixed_allowance_ids": [
+                        Command.create({"name": "Housing", "amount": 310_000})
+                    ],
+                }
+            )
+            payslip_values = {
+                "employee_id": employee.id,
+                "contract_id": version.id,
+                "struct_id": structure.id,
+                "company_id": company.id,
+                "date_from": "2026-04-01",
+                "date_to": "2026-04-30",
+            }
+            if unpaid_days:
+                payslip_values["worked_days_line_ids"] = [
+                    Command.create(
+                        {
+                            "name": "Unpaid Leave",
+                            "code": "UNPAID",
+                            "number_of_days": unpaid_days,
+                            "number_of_hours": unpaid_days * 8,
+                            "contract_id": version.id,
+                        }
+                    )
+                ]
+            payslip = self.env["payroll.payslip"].with_company(company).create(
+                payslip_values
+            )
+            payslip.action_payslip_done()
+
+            lines_by_code = {
+                line.code: line
+                for line in payslip.line_ids
+                if line.appears_on_payslip
+                and not line.salary_rule_id.l10n_id_fixed_allowance_results
+            }
+            allowance_line = payslip.line_ids.filtered(
+                lambda line: line.name == "Housing" and line.appears_on_payslip
+            )
+            proration_line = payslip.line_ids.filtered(
+                lambda line: line.code == "PRORATION"
+            )
+            ratio = paid_days / 30
+            self.assertAlmostEqual(
+                lines_by_code["BASIC_WAGE"].total,
+                3_100_000 * ratio,
+                delta=1.0,
+            )
+            self.assertAlmostEqual(
+                allowance_line.total, 310_000 * ratio, delta=1.0
+            )
+            self.assertEqual(allowance_line.l10n_id_full_monthly_amount, 310_000)
+            self.assertEqual(version.l10n_id_fixed_allowance_total, 310_000)
+            self.assertAlmostEqual(
+                proration_line.total, ratio * 100, delta=0.01
+            )
+            self.assertFalse(proration_line.appears_on_payslip)
+            self.assertAlmostEqual(
+                lines_by_code["NET_PAY"].total,
+                3_410_000 * ratio,
+                delta=1.0,
             )
