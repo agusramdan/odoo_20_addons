@@ -51,7 +51,10 @@ class L10nIdPayrollMonthlyStructureSetup(models.TransientModel):
                     "company_id": company.id,
                     "condition_select": "none",
                     "amount_select": "code",
-                    "amount_python_compute": "result = contract.wage",
+                    "amount_python_compute": (
+                        "result = contract.wage\n"
+                        "result_rate = PRORATION"
+                    ),
                 }
             )
             structure = structure_model.create(
@@ -62,6 +65,54 @@ class L10nIdPayrollMonthlyStructureSetup(models.TransientModel):
                     "parent_id": False,
                     "rule_ids": [Command.link(rule.id)],
                 }
+            )
+
+        proration_category_model = (
+            self.env["payroll.salary.rule.category"].with_company(company)
+        )
+        proration_category = proration_category_model.search(
+            [("company_id", "=", company.id), ("code", "=", "PRORATION")],
+            limit=1,
+        )
+        if not proration_category:
+            proration_category = proration_category_model.create(
+                {
+                    "name": "Proration",
+                    "code": "PRORATION",
+                    "company_id": company.id,
+                }
+            )
+
+        proration_rule_model = self.env["payroll.salary.rule"].with_company(company)
+        proration_rule = proration_rule_model.search(
+            [("company_id", "=", company.id), ("code", "=", "PRORATION")],
+            limit=1,
+        )
+        if not proration_rule:
+            proration_rule = proration_rule_model.create(
+                {
+                    "name": "Proration",
+                    "code": "PRORATION",
+                    "sequence": 5,
+                    "category_id": proration_category.id,
+                    "company_id": company.id,
+                    "condition_select": "none",
+                    "amount_select": "code",
+                    "amount_python_compute": "result = 100",
+                    "appears_on_payslip": False,
+                }
+            )
+        if proration_rule not in structure.rule_ids:
+            structure.write({"rule_ids": [Command.link(proration_rule.id)]})
+
+        basic_rule = proration_rule_model.search(
+            [("company_id", "=", company.id), ("code", "=", "BASIC_WAGE")],
+            limit=1,
+        )
+        if basic_rule.amount_python_compute == "result = contract.wage":
+            basic_rule.amount_python_compute = (
+                "result = contract.wage\n"
+                "result_rate = PRORATION"
             )
 
         allowance_category_model = (
@@ -94,12 +145,20 @@ class L10nIdPayrollMonthlyStructureSetup(models.TransientModel):
                     "company_id": company.id,
                     "condition_select": "none",
                     "amount_select": "code",
-                    "amount_python_compute": "result = 1",
+                    "amount_python_compute": (
+                        "result = 1\n"
+                        "result_rate = PRORATION"
+                    ),
                     "l10n_id_fixed_allowance_results": True,
                 }
             )
         elif not allowance_rule.l10n_id_fixed_allowance_results:
             allowance_rule.l10n_id_fixed_allowance_results = True
+        if allowance_rule.amount_python_compute == "result = 1":
+            allowance_rule.amount_python_compute = (
+                "result = 1\n"
+                "result_rate = PRORATION"
+            )
 
         if allowance_rule not in structure.rule_ids:
             structure.write({"rule_ids": [Command.link(allowance_rule.id)]})
