@@ -17,6 +17,8 @@
         "data/bpjs_adjustment_salary_rules_data.xml",
         "data/bpjs_statutory_parameters_data.xml",
         "views/hr_employee_views.xml",
+        "views/payroll_salary_rule_views.xml",
+        "views/payroll_payslip_views.xml",
         "views/bpjs_hr_employee_views.xml",
         "views/bpjs_contribution_views.xml",
         "views/bpjs_adjustment_views.xml",
