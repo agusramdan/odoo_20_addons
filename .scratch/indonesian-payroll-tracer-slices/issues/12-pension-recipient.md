@@ -1,6 +1,6 @@
-# 12: Withhold on qualifying pension payments
+# 12: Withhold on qualifying pension payments and withdrawals
 
-**What to build:** Let payroll identify a qualifying pension recipient or supported pension-fund withdrawal and process the payment through its explicit withholding route, with the payment basis and result available for review.
+**What to build:** Let payroll distinguish regular pension income paid to a pensioner from a partial pension-benefit withdrawal by a worker who remains employed. Process each payment through its own supported withholding method and show the payment basis and result for review.
 
 **Parent:** Implement bounded PPh recipient classification.
 
@@ -8,7 +8,10 @@
 
 **Status:** ready-for-agent
 
-- [ ] The qualifying recipient/payment type and required evidence are explicit.
-- [ ] A supported pension payment uses its applicable statutory method and produces a reviewable withholding result.
+- [ ] The two supported subtypes are explicit: regular pension income to a pensioner, and a partial pension-benefit withdrawal by a current employee.
+- [ ] Regular pension income follows its applicable recurring-period and final-period treatment; partial withdrawals by a current employee use the separately applicable method and gross basis.
+- [ ] Required recipient, payment-period, and source evidence are retained for the selected subtype.
 - [ ] Unsupported payment types or incomplete evidence block calculation with a clear reason.
 - [ ] The confirmed result retains the payment classification and source inputs for audit.
+
+**Legal basis:** [PMK 168/2023](https://jdih.kemenkeu.go.id/api/download/e60a82e0-b218-40f5-9d18-b924aa1e11ce/2023pmkeuangan168.pdf), Pasal 5(1)(b) and (g), Pasal 12(6), Pasal 16(4), and Lampiran II.B.I and II.B.VI.
