@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="hr_payslip_view_form_fixed_allowance" model="ir.ui.view">
+        <field name="name">payroll.payslip.form.fixed.allowance</field>
+        <field name="model">payroll.payslip</field>
+        <field name="inherit_id" ref="payroll.hr_payslip_view_form" />
+        <field name="arch" type="xml">
+            <xpath
+                expr="//field[@name='dynamic_filtered_payslip_lines']/list/field[@name='amount']"
+                position="after"
+            >
+                <field
+                    name="l10n_id_full_monthly_amount"
+                    string="Full Monthly Entitlement"
+                    optional="hide"
+                    readonly="1"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1192,3 +1192,29 @@ class HrPayslip(models.Model):
                     payslip._l10n_id_bpjs_kes_release_active_contribution()
 
         return super().write(values)
+
+    def _get_lines_dict(
+        self, rule, localdict, lines_dict, key, values, previous_amount
+    ):
+        localdict, lines_dict = super()._get_lines_dict(
+            rule, localdict, lines_dict, key, values, previous_amount
+        )
+        if not rule.l10n_id_fixed_allowance_results:
+            return localdict, lines_dict
+
+        aggregate_line = lines_dict[key]
+        aggregate_line["appears_on_payslip"] = False
+        for allowance in self.env["l10n.id.payroll.fixed.allowance"].search(
+            [("version_id", "=", localdict["contract"].id)]
+        ):
+            line_dict = aggregate_line.copy()
+            line_dict.update(
+                {
+                    "name": allowance.name,
+                    "appears_on_payslip": rule.appears_on_payslip,
+                    "amount": allowance.monthly_amount,
+                    "l10n_id_full_monthly_amount": allowance.monthly_amount,
+                }
+            )
+            lines_dict[f"{key}-allowance-{allowance.id}"] = line_dict
+        return localdict, lines_dict

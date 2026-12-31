@@ -2,7 +2,7 @@
 
 **What to build:** A company payroll administrator can configure employee deduction rules and review earnings, deductions, employer costs, and the resulting net pay on a monthly payslip.
 
-**Blocked by:** 03: Apply fixed allowance entitlements to monthly payslips
+**Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
 
