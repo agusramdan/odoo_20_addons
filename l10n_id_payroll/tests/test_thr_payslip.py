@@ -1953,7 +1953,7 @@ class TestThrPayslip(BaseCommon):
         )
         self.assertEqual(thr_line.total, 10_000_000)
 
-    def test_monthly_basis_includes_only_mapped_fixed_allowances(self):
+    def test_monthly_basis_includes_reviewed_fixed_allowances(self):
         Allowance = self.env["l10n.id.payroll.fixed.allowance"].with_user(self.hr_user)
         included = Allowance.create(
             {
@@ -1973,14 +1973,14 @@ class TestThrPayslip(BaseCommon):
         )
         review = self._make_wage_review(
             "basic_plus_fixed_allowances",
-            [included.id],
+            [included.id, excluded.id],
             mapping_reviewed=True,
         )
 
-        self.assertEqual(review.monthly_wage, 10_500_000)
+        self.assertEqual(review.monthly_wage, 10_800_000)
         source_lines = review.source_values["fixed_allowances"]
         self.assertEqual(
-            [line["included"] for line in source_lines], [True, False]
+            [line["included"] for line in source_lines], [True, True]
         )
         self.assertEqual(source_lines[1]["id"], excluded.id)
         bonus_category = self.env["payroll.salary.rule.category"].with_company(
@@ -2009,7 +2009,7 @@ class TestThrPayslip(BaseCommon):
         bonus_line = payslip.line_ids.filtered(
             lambda line: line.salary_rule_id == bonus_rule
         )
-        self.assertEqual(thr_line.total, 10_500_000)
+        self.assertEqual(thr_line.total, 10_800_000)
         self.assertEqual(bonus_line.total, 2_000_000)
 
     def test_basic_plus_fixed_allowances_requires_reviewed_mapping(self):
@@ -2034,6 +2034,45 @@ class TestThrPayslip(BaseCommon):
 
         with self.assertRaises(UserError):
             review.action_review()
+
+    def test_basic_plus_fixed_allowances_requires_complete_contract_mapping(self):
+        Allowance = self.env["l10n.id.payroll.fixed.allowance"].with_user(
+            self.hr_user
+        )
+        included = Allowance.create(
+            {
+                "name": "Mapped Monthly Fixed Housing",
+                "version_id": self.contract.id,
+                "amount_type": "fixed",
+                "amount": 500_000,
+            }
+        )
+        Allowance.create(
+            {
+                "name": "Unmapped Monthly Fixed Transport",
+                "version_id": self.contract.id,
+                "amount_type": "fixed",
+                "amount": 300_000,
+            }
+        )
+        review = self.env["l10n.id.payroll.thr.wage.review"].with_user(
+            self.hr_user
+        ).create(
+            {
+                "employee_id": self.employee.id,
+                "contract_id": self.contract.id,
+                "company_id": self.company.id,
+                "wage_basis_method": "basic_plus_fixed_allowances",
+                "included_fixed_allowance_ids": [Command.set([included.id])],
+                "fixed_allowance_mapping_reviewed": True,
+            }
+        )
+
+        with self.assertRaisesRegex(UserError, "Include every fixed allowance"):
+            review.action_review()
+
+        self.assertEqual(review.state, "draft")
+        self.assertFalse(review.monthly_wage)
 
     def test_fixed_allowance_mapping_cannot_use_another_contract(self):
         other_employee = self.env["hr.employee"].with_user(self.hr_user).create(

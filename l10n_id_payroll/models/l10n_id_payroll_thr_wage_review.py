@@ -787,6 +787,13 @@ class L10nIdPayrollThrWageReview(models.Model):
                     )
                 )
             selected_allowances = self.included_fixed_allowance_ids
+            if contract_allowances - selected_allowances:
+                raise UserError(
+                    self.env._(
+                        "Include every fixed allowance from the reviewed contract "
+                        "in the THR wage basis."
+                    )
+                )
             fixed_allowances = [
                 {
                     "id": allowance.id,
