@@ -2,6 +2,32 @@ from . import hr_version
 from . import l10n_id_payroll_fixed_allowance
 from . import l10n_id_payroll_minimum_wage
 
+from . import bpjs_helpers
+from . import hr_employee
+from . import bpjs_hr_version
+from . import l10n_id_bpjs_kes_active_contribution
+from . import l10n_id_bpjs_kes_additional_family
+from . import l10n_id_bpjs_kes_calculation_snapshot
+from . import l10n_id_bpjs_kes_contribution_adjustment
+from . import l10n_id_bpjs_kes_floor_policy
+from . import l10n_id_bpjs_kes_month_review
+from . import l10n_id_bpjs_kes_parameter
+from . import l10n_id_bpjs_kes_parameter_audit
+from . import l10n_id_bpjs_kes_parameter_review
+from . import l10n_id_bpjs_kes_participation
+from . import l10n_id_bpjs_kes_refund_claim
+from . import bpjs_fixed_allowance
+from . import l10n_id_statutory_employer
+from . import l10n_id_statutory_employer_company
+from . import l10n_id_statutory_employer_scope
+from . import l10n_id_statutory_employer_assignment
+from . import l10n_id_bpjs_kes_operation_data
+from . import l10n_id_bpjs_kes_operation_history
+from . import l10n_id_bpjs_kes_operation
+from . import l10n_id_bpjs_kes_bill_reconciliation
+from . import l10n_id_bpjs_kes_bill_reconciliation_history
+from . import bpjs_kes_group_report
+
 from . import l10n_id_payroll_pph21_employee_profile
 from . import l10n_id_payroll_pph21_prior_employer_certificate
 from . import pph21_calculation_context
@@ -10,11 +36,15 @@ from . import l10n_id_payroll_pph21_employer_mapping
 from . import pph21_calculation_snapshot
 from . import pph21_calculation_snapshot_line
 from . import pph21_calculation_snapshot_certificate
-from . import payroll_payslip
-from . import payroll_payslip_nonpermanent_daily
-from . import payroll_payslip_weekly
-from . import payroll_payslip_line
 from . import pph21_calculation_snapshot_weekly
-from . import payroll_salary_rule
 from . import res_company
 from . import statutory_tables
+
+from . import payroll_payslip
+from . import payroll_payslip_line
+from . import payroll_salary_rule
+from . import pph21_payroll_payslip
+from . import payroll_payslip_nonpermanent_daily
+from . import payroll_payslip_weekly
+from . import pph21_payroll_payslip_line
+from . import pph21_payroll_salary_rule

@@ -1,1082 +1,1194 @@
-from odoo import Command, api, fields, models
-from odoo.exceptions import UserError
+from collections import defaultdict
+from decimal import Decimal
 
-from .npwp import normalize_npwp
-from .pph21_calculation_snapshot import _PPH21_SNAPSHOT_CREATE_TOKEN
+from dateutil.relativedelta import relativedelta
+from psycopg2 import IntegrityError
+from psycopg2.errors import SerializationFailure
 
-_PPH21_PAYSLIP_REFERENCE_TOKEN = object()
+from odoo import api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
 
+from .bpjs_helpers import (
+    BpjsContributionValues,
+    _bpjs_decimal,
+    _bpjs_eligible_wage,
+    _bpjs_month_period,
+    _bpjs_round_rupiah,
+    _bpjs_versions,
+)
 
-_PTKP_TER_CATEGORIES = {
-    "TK/0": "a",
-    "TK/1": "a",
-    "K/0": "a",
-    "TK/2": "b",
-    "TK/3": "b",
-    "K/1": "b",
-    "K/2": "b",
-    "K/3": "c",
-}
-_PTKP_STATUTORY_CODES = {
-    "TK/0": "tk_0",
-    "TK/1": "tk_1",
-    "TK/2": "tk_2",
-    "TK/3": "tk_3",
-    "K/0": "k_0",
-    "K/1": "k_1",
-    "K/2": "k_2",
-    "K/3": "k_3",
-}
+_REFUND_CLAIM_IDS_CONTEXT_KEY = "l10n_id_bpjs_kes_refund_claim_ids"
+_REFUND_CLAIM_WORKFLOW_CONTEXT_KEY = "l10n_id_bpjs_kes_refund_claim_workflow"
+_REFUND_CLAIM_WORKFLOW_CONTEXT_TOKEN = object()
 
 
-class PayrollPayslip(models.Model):
+class HrPayslip(models.Model):
     _inherit = "payroll.payslip"
 
-    l10n_id_pph21_currency_id = fields.Many2one(
-        "res.currency",
-        related="company_id.currency_id",
-    )
-    l10n_id_pph21_payment_date = fields.Date(
-        string="PPh 21 Payment or Due Date",
+    l10n_id_bpjs_kes_reporting_month = fields.Date(
+        string="BPJS Reporting Month",
+        index=True,
         copy=True,
-        help="The date the payroll income is paid or becomes due. It determines the "
-        "PPh 21 tax period.",
     )
-    l10n_id_pph21_tax_period = fields.Date(
-        string="PPh 21 Tax Period",
-        compute="_compute_l10n_id_pph21_tax_period",
-        store=True,
-        index=True,
+    l10n_id_bpjs_kes_month_review_ids = fields.Many2many(
+        "l10n.id.bpjs.kes.month.review",
+        compute="_compute_l10n_id_bpjs_kes_month_review_ids",
+        string="Contribution Month Reviews",
+        copy=False,
     )
-    l10n_id_pph21_tax_year = fields.Integer(
-        string="PPh 21 Tax Year",
-        compute="_compute_l10n_id_pph21_tax_period",
-        store=True,
-        index=True,
-    )
-    l10n_id_pph21_taxable_gross = fields.Monetary(
-        string="PPh 21 Taxable Gross",
-        currency_field="l10n_id_pph21_currency_id",
-        compute="_compute_l10n_id_pph21_taxable_gross",
-    )
-    l10n_id_pph21_snapshot_ids = fields.One2many(
-        "l10n.id.payroll.pph21.calculation.snapshot",
+    l10n_id_bpjs_kes_parameter_review_ids = fields.One2many(
+        "l10n.id.bpjs.kes.parameter.review",
         "payslip_id",
-        string="PPh 21 Calculation History",
+        string="Contribution Parameter Reviews",
         copy=False,
     )
-    l10n_id_pph21_reversal_snapshot_id = fields.Many2one(
-        "l10n.id.payroll.pph21.calculation.snapshot",
-        string="Reversed PPh 21 Snapshot",
+    l10n_id_bpjs_kes_snapshot_ids = fields.One2many(
+        "l10n.id.bpjs.kes.calculation.snapshot",
+        "payslip_id",
+        string="BPJS Calculation History",
+        copy=False,
+    )
+    l10n_id_bpjs_kes_adjustment_ids = fields.One2many(
+        "l10n.id.bpjs.kes.contribution.adjustment", "payslip_id", copy=False
+    )
+    l10n_id_bpjs_kes_currency_id = fields.Many2one(
+        "res.currency", related="company_id.currency_id"
+    )
+    l10n_id_bpjs_kes_has_regular_result_rules = fields.Boolean(
+        compute="_compute_l10n_id_bpjs_kes_has_regular_result_rules"
+    )
+    l10n_id_bpjs_kes_net_contribution_amount = fields.Monetary(
+        string="BPJS Amount Due / (Credit)",
+        currency_field="l10n_id_bpjs_kes_currency_id",
+        compute="_compute_l10n_id_bpjs_kes_net_contribution",
+    )
+    l10n_id_bpjs_kes_contribution_is_credit = fields.Boolean(
+        string="BPJS Balance Is a Credit",
+        compute="_compute_l10n_id_bpjs_kes_net_contribution",
+    )
+    l10n_id_bpjs_kes_refund_original_id = fields.Many2one(
+        "payroll.payslip",
+        string="Original BPJS Payslip",
         readonly=True,
         copy=False,
         ondelete="restrict",
-    )
-    l10n_id_pph21_recalculation_of_snapshot_id = fields.Many2one(
-        "l10n.id.payroll.pph21.calculation.snapshot",
-        string="Recalculated From PPh 21 Snapshot",
-        readonly=True,
-        copy=False,
-        ondelete="restrict",
-    )
-    l10n_id_pph21_recalculation_reason = fields.Char(
-        string="PPh 21 Recalculation Reason",
-        copy=False,
-    )
-    l10n_id_pph21_can_create_replacement = fields.Boolean(
-        compute="_compute_l10n_id_pph21_can_create_replacement",
+        index=True,
     )
 
-    @api.depends(
-        "l10n_id_pph21_payment_date",
-        "l10n_id_pph21_reversal_snapshot_id.tax_period",
-        "l10n_id_pph21_reversal_snapshot_id.tax_year",
-    )
-    def _compute_l10n_id_pph21_tax_period(self):
-        for payslip in self:
-            reversal_snapshot = payslip.l10n_id_pph21_reversal_snapshot_id
-            if reversal_snapshot:
-                payslip.l10n_id_pph21_tax_period = reversal_snapshot.tax_period
-                payslip.l10n_id_pph21_tax_year = reversal_snapshot.tax_year
-                continue
-            payment_date = fields.Date.to_date(payslip.l10n_id_pph21_payment_date)
-            payslip.l10n_id_pph21_tax_period = (
-                payment_date.replace(day=1) if payment_date else False
+    @api.depends("employee_id", "company_id", "date_from")
+    def _compute_l10n_id_bpjs_kes_month_review_ids(self):
+        Review = self.env["l10n.id.bpjs.kes.month.review"]
+        payslips = self.filtered(
+            lambda payslip: (
+                payslip.employee_id and payslip.company_id and payslip.date_from
             )
-            payslip.l10n_id_pph21_tax_year = payment_date.year if payment_date else 0
-
-    @api.depends("line_ids.total", "line_ids.l10n_id_pph21_classification")
-    def _compute_l10n_id_pph21_taxable_gross(self):
-        for payslip in self:
-            taxable_lines = payslip.line_ids.filtered(
-                lambda line: (
-                    line.l10n_id_pph21_classification == "taxable_income"
-                    and not line.l10n_id_pph21_result_kind
+        )
+        domains = [
+            fields.Domain("employee_id", "=", payslip.employee_id.id)
+            & fields.Domain("company_id", "=", payslip.company_id.id)
+            & fields.Domain("contribution_month", "=", payslip.date_from.replace(day=1))
+            for payslip in payslips
+        ]
+        reviews_by_key = defaultdict(lambda: Review)
+        if domains:
+            reviews = Review.search(fields.Domain.OR(domains))
+            for review in reviews:
+                key = (
+                    review.employee_id.id,
+                    review.company_id.id,
+                    review.contribution_month,
                 )
+                reviews_by_key[key] |= review
+        for payslip in self:
+            if payslip.employee_id and payslip.company_id and payslip.date_from:
+                key = (
+                    payslip.employee_id.id,
+                    payslip.company_id.id,
+                    payslip.date_from.replace(day=1),
+                )
+                payslip.l10n_id_bpjs_kes_month_review_ids = reviews_by_key[key]
+            else:
+                payslip.l10n_id_bpjs_kes_month_review_ids = Review
+
+    @api.depends("employee_id", "contract_id", "struct_id", "date_from", "date_to")
+    def _compute_l10n_id_bpjs_kes_has_regular_result_rules(self):
+        for payslip in self:
+            payslip.l10n_id_bpjs_kes_has_regular_result_rules = bool(
+                payslip._l10n_id_bpjs_kes_has_regular_result_rules()
             )
-            payslip.l10n_id_pph21_taxable_gross = sum(taxable_lines.mapped("total"))
 
     @api.depends(
-        "state",
-        "credit_note",
-        "refunded_id.state",
-        "l10n_id_pph21_snapshot_ids",
+        "line_ids.total", "line_ids.l10n_id_bpjs_kes_result_kind", "credit_note"
     )
-    def _compute_l10n_id_pph21_can_create_replacement(self):
+    def _compute_l10n_id_bpjs_kes_net_contribution(self):
+        employee_kinds = {
+            "standard_employee",
+            "additional_family_employee",
+            "adjustment_employee",
+            "adjustment_additional_family_employee",
+        }
+        employer_kinds = {"standard_employer", "adjustment_employer"}
         for payslip in self:
-            snapshot = payslip.l10n_id_pph21_snapshot_ids[:1]
-            source_is_inactive = payslip.state == "cancel" or (
-                payslip.state == "done" and payslip.refunded_id.state == "done"
+            amount_due = 0
+            for line in payslip.line_ids.filtered("l10n_id_bpjs_kes_result_kind"):
+                if line.l10n_id_bpjs_kes_result_kind in employee_kinds:
+                    amount_due -= line.total
+                elif line.l10n_id_bpjs_kes_result_kind in employer_kinds:
+                    amount_due += line.total
+            if payslip.credit_note:
+                amount_due = -amount_due
+            payslip.l10n_id_bpjs_kes_net_contribution_amount = amount_due
+            payslip.l10n_id_bpjs_kes_contribution_is_credit = (
+                payslip.company_id.currency_id.compare_amounts(amount_due, 0) < 0
             )
-            payslip.l10n_id_pph21_can_create_replacement = bool(
-                snapshot
-                and not payslip.credit_note
-                and source_is_inactive
-                and not payslip._l10n_id_pph21_has_active_replacement(snapshot)
+
+    def get_lines_dict(self):
+        lines_dict = super().get_lines_dict()
+        rules = {
+            rule.id: rule
+            for rule in self.env["payroll.salary.rule"].browse(
+                list({line["salary_rule_id"] for line in lines_dict.values()})
             )
+        }
+        payslips_by_employee_contract = {}
+        payslips_by_employee = {}
+        for payslip in self:
+            payslips_by_employee[payslip.employee_id.id] = payslip
+            contract_ids = (
+                payslip.contract_id.ids or payslip._get_employee_contracts().ids
+            )
+            for contract_id in contract_ids:
+                payslips_by_employee_contract[(payslip.employee_id.id, contract_id)] = (
+                    payslip
+                )
+
+        for line in lines_dict.values():
+            rule = rules.get(line["salary_rule_id"])
+            if rule and rule.l10n_id_bpjs_kes_result_kind:
+                payslip = payslips_by_employee_contract.get(
+                    (line["employee_id"], line["contract_id"])
+                ) or payslips_by_employee.get(line["employee_id"])
+                if not payslip:
+                    raise UserError(
+                        self.env._(
+                            "Could not identify the payslip for a BPJS Kesehatan "
+                            "result line."
+                        )
+                    )
+                line.update(
+                    {
+                        "l10n_id_bpjs_kes_result_ki"
+                        "nd": rule.l10n_id_bpjs_kes_result_kind,
+                        "l10n_id_bpjs_kes_company_id": payslip.company_id.id,
+                        "l10n_id_bpjs_kes_contribution_month": payslip.date_from,
+                    }
+                )
+        return lines_dict
 
     @api.model
     def _prepare_create_values(self, vals_list):
         vals_list = super()._prepare_create_values(vals_list)
         for values in vals_list:
-            payment_date = values.get("l10n_id_pph21_payment_date")
-            if payment_date:
-                values["l10n_id_pph21_payment_date"] = fields.Date.to_date(payment_date)
-        if (
-            any(
-                values.get("l10n_id_pph21_reversal_snapshot_id")
-                or values.get("l10n_id_pph21_recalculation_of_snapshot_id")
-                for values in vals_list
-            )
-            and self.env.context.get("l10n_id_pph21_payslip_reference_token")
-            is not _PPH21_PAYSLIP_REFERENCE_TOKEN
-        ):
-            raise UserError(
-                self.env._(
-                    "PPh 21 refund and replacement references are set by payroll "
-                    "actions."
+            if values.get("l10n_id_bpjs_kes_reporting_month"):
+                values["l10n_id_bpjs_kes_reporting_month"] = fields.Date.to_date(
+                    values["l10n_id_bpjs_kes_reporting_month"]
                 )
-            )
+            elif values.get("date_from"):
+                values["l10n_id_bpjs_kes_reporting_month"] = fields.Date.to_date(
+                    values["date_from"]
+                ).replace(day=1)
         return vals_list
 
-    def write(self, values):
-        tax_context_fields = {
-            "date_from",
-            "date_to",
-            "l10n_id_pph21_payment_date",
-            "l10n_id_pph21_payment_method",
-        }
-        reference_fields = {
-            "l10n_id_pph21_reversal_snapshot_id",
-            "l10n_id_pph21_recalculation_of_snapshot_id",
-        }
-        if (
-            reference_fields.intersection(values)
-            and self.env.context.get("l10n_id_pph21_payslip_reference_token")
-            is not _PPH21_PAYSLIP_REFERENCE_TOKEN
-        ):
-            raise UserError(
-                self.env._(
-                    "PPh 21 refund and replacement references are set by payroll "
-                    "actions."
-                )
-            )
-        if "l10n_id_pph21_recalculation_reason" in values and self.filtered(
-            lambda payslip: (
-                payslip.state != "draft"
-                or not payslip.l10n_id_pph21_recalculation_of_snapshot_id
-            )
-        ):
-            raise UserError(
-                self.env._(
-                    "A recalculation reason can only be set on a draft PPh 21 "
-                    "replacement."
-                )
-            )
-        if tax_context_fields.intersection(values) and self.filtered(
-            lambda payslip: (
-                payslip.l10n_id_pph21_snapshot_ids
-                or payslip.l10n_id_pph21_reversal_snapshot_id
-            )
-        ):
-            raise UserError(
-                self.env._(
-                    "A confirmed PPh 21 calculation or refund cannot change its "
-                    "payment method or period."
-                )
-            )
-        return super().write(values)
+    @api.onchange("date_from")
+    def _onchange_l10n_id_bpjs_kes_reporting_month(self):
+        for payslip in self.filtered("date_from"):
+            payslip.l10n_id_bpjs_kes_reporting_month = payslip.date_from.replace(day=1)
 
-    def refund_sheet(self):
-        result = super().refund_sheet()
+    @api.constrains("l10n_id_bpjs_kes_reporting_month")
+    def _check_l10n_id_bpjs_kes_reporting_month(self):
         for payslip in self:
-            snapshot = payslip.l10n_id_pph21_snapshot_ids[:1]
-            refund = payslip.refunded_id
-            if snapshot and refund:
-                refund.with_context(
-                    l10n_id_pph21_payslip_reference_token=_PPH21_PAYSLIP_REFERENCE_TOKEN,
-                ).write({"l10n_id_pph21_reversal_snapshot_id": snapshot.id})
-        return result
+            month = payslip.l10n_id_bpjs_kes_reporting_month
+            if month and month.day != 1:
+                raise ValidationError(
+                    self.env._(
+                        "The BPJS reporting month must start on the first day of a "
+                        "month."
+                    )
+                )
 
-    def _l10n_id_pph21_has_active_replacement(self, snapshot, exclude_replacement=None):
+    def _l10n_id_bpjs_kes_review_period(self):
         self.ensure_one()
-        domain = [
-            ("l10n_id_pph21_recalculation_of_snapshot_id", "=", snapshot.id),
-            ("state", "!=", "cancel"),
-        ]
-        if exclude_replacement:
-            domain.append(("id", "!=", exclude_replacement.id))
-        replacements = self.env["payroll.payslip"].search(domain)
-        return any(
-            not replacement.refunded_id or replacement.refunded_id.state != "done"
-            for replacement in replacements
+        month_start, month_end = _bpjs_month_period(
+            self.env, self.date_from.replace(day=1)
         )
-
-    def action_l10n_id_pph21_create_replacement(self):
-        self.ensure_one()
-        self.check_access("read")
-        snapshot = self.l10n_id_pph21_snapshot_ids[:1]
-        if self.state not in ("done", "cancel") or self.credit_note or not snapshot:
+        if self.date_from != month_start or self.date_to != month_end:
             raise UserError(
                 self.env._(
-                    "Create a PPh 21 replacement from a confirmed or canceled original "
-                    "payslip with a calculation snapshot."
+                    "BPJS Kesehatan standard contributions require a calendar-month "
+                    "payslip."
                 )
             )
-        if self.state == "done" and self.refunded_id.state != "done":
-            raise UserError(
-                self.env._(
-                    "A confirmed PPh 21 payslip must be fully refunded before creating "
-                    "a replacement."
-                )
-            )
-        snapshot.check_access("read")
-        if self._l10n_id_pph21_has_active_replacement(snapshot):
-            raise UserError(
-                self.env._(
-                    "Cancel or fully refund the existing PPh 21 replacement before "
-                    "creating another."
-                )
-            )
-        replacement = self.with_context(
-            l10n_id_pph21_payslip_reference_token=_PPH21_PAYSLIP_REFERENCE_TOKEN,
-        ).copy(
-            {
-                "state": "draft",
-                "credit_note": False,
-                "refunded_id": False,
-                "line_ids": [Command.clear()],
-                "l10n_id_pph21_recalculation_of_snapshot_id": snapshot.id,
-                "l10n_id_pph21_recalculation_reason": False,
-            }
-        )
-        return {
-            "type": "ir.actions.act_window",
-            "name": self.env._("PPh 21 Replacement"),
-            "res_model": "payroll.payslip",
-            "res_id": replacement.id,
-            "view_mode": "form",
-            "target": "current",
-        }
+        return month_start, month_end
 
-    def get_lines_dict(self):
-        lines_dict = super().get_lines_dict()
-        rule_ids = {line["salary_rule_id"] for line in lines_dict.values()}
-        rules_by_id = {
-            rule.id: rule
-            for rule in self.env["payroll.salary.rule"].browse(list(rule_ids))
-        }
-        for line in lines_dict.values():
-            rule = rules_by_id.get(line["salary_rule_id"])
-            if rule:
-                line["l10n_id_pph21_classification"] = rule.l10n_id_pph21_classification
-                line["l10n_id_pph21_result_kind"] = rule.l10n_id_pph21_result_kind
-        return lines_dict
-
-    def get_payroll_dict(self, contracts):
-        payroll_dict = super().get_payroll_dict(contracts)
-        result_rules = self._get_salary_rules().filtered("l10n_id_pph21_result_kind")
-        if result_rules:
-            target_contract = (
-                self.contract_id if self.contract_id in contracts else contracts[:1]
-            )
-            payroll_dict.update(
-                {
-                    "l10n_id_pph21_withholding_contract_id": target_contract.id,
-                    "l10n_id_pph21_signed_by_contract": {target_contract.id: 0}
-                    if target_contract
-                    else {},
-                }
-            )
-        return payroll_dict
-
-    def _compute_payslip_line(self, rule, localdict, lines_dict):
-        if rule.l10n_id_pph21_result_kind == "withholding":
-            payslip = localdict["payslip"]
-            target_contract_id = localdict[
-                "payroll"
-            ].l10n_id_pph21_withholding_contract_id
-            if localdict["contract"].id == target_contract_id:
-                values = payslip._l10n_id_pph21_withholding_values(lines_dict)
-                localdict["payroll"].dict["l10n_id_pph21_signed_by_contract"] = {
-                    target_contract_id: -values["withholding_amount"],
-                }
-        return super()._compute_payslip_line(rule, localdict, lines_dict)
-
-    def _l10n_id_pph21_result_rules(self):
+    def _l10n_id_bpjs_kes_versions(self, month_start, month_end):
         self.ensure_one()
-        return self._get_salary_rules().filtered("l10n_id_pph21_result_kind")
-
-    def _l10n_id_pph21_source_line_values(self, lines_dict):
-        self.ensure_one()
-        line_values = [
-            values
-            for values in lines_dict.values()
-            if values.get("employee_id") == self.employee_id.id
-        ]
-        rules = self.env["payroll.salary.rule"].browse(
-            list({values["salary_rule_id"] for values in line_values})
+        versions = _bpjs_versions(
+            self.employee_id, self.company_id, month_start, month_end
         )
-        rules_by_id = {rule.id: rule for rule in rules}
-        result = []
-        taxable_gross = 0
-        for values in line_values:
-            rule = rules_by_id[values["salary_rule_id"]]
-            if rule.l10n_id_pph21_result_kind:
-                continue
-            classification = rule.l10n_id_pph21_classification
-            amount = values["total"]
-            result.append(
-                {
-                    "salary_rule_id": rule.id,
-                    "contract_id": values.get("contract_id"),
-                    "rule_code": rule.code,
-                    "rule_name": rule.name,
-                    "classification": classification,
-                    "amount": amount,
-                    "sequence": rule.sequence,
-                }
-            )
-            if classification == "taxable_income":
-                taxable_gross += amount
-        return result, self.company_id.currency_id.round(taxable_gross)
-
-    def _l10n_id_pph21_withholding_values(self, lines_dict):
-        self.ensure_one()
-        payment_method = self.l10n_id_pph21_payment_method
-        if not payment_method:
+        if not versions:
             raise UserError(
                 self.env._(
-                    "Set the PPh 21 payment method before calculating withholding."
+                    "No contract version covers this employee and contribution month."
                 )
             )
-        if payment_method != "monthly":
-            raise UserError(
-                self.env._("Monthly TER requires the monthly payment method.")
-            )
+        return versions
 
-        payment_date = fields.Date.to_date(self.l10n_id_pph21_payment_date)
-        if not payment_date:
-            raise UserError(
-                self.env._(
-                    "Set the PPh 21 payment or due date before calculating withholding."
-                )
-            )
-        profile = self.env["l10n.id.payroll.pph21.employee.profile"]._get_for_employee(
-            self.employee_id,
-            payment_date.year,
-        )
-        if profile.employee_category == "permanent":
-            return self._l10n_id_pph21_permanent_monthly_ter_values(lines_dict, profile)
-        if profile.employee_category == "non_permanent":
-            return self._l10n_id_pph21_nonpermanent_monthly_ter_values(
-                lines_dict, profile
-            )
-        raise UserError(
-            self.env._("Review the employee category before calculating PPh 21.")
-        )
-
-    def _l10n_id_pph21_permanent_monthly_ter_values(self, lines_dict, profile):
-        self.ensure_one()
-        if profile.employee_category != "permanent":
-            raise UserError(
-                self.env._(
-                    "Permanent monthly TER requires a permanent employee profile."
-                )
-            )
-        return self._l10n_id_pph21_calculate_monthly_ter_values(
-            lines_dict,
-            profile,
-            check_permanent_final_period=True,
-        )
-
-    def _l10n_id_pph21_nonpermanent_monthly_ter_values(self, lines_dict, profile):
-        self.ensure_one()
-        if profile.employee_category != "non_permanent":
-            raise UserError(
-                self.env._(
-                    "Non-permanent monthly TER requires a non-permanent employee "
-                    "profile."
-                )
-            )
-        return self._l10n_id_pph21_calculate_monthly_ter_values(
-            lines_dict,
-            profile,
-            check_permanent_final_period=False,
-        )
-
-    def _l10n_id_pph21_calculate_monthly_ter_values(
-        self, lines_dict, profile, check_permanent_final_period
+    def _l10n_id_bpjs_kes_overlapping(
+        self, model_name, month_start, month_end, domain=()
     ):
-        self.ensure_one()
-        payment_date = fields.Date.to_date(self.l10n_id_pph21_payment_date)
-        if not payment_date:
-            raise UserError(
-                self.env._(
-                    "Set the PPh 21 payment or due date before calculating withholding."
-                )
+        return self.env[model_name].search(
+            fields.Domain.AND(
+                [
+                    fields.Domain(domain),
+                    fields.Domain("date_start", "<=", month_end),
+                    fields.Domain("date_end", "=", False)
+                    | fields.Domain("date_end", ">=", month_start),
+                ]
             )
+        )
+
+    def _l10n_id_bpjs_kes_covers_month(self, record, month_start, month_end):
+        return record.date_start <= month_start and (
+            not record.date_end or record.date_end >= month_end
+        )
+
+    def _l10n_id_bpjs_kes_regional_wages(self, version, month_start, month_end):
+        return self._l10n_id_bpjs_kes_overlapping(
+            "l10n.id.payroll.minimum.wage",
+            month_start,
+            month_end,
+            [
+                ("company_id", "=", self.company_id.id),
+                ("work_location_id", "=", version.work_location_id.id),
+            ],
+        )
+
+    def _l10n_id_bpjs_kes_parameter_review_reason(
+        self, versions, month_start, month_end
+    ):
+        parameters = self._l10n_id_bpjs_kes_overlapping(
+            "l10n.id.bpjs.kes.parameter", month_start, month_end
+        )
+        if len(parameters) != 1 or not self._l10n_id_bpjs_kes_covers_month(
+            parameters, month_start, month_end
+        ):
+            return self.env._(
+                "BPJS statutory parameters change during this contribution month; a "
+                "Payroll Manager must review the period before calculating payroll."
+            )
+        policies = self._l10n_id_bpjs_kes_overlapping(
+            "l10n.id.bpjs.kes.floor.policy",
+            month_start,
+            month_end,
+            [("company_id", "=", self.company_id.id)],
+        )
+        if len(policies) != 1 or not self._l10n_id_bpjs_kes_covers_month(
+            policies, month_start, month_end
+        ):
+            return self.env._(
+                "The BPJS Kesehatan wage floor policy changes during this contribution "
+                "month; a Payroll Manager must review the period before calculating "
+                "payroll."
+            )
+        policy = policies
+        if policy.floor_type == "micro_small":
+            if not policy.micro_small_floor_confirmed:
+                return self.env._(
+                    "Confirm the micro or small employer floor before calculating BPJS "
+                    "Kesehatan."
+                )
+            return ""
+        WorkLocationWage = self.env["l10n.id.payroll.minimum.wage"]
+        work_location_ids = versions.work_location_id.ids
+        regional_wages = WorkLocationWage.search(
+            fields.Domain("company_id", "=", self.company_id.id)
+            & fields.Domain("work_location_id", "in", work_location_ids)
+            & fields.Domain("date_start", "<=", month_end)
+            & (
+                fields.Domain("date_end", "=", False)
+                | fields.Domain("date_end", ">=", month_start)
+            )
+        )
+        wages_by_location = regional_wages.grouped("work_location_id")
+        floor_amounts = set()
+        for version in versions:
+            if not version.work_location_id:
+                return self.env._(
+                    "Select a workplace with an applicable UMP or UMK before "
+                    "calculating BPJS Kesehatan."
+                )
+            version_wages = wages_by_location.get(
+                version.work_location_id, WorkLocationWage
+            )
+            if not version_wages:
+                return self.env._(
+                    "Configure the selected UMP or UMK for this workplace and "
+                    "contribution month."
+                )
+            if len(version_wages) != 1 or not self._l10n_id_bpjs_kes_covers_month(
+                version_wages, month_start, month_end
+            ):
+                return self.env._(
+                    "The selected UMP or UMK changes during this contribution month; a "
+                    "Payroll Manager must review the period before calculating payroll."
+                )
+            floor_amounts.add(_bpjs_decimal(version_wages.amount))
+        if len(floor_amounts) > 1:
+            return self.env._(
+                "The applicable workplace floor changes during this contribution "
+                "month; a Payroll Manager must review the period before calculating "
+                "payroll."
+            )
+        return ""
+
+    def _l10n_id_bpjs_kes_snapshot_values(self, snapshot):
+        self.ensure_one()
+        return BpjsContributionValues(
+            participation_applicable=snapshot.participation_applicable,
+            wage_version=snapshot.wage_version_id,
+            floor_version=snapshot.floor_version_id,
+            parameter=snapshot.parameter_id,
+            floor_policy=snapshot.floor_policy_id,
+            minimum_wage=snapshot.minimum_wage_id,
+            eligible_wage=_bpjs_decimal(snapshot.eligible_wage),
+            floor_amount=_bpjs_decimal(snapshot.floor_amount),
+            wage_ceiling=_bpjs_decimal(snapshot.wage_ceiling),
+            contribution_base=_bpjs_decimal(snapshot.contribution_base),
+            employee_rate=_bpjs_decimal(snapshot.employee_rate),
+            employer_rate=_bpjs_decimal(snapshot.employer_rate),
+            additional_family_rate=_bpjs_decimal(snapshot.additional_family_rate),
+            employee_amount=snapshot.employee_amount,
+            employer_amount=snapshot.employer_amount,
+            month_review=snapshot.month_review_id,
+            parameter_review=snapshot.parameter_review_id,
+        )
+
+    def _l10n_id_bpjs_kes_reviewed_contribution_values(self):  # noqa: C901
+        self.ensure_one()
+        month_start, month_end = self._l10n_id_bpjs_kes_review_period()
         idr = self.env.ref("base.IDR")
         if self.company_id.currency_id != idr:
             raise UserError(
-                self.env._("PPh 21 v1 requires the paying company currency to be IDR.")
-            )
-
-        tax_period = payment_date.replace(day=1)
-        tax_year = payment_date.year
-        employer_mapping = self.env[
-            "l10n.id.payroll.pph21.employer.mapping"
-        ]._resolve_for_period(
-            self.company_id,
-            payment_date,
-            payment_date,
-        )
-        if check_permanent_final_period and self._l10n_id_pph21_is_final_period(
-            payment_date,
-            employer_mapping.employer_id,
-        ):
-            return self._l10n_id_pph21_final_period_values(
-                lines_dict,
-                profile,
-                payment_date,
-                employer_mapping,
-            )
-
-        category = _PTKP_TER_CATEGORIES.get(profile.ptkp_code)
-        statutory_code = _PTKP_STATUTORY_CODES.get(profile.ptkp_code)
-        if not category or not statutory_code:
-            raise UserError(
                 self.env._(
-                    "The reviewed PTKP code '%(code)s' is not supported for monthly "
-                    "PPh 21 TER.",
-                    code=profile.ptkp_code,
+                    "BPJS Kesehatan contributions can only be calculated for an IDR "
+                    "company."
                 )
             )
-        version = self.env["l10n.id.payroll.pph21.statutory.year"]._get_active_version(
-            tax_year
+        participation = self.env["l10n.id.bpjs.kes.participation"]._get_for_month(
+            self.employee_id, self.company_id, month_start
         )
-        source_lines, taxable_gross = self._l10n_id_pph21_source_line_values(lines_dict)
-        currency = self.company_id.currency_id
-        if currency.compare_amounts(taxable_gross, 0) < 0:
-            raise UserError(
-                self.env._("PPh 21 taxable monthly gross cannot be negative.")
-            )
-        rate_percent = version._get_ter_rate("monthly", category, taxable_gross)
-        ptkp_amount = version._get_ptkp_amount(statutory_code)
-        amount_before_multiplier = currency.round(taxable_gross * rate_percent / 100)
-        withholding_amount = currency.round(
-            amount_before_multiplier * profile.withholding_multiplier
+        snapshots = self.env["l10n.id.bpjs.kes.calculation.snapshot"].search(
+            [("payslip_id", "=", self.id)], order="id desc", limit=1
         )
-        return {
-            "profile": profile,
-            "employee_category": profile.employee_category,
-            "payment_method": self.l10n_id_pph21_payment_method,
-            "version": version,
-            "employer_mapping": employer_mapping,
-            "tax_period": tax_period,
-            "tax_year": tax_year,
-            "payment_date": payment_date,
-            "tax_subject_start_date": profile.tax_subject_start_date,
-            "tax_subject_end_date": profile.tax_subject_end_date,
-            "ptkp_code": profile.ptkp_code,
-            "ptkp_amount": ptkp_amount,
-            "tax_id_state": profile.tax_id_state,
-            "tax_id_type": profile.tax_id_type,
-            "tax_id_number": profile.tax_id_number,
-            "withholding_multiplier": profile.withholding_multiplier,
-            "ter_category": category,
-            "ter_rate_percent": rate_percent,
-            "taxable_gross": taxable_gross,
-            "tax_amount_before_multiplier": amount_before_multiplier,
-            "withholding_amount": withholding_amount,
-            "result_amount": -withholding_amount,
-            "source_lines": source_lines,
-        }
-
-    def _l10n_id_pph21_is_final_period(self, payment_date, employer):
-        self.ensure_one()
-        if payment_date.month == 12:
-            return True
-
-        versions = self.employee_id.version_ids
-        ended_versions = versions.filtered(
-            lambda version: (
-                version.contract_date_end
-                and version.contract_date_end.year == payment_date.year
-                and version.contract_date_end <= payment_date
-            )
-        )
-        if not ended_versions:
-            return False
-
-        mapping_model = self.env["l10n.id.payroll.pph21.employer.mapping"]
-        for ended_version in ended_versions:
-            end_date = fields.Date.to_date(ended_version.contract_date_end)
-            ended_mapping = self._l10n_id_pph21_mapping_for_contract_date(
-                mapping_model,
-                ended_version,
-                end_date,
-            )
-            if not ended_mapping or ended_mapping.employer_id != employer:
-                continue
-
-            successor_versions = versions.filtered(
-                lambda version, ended_version=ended_version, end_date=end_date: (
-                    version.id != ended_version.id
-                    and version.contract_date_start
-                    and end_date < version.contract_date_start <= payment_date
-                )
-            )
-            has_same_employer_successor = False
-            for successor in successor_versions:
-                successor_mapping = self._l10n_id_pph21_mapping_for_contract_date(
-                    mapping_model,
-                    successor,
-                    fields.Date.to_date(successor.contract_date_start),
-                )
-                if successor_mapping and successor_mapping.employer_id == employer:
-                    has_same_employer_successor = True
-                    break
-            if not has_same_employer_successor:
-                return True
-        return False
-
-    def _l10n_id_pph21_mapping_for_contract_date(
-        self, mapping_model, contract, effective_date
-    ):
-        mappings = mapping_model.search(
+        snapshot = snapshots
+        month_reviews = self.env["l10n.id.bpjs.kes.month.review"].search(
             [
-                ("company_id", "=", contract.company_id.id),
-                ("date_start", "<=", effective_date),
-                "|",
-                ("date_end", "=", False),
-                ("date_end", ">=", effective_date),
+                ("employee_id", "=", self.employee_id.id),
+                ("company_id", "=", self.company_id.id),
+                ("contribution_month", "=", month_start),
             ],
-            limit=2,
+            order="id desc",
+            limit=1,
         )
-        if len(mappings) > 1:
-            raise UserError(
-                self.env._(
-                    "More than one PPh 21 employer mapping applies to an employee's "
-                    "contract period."
-                )
-            )
-        return mappings
+        parameter_reviews = self.env["l10n.id.bpjs.kes.parameter.review"].search(
+            [("payslip_id", "=", self.id)], order="id desc", limit=1
+        )
+        new_month_review = month_reviews and (
+            not snapshot or month_reviews.id > snapshot.month_review_id.id
+        )
+        new_parameter_review = parameter_reviews and (
+            not snapshot or parameter_reviews.id > snapshot.parameter_review_id.id
+        )
+        if snapshot and not new_month_review and not new_parameter_review:
+            return self._l10n_id_bpjs_kes_snapshot_values(snapshot)
 
-    def _l10n_id_pph21_final_period_values(
-        self, lines_dict, profile, payment_date, employer_mapping
-    ):
-        self.ensure_one()
-        tax_period = payment_date.replace(day=1)
-        tax_year = payment_date.year
-        currency = self.company_id.currency_id
-        version = self.env["l10n.id.payroll.pph21.statutory.year"]._get_active_version(
-            tax_year
-        )
-        source_lines, taxable_gross = self._l10n_id_pph21_source_line_values(lines_dict)
-        if currency.compare_amounts(taxable_gross, 0) < 0:
-            raise UserError(
-                self.env._(
-                    "PPh 21 taxable income for the final period cannot be negative."
-                )
-            )
-
-        statutory_code = _PTKP_STATUTORY_CODES.get(profile.ptkp_code)
-        ter_category = _PTKP_TER_CATEGORIES.get(profile.ptkp_code)
-        if not statutory_code or not ter_category:
-            raise UserError(
-                self.env._(
-                    "The reviewed PTKP code '%(code)s' is not supported for the PPh "
-                    "21 final reconciliation.",
-                    code=profile.ptkp_code,
-                )
-            )
-        ptkp_amount = version._get_ptkp_amount(statutory_code)
-
-        history = self.env["l10n.id.payroll.pph21.calculation.snapshot"].search(
-            [
-                ("employee_id", "=", self.employee_id.id),
-                ("employer_id", "=", employer_mapping.employer_id.id),
-                ("tax_year", "=", tax_year),
-                ("tax_period", "<=", tax_period),
-            ]
-        )
-        history = history.filtered(
-            lambda snapshot: (
-                snapshot.payslip_id.state == "done"
-                and snapshot.payslip_id.refunded_id.state != "done"
-            )
-        )
-        superseding_snapshots = self.env[
-            "l10n.id.payroll.pph21.calculation.snapshot"
-        ].search([("recalculation_of_snapshot_id", "in", history.ids)])
-        superseded_snapshots = superseding_snapshots.mapped(
-            "recalculation_of_snapshot_id"
-        )
-        if self.l10n_id_pph21_recalculation_of_snapshot_id in history:
-            superseded_snapshots |= self.l10n_id_pph21_recalculation_of_snapshot_id
-        history -= superseded_snapshots
-        if history.filtered(
-            lambda snapshot: snapshot.calculation_method == "final_reconciliation"
-        ):
-            raise UserError(
-                self.env._(
-                    "A final PPh 21 reconciliation is already confirmed for this "
-                    "employee, employer, and tax year."
-                )
+        if participation.status == "not_applicable":
+            return BpjsContributionValues(
+                participation_applicable=False,
+                wage_version=self.env["hr.version"],
+                floor_version=self.env["hr.version"],
+                parameter=self.env["l10n.id.bpjs.kes.parameter"],
+                floor_policy=self.env["l10n.id.bpjs.kes.floor.policy"],
+                minimum_wage=self.env["l10n.id.payroll.minimum.wage"],
+                eligible_wage=Decimal(0),
+                floor_amount=Decimal(0),
+                wage_ceiling=Decimal(0),
+                contribution_base=Decimal(0),
+                employee_rate=Decimal(0),
+                employer_rate=Decimal(0),
+                additional_family_rate=Decimal(0),
+                employee_amount=0,
+                employer_amount=0,
+                month_review=self.env["l10n.id.bpjs.kes.month.review"],
+                parameter_review=self.env["l10n.id.bpjs.kes.parameter.review"],
             )
 
-        certificates = profile.prior_employer_certificate_ids
-        if certificates.filtered(lambda certificate: certificate.tax_year != tax_year):
-            raise UserError(
-                self.env._(
-                    "A prior-employer certificate tax year must match the final PPh 21 "
-                    "tax year."
-                )
-            )
-        employer_npwp = normalize_npwp(employer_mapping.employer_id.npwp)
-        if certificates.filtered(
-            lambda certificate: normalize_npwp(certificate.prior_employer_npwp)
-            == employer_npwp
-        ):
-            raise UserError(
-                self.env._(
-                    "A prior-employer certificate NPWP must differ from the current "
-                    "PPh 21 employer NPWP."
-                )
-            )
-        if certificates.filtered(
-            lambda certificate: certificate.combine_choice == "pending"
-        ):
-            raise UserError(
-                self.env._(
-                    "Record the employee's include or exclude choice for each "
-                    "prior-employer certificate."
-                )
-            )
-        included_certificates = certificates.filtered(
-            lambda certificate: certificate.combine_choice == "include"
-        )
-        if included_certificates.filtered("special_facility_manual_review"):
-            raise UserError(
-                self.env._(
-                    "A prior-employer certificate marked for special-facility manual "
-                    "review "
-                    "cannot be included automatically."
-                )
-            )
-        prior_employer_net_income_amount = currency.round(
-            sum(included_certificates.mapped("net_income_amount"))
-        )
-        prior_employer_withholding_amount = currency.round(
-            sum(included_certificates.mapped("pph21_withheld_amount"))
-        )
-
-        historical_lines = history.mapped("source_line_ids")
-        historical_taxable_gross = sum(
-            historical_lines.filtered(
-                lambda line: line.classification == "taxable_income"
-            ).mapped("amount")
-        )
-        historical_deductions = sum(
-            historical_lines.filtered(
-                lambda line: line.classification == "permitted_deduction"
-            ).mapped("amount")
-        )
-        current_deductions = sum(
-            line["amount"]
-            for line in source_lines
-            if line["classification"] == "permitted_deduction"
-        )
-        annual_taxable_gross = currency.round(
-            historical_taxable_gross + taxable_gross + prior_employer_net_income_amount
-        )
-        annual_permitted_deduction = currency.round(
-            historical_deductions + current_deductions
-        )
-        annual_net_income = max(
-            currency.round(annual_taxable_gross + annual_permitted_deduction), 0
-        )
-
-        tax_subject_start_date = fields.Date.to_date(profile.tax_subject_start_date)
-        tax_subject_end_date = fields.Date.to_date(profile.tax_subject_end_date)
-        tax_subject_months = (
-            (tax_subject_end_date.year - tax_subject_start_date.year) * 12
-            + tax_subject_end_date.month
-            - tax_subject_start_date.month
-            + 1
-        )
-        annualization_factor = 12 / tax_subject_months
-        annualized_net_income = currency.round(annual_net_income * annualization_factor)
-        taxable_amount = max(currency.round(annualized_net_income - ptkp_amount), 0)
-        article17_values = version._l10n_id_pph21_calculate_article17(taxable_amount)
-        tax_amount_before_multiplier = currency.round(
-            article17_values["tax_due"] * tax_subject_months / 12
-        )
-        prior_withholding_amount = currency.round(
-            sum(history.mapped("withholding_amount"))
-            + prior_employer_withholding_amount
-        )
-        final_tax_due = currency.round(
-            tax_amount_before_multiplier * profile.withholding_multiplier
-        )
-        withholding_amount = currency.round(final_tax_due - prior_withholding_amount)
-
-        return {
-            "profile": profile,
-            "employee_category": profile.employee_category,
-            "payment_method": self.l10n_id_pph21_payment_method,
-            "version": version,
-            "employer_mapping": employer_mapping,
-            "tax_period": tax_period,
-            "tax_year": tax_year,
-            "payment_date": payment_date,
-            "tax_subject_start_date": tax_subject_start_date,
-            "tax_subject_end_date": tax_subject_end_date,
-            "tax_subject_months": tax_subject_months,
-            "annualization_factor": annualization_factor,
-            "annualized_net_income": annualized_net_income,
-            "annual_taxable_gross": annual_taxable_gross,
-            "annual_permitted_deduction": annual_permitted_deduction,
-            "annual_net_income": annual_net_income,
-            "prior_withholding_amount": prior_withholding_amount,
-            "prior_employer_net_income_amount": prior_employer_net_income_amount,
-            "prior_employer_withholding_amount": prior_employer_withholding_amount,
-            "prior_employer_certificates": certificates,
-            "ptkp_code": profile.ptkp_code,
-            "ptkp_amount": ptkp_amount,
-            "tax_id_state": profile.tax_id_state,
-            "tax_id_type": profile.tax_id_type,
-            "tax_id_number": profile.tax_id_number,
-            "withholding_multiplier": profile.withholding_multiplier,
-            "ter_category": ter_category,
-            "ter_rate_percent": 0,
-            "calculation_method": "final_reconciliation",
-            "taxable_gross": taxable_gross,
-            "taxable_base": article17_values["taxable_base"],
-            "taxable_amount": taxable_amount,
-            "tax_amount_before_multiplier": tax_amount_before_multiplier,
-            "withholding_amount": withholding_amount,
-            "result_amount": -withholding_amount,
-            "source_lines": source_lines,
+        versions = self._l10n_id_bpjs_kes_versions(month_start, month_end)
+        eligible_by_version = {
+            version.id: _bpjs_eligible_wage(version) for version in versions
         }
+        wage_changed = len(set(eligible_by_version.values())) > 1
+        workplaces = versions.mapped("work_location_id")
+        workplace_changed = len(workplaces) > 1
+        if (wage_changed or workplace_changed) and not month_reviews:
+            raise UserError(
+                self.env._(
+                    "The BPJS eligible wage or workplace changes during this "
+                    "contribution month; HR must review the period before "
+                    "calculating payroll."
+                )
+            )
+        if new_month_review or (month_reviews and not snapshot):
+            wage_version = month_reviews.wage_version_id
+            floor_version = month_reviews.floor_version_id
+            eligible_wage = _bpjs_decimal(month_reviews.eligible_wage)
+            month_review = month_reviews
+        elif snapshot:
+            wage_version = snapshot.wage_version_id
+            floor_version = snapshot.floor_version_id
+            eligible_wage = _bpjs_decimal(snapshot.eligible_wage)
+            month_review = snapshot.month_review_id
+        else:
+            wage_version = (
+                self.contract_id if self.contract_id in versions else versions[:1]
+            )
+            floor_version = wage_version
+            eligible_wage = eligible_by_version[wage_version.id]
+            month_review = self.env["l10n.id.bpjs.kes.month.review"]
 
-    def _l10n_id_pph21_validate_setup(self):
-        self.ensure_one()
+        parameters = self._l10n_id_bpjs_kes_overlapping(
+            "l10n.id.bpjs.kes.parameter", month_start, month_end
+        )
+        policies = self._l10n_id_bpjs_kes_overlapping(
+            "l10n.id.bpjs.kes.floor.policy",
+            month_start,
+            month_end,
+            [("company_id", "=", self.company_id.id)],
+        )
+        if not parameters:
+            raise UserError(
+                self.env._(
+                    "Configure BPJS Kesehatan rates and ceiling for this contribution "
+                    "month."
+                )
+            )
+        if not policies:
+            raise UserError(
+                self.env._(
+                    "Configure a BPJS Kesehatan wage floor policy for this company and "
+                    "contribution month."
+                )
+            )
+        parameter_review_reason = self._l10n_id_bpjs_kes_parameter_review_reason(
+            versions, month_start, month_end
+        )
+        needs_parameter_review = bool(parameter_review_reason)
+        if needs_parameter_review and not parameter_reviews:
+            raise UserError(parameter_review_reason)
         if (
-            self.l10n_id_pph21_recalculation_of_snapshot_id
-            and not (self.l10n_id_pph21_recalculation_reason or "").strip()
+            needs_parameter_review
+            and month_review
+            and parameter_reviews
+            and parameter_reviews.month_review_id != month_review
         ):
             raise UserError(
                 self.env._(
-                    "Enter a reason before calculating a PPh 21 replacement payslip."
+                    "The Payroll Manager review must confirm the latest HR "
+                    "contribution month review."
                 )
             )
-        result_rules = self._l10n_id_pph21_result_rules()
-        profile_exists = self.env[
-            "l10n.id.payroll.pph21.employee.profile"
-        ].search_count(
-            [
-                ("employee_id", "=", self.employee_id.id),
-                ("tax_year", "=", self.l10n_id_pph21_tax_year),
-            ]
-        )
-        if not result_rules and not profile_exists:
-            return False
-        if not result_rules:
-            raise UserError(
-                self.env._(
-                    "Add the PPh 21 withholding result rule to this salary structure "
-                    "before confirming the payslip."
-                )
-            )
-        if len(result_rules) != 1:
-            raise UserError(
-                self.env._(
-                    "Use exactly one PPh 21 withholding result rule in this salary "
-                    "structure."
-                )
-            )
-        self._l10n_id_pph21_withholding_values({})
-        return True
 
-    def _l10n_id_pph21_check_result_classifications(self):
-        for payslip in self:
-            currency = payslip.company_id.currency_id
-            unclassified_lines = payslip.line_ids.filtered(
-                lambda line, currency=currency: (
-                    not line.l10n_id_pph21_classification
-                    and not currency.is_zero(line.total)
-                )
+        if new_parameter_review or (parameter_reviews and not snapshot):
+            parameter = parameter_reviews.parameter_id
+            floor_policy = parameter_reviews.floor_policy_id
+            floor_version = parameter_reviews.floor_version_id
+            minimum_wage = parameter_reviews.minimum_wage_id
+            floor_amount = _bpjs_decimal(parameter_reviews.floor_amount)
+            employee_rate = _bpjs_decimal(parameter_reviews.employee_rate)
+            employer_rate = _bpjs_decimal(parameter_reviews.employer_rate)
+            additional_family_rate = _bpjs_decimal(
+                parameter_reviews.additional_family_rate
             )
-            if unclassified_lines:
-                line = unclassified_lines[:1]
+            wage_ceiling = _bpjs_decimal(parameter_reviews.wage_ceiling)
+            parameter_review = parameter_reviews
+        elif snapshot:
+            parameter = snapshot.parameter_id
+            floor_policy = snapshot.floor_policy_id
+            minimum_wage = snapshot.minimum_wage_id
+            employee_rate = _bpjs_decimal(snapshot.employee_rate)
+            employer_rate = _bpjs_decimal(snapshot.employer_rate)
+            additional_family_rate = _bpjs_decimal(snapshot.additional_family_rate)
+            wage_ceiling = _bpjs_decimal(snapshot.wage_ceiling)
+            parameter_review = snapshot.parameter_review_id
+            if not new_month_review:
+                floor_version = snapshot.floor_version_id
+                floor_amount = _bpjs_decimal(snapshot.floor_amount)
+            else:
+                floor_version = month_reviews.floor_version_id
+                floor_policy = policies.filtered(
+                    lambda policy: self._l10n_id_bpjs_kes_covers_month(
+                        policy, month_start, month_end
+                    )
+                )[:1]
+                if not floor_policy:
+                    raise UserError(
+                        self.env._(
+                            "The workplace floor changed during this contribution "
+                            "month; a Payroll Manager must review the period before "
+                            "calculating payroll."
+                        )
+                    )
+                if floor_policy.floor_type == "micro_small":
+                    floor_amount = _bpjs_decimal(floor_policy.micro_small_floor_amount)
+                    minimum_wage = self.env["l10n.id.payroll.minimum.wage"]
+                else:
+                    regional_wages = self._l10n_id_bpjs_kes_regional_wages(
+                        floor_version, month_start, month_end
+                    )
+                    if len(
+                        regional_wages
+                    ) != 1 or not self._l10n_id_bpjs_kes_covers_month(
+                        regional_wages, month_start, month_end
+                    ):
+                        raise UserError(
+                            self.env._(
+                                "The workplace floor changed during this contribution "
+                                "month; a Payroll Manager must review the period "
+                                "before calculating payroll."
+                            )
+                        )
+                    minimum_wage = regional_wages
+                    floor_amount = _bpjs_decimal(minimum_wage.amount)
+        else:
+            parameter = parameters.filtered(
+                lambda item: self._l10n_id_bpjs_kes_covers_month(
+                    item, month_start, month_end
+                )
+            )[:1]
+            floor_policy = policies.filtered(
+                lambda item: self._l10n_id_bpjs_kes_covers_month(
+                    item, month_start, month_end
+                )
+            )[:1]
+            if not parameter or not floor_policy:
                 raise UserError(
                     self.env._(
-                        "Set a PPh 21 classification on salary rule '%(rule)s' before "
-                        "calculating this payslip.",
-                        rule=line.salary_rule_id.display_name,
+                        "BPJS rates, ceiling, or workplace floor change during this "
+                        "contribution month; a Payroll Manager must review the period "
+                        "before calculating payroll."
                     )
                 )
+            employee_rate = _bpjs_decimal(parameter.employee_rate)
+            employer_rate = _bpjs_decimal(parameter.employer_rate)
+            additional_family_rate = _bpjs_decimal(parameter.additional_family_rate)
+            wage_ceiling = _bpjs_decimal(parameter.wage_ceiling)
+            parameter_review = self.env["l10n.id.bpjs.kes.parameter.review"]
+            if floor_policy.floor_type == "micro_small":
+                if not floor_policy.micro_small_floor_confirmed:
+                    raise UserError(
+                        self.env._(
+                            "Confirm the micro or small employer floor before "
+                            "calculating BPJS Kesehatan."
+                        )
+                    )
+                floor_amount = _bpjs_decimal(floor_policy.micro_small_floor_amount)
+                minimum_wage = self.env["l10n.id.payroll.minimum.wage"]
+            else:
+                regional_wages = self._l10n_id_bpjs_kes_regional_wages(
+                    floor_version, month_start, month_end
+                )
+                if not regional_wages:
+                    raise UserError(
+                        self.env._(
+                            "Configure the selected UMP or UMK for this workplace and "
+                            "contribution month."
+                        )
+                    )
+                if len(regional_wages) != 1 or not self._l10n_id_bpjs_kes_covers_month(
+                    regional_wages, month_start, month_end
+                ):
+                    raise UserError(
+                        self.env._(
+                            "The selected UMP or UMK changes during this contribution "
+                            "month; a Payroll Manager must review the period before "
+                            "calculating payroll."
+                        )
+                    )
+                minimum_wage = regional_wages
+                floor_amount = _bpjs_decimal(minimum_wage.amount)
+
+        if floor_amount < 0 or floor_amount > wage_ceiling:
+            raise UserError(
+                self.env._(
+                    "The configured BPJS wage floor must be nonnegative and no greater "
+                    "than the statutory wage ceiling."
+                )
+            )
+        contribution_base = min(max(eligible_wage, floor_amount), wage_ceiling)
+        employee_amount = _bpjs_round_rupiah(
+            contribution_base * employee_rate / Decimal(100)
+        )
+        combined_amount = _bpjs_round_rupiah(
+            contribution_base * (employee_rate + employer_rate) / Decimal(100)
+        )
+        return BpjsContributionValues(
+            participation_applicable=True,
+            wage_version=wage_version,
+            floor_version=floor_version,
+            parameter=parameter,
+            floor_policy=floor_policy,
+            minimum_wage=minimum_wage,
+            eligible_wage=eligible_wage,
+            floor_amount=floor_amount,
+            wage_ceiling=wage_ceiling,
+            contribution_base=contribution_base,
+            employee_rate=employee_rate,
+            employer_rate=employer_rate,
+            additional_family_rate=additional_family_rate,
+            employee_amount=employee_amount,
+            employer_amount=combined_amount - employee_amount,
+            month_review=month_review,
+            parameter_review=parameter_review,
+        )
+
+    def _l10n_id_bpjs_kes_create_snapshot(self, values):
+        self.ensure_one()
+        # Payroll users cannot create or edit snapshots; sudo stores the exact
+        # inputs captured by this calculation.
+        return (
+            self.env["l10n.id.bpjs.kes.calculation.snapshot"]
+            .sudo()
+            .create(
+                {
+                    "payslip_id": self.id,
+                    "month_review_id": values.month_review.id,
+                    "parameter_review_id": values.parameter_review.id,
+                    "wage_version_id": values.wage_version.id,
+                    "floor_version_id": values.floor_version.id,
+                    "parameter_id": values.parameter.id,
+                    "floor_policy_id": values.floor_policy.id,
+                    "minimum_wage_id": values.minimum_wage.id,
+                    "participation_applicable": values.participation_applicable,
+                    "eligible_wage": float(values.eligible_wage),
+                    "floor_amount": float(values.floor_amount),
+                    "wage_ceiling": float(values.wage_ceiling),
+                    "contribution_base": float(values.contribution_base),
+                    "employee_rate": float(values.employee_rate),
+                    "employer_rate": float(values.employer_rate),
+                    "additional_family_rate": float(values.additional_family_rate),
+                    "employee_amount": values.employee_amount,
+                    "employer_amount": values.employer_amount,
+                    "created_by_id": self.env.user.id,
+                    "calculated_at": self.env.cr.now(),
+                }
+            )
+        )
 
     def compute_sheet(self):
         for payslip in self:
-            if payslip.l10n_id_pph21_snapshot_ids:
-                raise UserError(
-                    self.env._(
-                        "A confirmed PPh 21 calculation cannot be recomputed; create a "
-                        "replacement payslip."
-                    )
-                )
-            if payslip.l10n_id_pph21_reversal_snapshot_id:
-                raise UserError(
-                    self.env._(
-                        "A PPh 21 refund keeps the original calculation and cannot be "
-                        "recomputed."
-                    )
-                )
-            if payslip.state in ("done", "cancel"):
+            if payslip.state == "done":
                 continue
-            payslip._l10n_id_pph21_validate_setup()
-        result = super().compute_sheet()
-        self.filtered(
-            lambda payslip: payslip.state not in ("done", "cancel")
-        )._l10n_id_pph21_check_result_classifications()
-        return result
+            rules = payslip._get_salary_rules().filtered("l10n_id_bpjs_kes_result_kind")
+            if rules:
+                values = payslip._l10n_id_bpjs_kes_reviewed_contribution_values()
+                payslip._l10n_id_bpjs_kes_create_snapshot(values)
+            super(HrPayslip, payslip).compute_sheet()
+        return True
 
-    def action_payslip_done(self):
-        for payslip in self:
-            if payslip.l10n_id_pph21_snapshot_ids and payslip.state != "done":
-                raise UserError(
-                    self.env._(
-                        "A cancelled PPh 21 payslip cannot be confirmed again; create "
-                        "a replacement payslip."
-                    )
-                )
-            if (
-                payslip.l10n_id_pph21_recalculation_of_snapshot_id
-                and not (payslip.l10n_id_pph21_recalculation_reason or "").strip()
-            ):
-                raise UserError(
-                    self.env._(
-                        "Enter a reason before confirming a PPh 21 replacement payslip."
-                    )
-                )
-            if (
-                payslip.l10n_id_pph21_recalculation_of_snapshot_id
-                and payslip._l10n_id_pph21_has_active_replacement(
-                    payslip.l10n_id_pph21_recalculation_of_snapshot_id,
-                    exclude_replacement=payslip,
-                )
-            ):
-                raise UserError(
-                    self.env._(
-                        "Cancel or fully refund the existing PPh 21 replacement before "
-                        "confirming another."
-                    )
-                )
-        pending_employer_mappings = []
-        for payslip in self:
-            if (
-                payslip.credit_note
-                or payslip.l10n_id_pph21_snapshot_ids
-                or not payslip._l10n_id_pph21_result_rules()
-            ):
-                continue
-            payment_date = fields.Date.to_date(payslip.l10n_id_pph21_payment_date)
-            if not payment_date:
-                continue
-            pending_employer_mappings.append(
-                (payslip.company_id.id, payment_date, payslip.id, payslip)
-            )
-        employer_ids = set()
-        for _, payment_date, _, payslip in sorted(pending_employer_mappings):
-            employer_mapping = self.env[
-                "l10n.id.payroll.pph21.employer.mapping"
-            ]._resolve_and_lock_for_period(
-                payslip.company_id,
-                payment_date,
-                payment_date,
-            )
-            employer_ids.add(employer_mapping.employer_id.id)
-        self.env["l10n.id.payroll.pph21.employer"].browse(
-            sorted(employer_ids)
-        )._lock_npwp_identity()
-        result = super().action_payslip_done()
-        self._l10n_id_pph21_create_snapshots()
-        return result
-
-    def _l10n_id_pph21_create_snapshots(self):
-        for payslip in self.filtered(
-            lambda slip: (
-                slip.state == "done"
-                and not slip.credit_note
-                and not slip.l10n_id_pph21_snapshot_ids
-            )
-        ):
-            result_lines = payslip.line_ids.filtered(
-                lambda line: line.l10n_id_pph21_result_kind == "withholding"
-            )
-            if not result_lines:
-                continue
-            values = payslip._l10n_id_pph21_withholding_values(
-                {
-                    line.id: {
-                        "employee_id": line.employee_id.id,
-                        "contract_id": line.contract_id.id,
-                        "salary_rule_id": line.salary_rule_id.id,
-                        "total": line.total,
-                    }
-                    for line in payslip.line_ids
-                }
-            )
-            snapshot_model = payslip.env[
-                "l10n.id.payroll.pph21.calculation.snapshot"
-            ].with_context(
-                l10n_id_pph21_snapshot_create_token=_PPH21_SNAPSHOT_CREATE_TOKEN,
-            )
-            snapshot_model.create(payslip._l10n_id_pph21_snapshot_values(values))
-
-    def _l10n_id_pph21_snapshot_values(self, values):
+    def get_payroll_dict(self, contracts):
+        result = super().get_payroll_dict(contracts)
         self.ensure_one()
-        employer_mapping = values["employer_mapping"]
-        return {
-            "payslip_id": self.id,
-            "employee_id": self.employee_id.id,
-            "employee_profile_id": values["profile"].id,
-            "employer_id": employer_mapping.employer_id.id,
-            "employer_npwp": employer_mapping.employer_id.npwp,
-            "paying_company_id": self.company_id.id,
-            "nitku": employer_mapping.nitku,
-            "payment_date": values["payment_date"],
-            "tax_period": values["tax_period"],
-            "tax_year": values["tax_year"],
-            "tax_subject_start_date": values.get(
-                "tax_subject_start_date", values["profile"].tax_subject_start_date
-            ),
-            "tax_subject_end_date": values.get(
-                "tax_subject_end_date", values["profile"].tax_subject_end_date
-            ),
-            "employee_category": values["employee_category"],
-            "payment_method": values["payment_method"],
-            "ptkp_code": values["ptkp_code"],
-            "ptkp_amount": values["ptkp_amount"],
-            "tax_id_state": values["tax_id_state"],
-            "tax_id_type": values["tax_id_type"],
-            "tax_id_number": values["tax_id_number"],
-            "statutory_version_id": values["version"].id,
-            "statutory_version_code": values["version"].code,
-            "ter_category": values["ter_category"],
-            "ter_rate_percent": values["ter_rate_percent"],
-            "taxable_gross": values["taxable_gross"],
-            "tax_amount_before_multiplier": values["tax_amount_before_multiplier"],
-            "withholding_multiplier": values["withholding_multiplier"],
-            "withholding_amount": values["withholding_amount"],
-            "result_amount": values["result_amount"],
-            "recalculation_of_snaps"
-            "hot_id": self.l10n_id_pph21_recalculation_of_snapshot_id.id or False,
-            "recalculation_reason": (
-                self.l10n_id_pph21_recalculation_reason or ""
-            ).strip()
-            or False,
-            "calculation_method": values.get("calculation_method", "monthly_ter"),
-            "taxable_base": values.get("taxable_base", values["taxable_gross"]),
-            "taxable_amount": values.get("taxable_amount", 0),
-            "tax_subject_months": values.get("tax_subject_months", 0),
-            "annualization_factor": values.get("annualization_factor", 1.0),
-            "annualized_net_income": values.get("annualized_net_income", 0),
-            "annual_taxable_gross": values.get("annual_taxable_gross", 0),
-            "annual_permitted_deduction": values.get("annual_permitted_deduction", 0),
-            "annual_net_income": values.get("annual_net_income", 0),
-            "prior_withholding_amount": values.get("prior_withholding_amount", 0),
-            "prior_employer_net_income_amount": values.get(
-                "prior_employer_net_income_amount", 0
-            ),
-            "prior_employer_withholding_amount": values.get(
-                "prior_employer_withholding_amount", 0
-            ),
-            "created_by_id": self.env.user.id,
-            "confirmed_at": self.env.cr.now(),
-            "source_line_ids": [
-                Command.create(
-                    {
-                        "salary_rule_id": line["salary_rule_id"],
-                        "contract_id": line["contract_id"],
-                        "rule_code": line["rule_code"],
-                        "rule_name": line["rule_name"],
-                        "classification": line["classification"],
-                        "amount": line["amount"],
-                        "sequence": line["sequence"],
-                    }
+        rules = self._get_salary_rules().filtered("l10n_id_bpjs_kes_result_kind")
+        if not rules:
+            return result
+        values = self._l10n_id_bpjs_kes_reviewed_contribution_values()
+        target_contract = (
+            self.contract_id if self.contract_id in contracts else contracts[:1]
+        )
+        result.update(
+            {
+                "bpjs_standard_contract_id": target_contract.id,
+                "bpjs_participation_applicable": values.participation_applicable,
+                "bpjs_standard_employee_by_contract": {
+                    contract.id: -values.employee_amount
+                    if contract == target_contract
+                    else 0
+                    for contract in contracts
+                },
+                "bpjs_standard_employer_by_contract": {
+                    contract.id: values.employer_amount
+                    if contract == target_contract
+                    else 0
+                    for contract in contracts
+                },
+                "bpjs_standard_contribution_base": float(values.contribution_base),
+                "bpjs_standard_additional_family_rate": float(
+                    values.additional_family_rate
+                ),
+            }
+        )
+        result = self._l10n_id_bpjs_kes_add_family_payroll_values(result, contracts)
+        result = self._l10n_id_bpjs_kes_add_adjustment_payroll_values(result, contracts)
+        return result
+
+    def action_l10n_id_bpjs_kes_reopen(self):
+        if not self.env.user.has_group("payroll.group_payroll_manager"):
+            raise AccessError(
+                self.env._("Only Payroll Managers can reopen finalized BPJS payslips.")
+            )
+        for payslip in self:
+            if payslip.state != "done":
+                raise UserError(
+                    self.env._(
+                        "Only finalized payslips can be reopened for BPJS "
+                        "recalculation."
+                    )
                 )
-                for line in values["source_lines"]
-            ],
-            "prior_employer_certificate_ids": [
-                Command.create(
-                    {
-                        "source_certificate_id": certificate.id,
-                        "certificate_type": certificate.certificate_type,
-                        "certificate_number": certificate.certificate_number,
-                        "prior_employer_npwp": certificate.prior_employer_npwp,
-                        "tax_year": certificate.tax_year,
-                        "net_income_amount": certificate.net_income_amount,
-                        "pph21_withheld_amount": certificate.pph21_withheld_amount,
-                        "combine_choice": certificate.combine_choice,
-                        "special_facility_"
-                        "manual_review": certificate.special_facility_manual_review,
-                    }
+        return self.write({"state": "draft"})
+
+    def _l10n_id_bpjs_kes_add_family_payroll_values(self, result, contracts):
+        self.ensure_one()
+        family_rules = self._get_salary_rules().filtered(
+            lambda rule: (
+                rule.l10n_id_bpjs_kes_result_kind == "additional_family_employee"
+            )
+        )
+        if not family_rules:
+            return result
+
+        family_count = 0
+        family_amount = 0
+        if result["bpjs_participation_applicable"]:
+            month_start = self.date_from.replace(day=1)
+            coverage = self.env["l10n.id.bpjs.kes.additional.family"]._get_for_month(
+                self.employee_id, self.company_id, month_start
+            )
+            family_count = coverage.additional_family_count
+            if family_count and not coverage.written_authorization_on_file:
+                raise UserError(
+                    self.env._(
+                        "Record the employee's written additional-family deduction "
+                        "authorization "
+                        "before calculating payroll."
+                    )
                 )
-                for certificate in values.get(
-                    "prior_employer_certificates",
-                    self.env["l10n.id.payroll.pph21.prior.employer.certificate"],
-                )
-            ],
+            if family_count:
+                base = Decimal(str(result["bpjs_standard_contribution_base"]))
+                rate = Decimal(str(result["bpjs_standard_additional_family_rate"]))
+                per_person_amount = _bpjs_round_rupiah(base * rate / Decimal(100))
+                family_amount = per_person_amount * family_count
+
+        target_contract_id = result["bpjs_standard_contract_id"]
+        result.update(
+            {
+                "bpjs_additional_family_count": family_count,
+                "bpjs_additional_family_employee_by_contract": {
+                    contract.id: -family_amount
+                    if contract.id == target_contract_id
+                    else 0
+                    for contract in contracts
+                },
+            }
+        )
+        return result
+
+    def _l10n_id_bpjs_kes_add_adjustment_payroll_values(self, result, contracts):
+        self.ensure_one()
+        adjustments = self.l10n_id_bpjs_kes_adjustment_ids
+        adjustments._check_salary_rules(self, set(adjustments.mapped("share")))
+        adjustments._check_authorization()
+        amounts = {
+            share: sum(
+                adjustment.amount
+                for adjustment in adjustments
+                if adjustment.share == share
+            )
+            for share in ("employee", "employer", "additional_family_employee")
         }
+        target_contract_id = result["bpjs_standard_contract_id"]
+        result.update(
+            {
+                f"bpjs_{share}_by_contract": {
+                    contract.id: amount if contract.id == target_contract_id else 0
+                    for contract in contracts
+                }
+                for share, amount in (
+                    ("adjustment_employee", -amounts["employee"]),
+                    ("adjustment_employer", amounts["employer"]),
+                    (
+                        "adjustment_additional_family_employee",
+                        -amounts["additional_family_employee"],
+                    ),
+                )
+            }
+        )
+        return result
 
-    def get_l10n_id_payroll_pph21_employer_context(self):
+    def _l10n_id_bpjs_kes_has_regular_result_rules(self):
         self.ensure_one()
-        self.check_access("read")
-        if not self.company_id or not self.date_from or not self.date_to:
+        return bool(
+            self._get_salary_rules().filtered(
+                lambda rule: (
+                    rule.l10n_id_bpjs_kes_result_kind
+                    in {
+                        "standard_employee",
+                        "standard_employer",
+                        "additional_family_employee",
+                    }
+                )
+            )
+        )
+
+    def _l10n_id_bpjs_kes_active_claim_domain(self):
+        self.ensure_one()
+        month_start = self.date_from.replace(day=1)
+        return [
+            ("employee_id", "=", self.employee_id.id),
+            ("company_id", "=", self.company_id.id),
+            ("contribution_month", "=", month_start),
+        ]
+
+    def _l10n_id_bpjs_kes_claim_active_contribution(self):
+        self.ensure_one()
+        if not self._l10n_id_bpjs_kes_has_regular_result_rules():
+            return
+        month_start = self.date_from.replace(day=1)
+        month_end = month_start + relativedelta(months=1, days=-1)
+        if self.date_from != month_start or self.date_to != month_end:
             raise UserError(
                 self.env._(
-                    "Set a paying company and complete payroll period before PPh 21 "
-                    "calculation."
+                    "BPJS Kesehatan standard contributions require a calendar-month "
+                    "payslip."
                 )
             )
-        mapping = self.env[
-            "l10n.id.payroll.pph21.employer.mapping"
-        ]._resolve_for_period(
-            self.company_id,
-            self.date_from,
-            self.date_to,
+
+        # Active contribution claims are private workflow records with no direct payroll
+        # ACL.
+        Claim = self.env["l10n.id.bpjs.kes.active.contribution"].sudo()
+        if Claim.search_count([("payslip_id", "=", self.id)]):
+            return
+        try:
+            with self.env.cr.savepoint():
+                Claim.create(
+                    {
+                        "employee_id": self.employee_id.id,
+                        "company_id": self.company_id.id,
+                        "contribution_month": month_start,
+                        "payslip_id": self.id,
+                    }
+                )
+        except (IntegrityError, SerializationFailure):
+            raise UserError(
+                self.env._(
+                    "An active BPJS contribution already exists for this employee, "
+                    "company, and contribution month."
+                )
+            ) from None
+
+    def _l10n_id_bpjs_kes_release_active_contribution(self):
+        self.ensure_one()
+        # Only this internal state transition may remove the system-owned active claim.
+        self.env["l10n.id.bpjs.kes.active.contribution"].sudo().search(
+            [
+                ("payslip_id", "=", self.id),
+            ]
+        ).unlink()
+
+    def _l10n_id_bpjs_kes_block_cancel_undo_with_replacement(self):
+        self.ensure_one()
+        # Read the private active claim to prevent reactivation beside a replacement.
+        claim = (
+            self.env["l10n.id.bpjs.kes.active.contribution"]
+            .sudo()
+            .search(self._l10n_id_bpjs_kes_active_claim_domain(), limit=1)
         )
-        return {
-            "employer_id": mapping.employer_id.id,
-            "employer_npwp": mapping.employer_id.npwp,
-            "company_id": mapping.company_id.id,
-            "nitku": mapping.nitku,
-            "effective_from": fields.Date.to_string(mapping.date_start),
-            "effective_through": fields.Date.to_string(mapping.date_end)
-            if mapping.date_end
-            else False,
+        if claim and claim.payslip_id != self:
+            raise UserError(
+                self.env._(
+                    "A cancelled BPJS contribution cannot be reactivated while a "
+                    "replacement is active."
+                )
+            )
+
+    def copy(self, default=None):
+        default = dict(default or {})
+        if (
+            default.get("credit_note")
+            and self._l10n_id_bpjs_kes_has_regular_result_rules()
+        ):
+            default["l10n_id_bpjs_kes_refund_original_id"] = self.id
+        copied_payslip = super().copy(default)
+        original_id = default.get("l10n_id_bpjs_kes_refund_original_id")
+        if original_id:
+            # Only the internal refund-copy flow can pass a claim ID in context.
+            Claim = self.env["l10n.id.bpjs.kes.refund.claim"].sudo()
+            internal_refund = (
+                self.env.context.get(_REFUND_CLAIM_WORKFLOW_CONTEXT_KEY)
+                is _REFUND_CLAIM_WORKFLOW_CONTEXT_TOKEN
+            )
+            claim_ids = self.env.context.get(_REFUND_CLAIM_IDS_CONTEXT_KEY, {})
+            claim = (
+                Claim.browse(claim_ids.get(original_id))
+                if internal_refund
+                else Claim.search(
+                    [
+                        ("original_payslip_id", "=", original_id),
+                        ("refund_payslip_id", "=", False),
+                    ],
+                    limit=1,
+                )
+            )
+            if claim:
+                claim.write({"refund_payslip_id": copied_payslip.id})
+        if (
+            default.get("credit_note")
+            and self._l10n_id_bpjs_kes_has_regular_result_rules()
+        ):
+            self.ensure_one()
+            adjustments = self.l10n_id_bpjs_kes_adjustment_ids
+            if adjustments:
+                self.env["l10n.id.bpjs.kes.contribution.adjustment"].create(
+                    [
+                        {
+                            "payslip_id": copied_payslip.id,
+                            "share": adjustment.share,
+                            "amount": adjustment.amount,
+                            "contribution_month": adjustment.contribution_month,
+                            "reason": adjustment.reason,
+                            "reversal_of_id": adjustment.id,
+                        }
+                        for adjustment in adjustments
+                    ]
+                )
+        return copied_payslip
+
+    def refund_sheet(self):
+        bpjs_payslips = self.filtered(
+            lambda payslip: payslip._l10n_id_bpjs_kes_has_regular_result_rules()
+        )
+        if not bpjs_payslips:
+            return super().refund_sheet()
+        if any(
+            payslip.credit_note or payslip.state != "done" for payslip in bpjs_payslips
+        ):
+            raise UserError(
+                self.env._(
+                    "Only a confirmed regular BPJS contribution can be fully refunded."
+                )
+            )
+        if any(payslip.refunded_id for payslip in bpjs_payslips):
+            raise UserError(
+                self.env._("A BPJS contribution can be fully refunded only once.")
+            )
+
+        # Refund claims are internal workflow links and are not directly editable by
+        # payroll users.
+        RefundClaim = self.env["l10n.id.bpjs.kes.refund.claim"].sudo()
+        with self.env.cr.savepoint():
+            existing_claims = RefundClaim.search(
+                [
+                    ("original_payslip_id", "in", bpjs_payslips.ids),
+                ],
+                limit=1,
+            )
+            if existing_claims:
+                raise UserError(
+                    self.env._("A BPJS contribution can be fully refunded only once.")
+                )
+            ordered_payslips = bpjs_payslips.sorted(
+                key=lambda slip: (
+                    slip.company_id.id,
+                    slip.employee_id.id,
+                    slip.date_from,
+                    slip.id,
+                )
+            )
+            for payslip in ordered_payslips:
+                month_start = payslip.date_from.replace(day=1)
+                month_end = month_start + relativedelta(months=1, days=-1)
+                if payslip.date_from != month_start or payslip.date_to != month_end:
+                    raise UserError(
+                        self.env._(
+                            "BPJS Kesehatan standard contributions require a "
+                            "calendar-month payslip."
+                        )
+                    )
+            try:
+                with self.env.cr.savepoint():
+                    claims = RefundClaim.create(
+                        [
+                            {"original_payslip_id": payslip.id}
+                            for payslip in ordered_payslips
+                        ]
+                    )
+            except (IntegrityError, SerializationFailure):
+                raise UserError(
+                    self.env._("A BPJS contribution can be fully refunded only once.")
+                ) from None
+            claim_ids = dict(zip(ordered_payslips.ids, claims.ids, strict=False))
+            for payslip in ordered_payslips:
+                payslip._l10n_id_bpjs_kes_claim_active_contribution()
+                payslip._l10n_id_bpjs_kes_release_active_contribution()
+
+            refund_context_key = _REFUND_CLAIM_WORKFLOW_CONTEXT_KEY
+            refund_context_token = _REFUND_CLAIM_WORKFLOW_CONTEXT_TOKEN
+            refund_context = {
+                refund_context_key: refund_context_token,
+                _REFUND_CLAIM_IDS_CONTEXT_KEY: claim_ids,
+            }
+            refund_self = self.with_context(refund_context)
+            result = super(HrPayslip, refund_self).refund_sheet()
+        return result
+
+    def write(self, values):  # noqa: C901
+        if "date_from" in values and "l10n_id_bpjs_kes_reporting_month" not in values:
+            date_from = fields.Date.to_date(values["date_from"])
+            if date_from:
+                values = {
+                    **values,
+                    "l10n_id_bpjs_kes_reporting_month": date_from.replace(day=1),
+                }
+        if not values.get("state"):
+            bpjs_payslips = self.filtered(
+                lambda payslip: payslip._l10n_id_bpjs_kes_has_regular_result_rules()
+            )
+            protected_fields = {
+                "employee_id",
+                "company_id",
+                "date_from",
+                "date_to",
+                "contract_id",
+                "struct_id",
+                "credit_note",
+                "l10n_id_bpjs_kes_refund_original_id",
+            }
+            if protected_fields.intersection(values) and any(
+                payslip.state in ("done", "cancel") for payslip in bpjs_payslips
+            ):
+                raise UserError(
+                    self.env._(
+                        "Confirmed BPJS employee, company, period, result, and refund "
+                        "context cannot be changed."
+                    )
+                )
+            return super().write(values)
+
+        self.check_access("write")
+        target_state = values["state"]
+        bpjs_payslips = self.filtered(
+            lambda payslip: payslip._l10n_id_bpjs_kes_has_regular_result_rules()
+        )
+        context_fields = {
+            "employee_id",
+            "company_id",
+            "date_from",
+            "date_to",
+            "contract_id",
+            "struct_id",
+            "credit_note",
+            "l10n_id_bpjs_kes_refund_original_id",
         }
+        if context_fields.intersection(values) and any(
+            payslip.state == "done" for payslip in bpjs_payslips
+        ):
+            raise UserError(
+                self.env._(
+                    "Confirmed BPJS employee, company, period, and structure context "
+                    "cannot be changed."
+                )
+            )
+
+        ordered_payslips = bpjs_payslips.sorted(
+            key=lambda slip: (
+                slip.company_id.id,
+                slip.employee_id.id,
+                slip.date_from,
+                slip.id,
+            )
+        )
+        if target_state == "done":
+            refund_payslips = ordered_payslips.filtered("credit_note")
+            refund_claim_pairs = set()
+            if refund_payslips:
+                # Resolve all refunds in one query; their claims are hidden from payroll
+                # ACLs.
+                refund_claims = (
+                    self.env["l10n.id.bpjs.kes.refund.claim"]
+                    .sudo()
+                    .search(
+                        fields.Domain(
+                            "original_payslip_id",
+                            "in",
+                            refund_payslips.mapped(
+                                "l10n_id_bpjs_kes_refund_original_id"
+                            ).ids,
+                        )
+                        & fields.Domain("refund_payslip_id", "in", refund_payslips.ids)
+                    )
+                )
+                refund_claim_pairs = {
+                    (claim.original_payslip_id.id, claim.refund_payslip_id.id)
+                    for claim in refund_claims
+                }
+            for payslip in ordered_payslips:
+                if payslip.credit_note:
+                    if not payslip.l10n_id_bpjs_kes_refund_original_id:
+                        raise UserError(
+                            self.env._(
+                                "Use the payslip refund workflow for a BPJS reversal."
+                            )
+                        )
+                    if (
+                        payslip.l10n_id_bpjs_kes_refund_original_id.id,
+                        payslip.id,
+                    ) not in refund_claim_pairs:
+                        raise UserError(
+                            self.env._(
+                                "Use the payslip refund workflow for a BPJS reversal."
+                            )
+                        )
+                    continue
+                if payslip.refunded_id and payslip.refunded_id.state == "done":
+                    raise UserError(
+                        self.env._(
+                            "A fully refunded BPJS contribution cannot be reactivated."
+                        )
+                    )
+                payslip._l10n_id_bpjs_kes_claim_active_contribution()
+        else:
+            if target_state == "draft":
+                for payslip in ordered_payslips.filtered(
+                    lambda slip: slip.state == "done"
+                ):
+                    if payslip.refunded_id and payslip.refunded_id.state == "done":
+                        raise UserError(
+                            self.env._(
+                                "A fully refunded BPJS contribution cannot be returned "
+                                "to draft."
+                            )
+                        )
+                for payslip in ordered_payslips.filtered(
+                    lambda slip: slip.state == "cancel"
+                ):
+                    payslip._l10n_id_bpjs_kes_block_cancel_undo_with_replacement()
+            for refund in ordered_payslips.filtered(
+                lambda slip: slip.credit_note and slip.state == "done"
+            ):
+                original = refund.l10n_id_bpjs_kes_refund_original_id
+                if original and original not in self and original.state == "done":
+                    original._l10n_id_bpjs_kes_claim_active_contribution()
+            for payslip in ordered_payslips:
+                if not payslip.credit_note:
+                    payslip._l10n_id_bpjs_kes_release_active_contribution()
+
+        return super().write(values)
