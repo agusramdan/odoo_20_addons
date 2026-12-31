@@ -88,6 +88,14 @@
                             <field name="tax_year" />
                             <field name="employee_category" />
                             <field name="payment_method" />
+                            <field
+                                name="recipient_category"
+                                groups="l10n_id_payroll.group_pph21_user"
+                            />
+                            <field
+                                name="payment_pattern"
+                                groups="l10n_id_payroll.group_pph21_user"
+                            />
                             <field name="employer_npwp" />
                             <field name="paying_company_id" />
                             <field name="nitku" />
@@ -120,11 +128,26 @@
                                     <field name="tax_period" />
                                     <field name="tax_year" />
                                     <field name="payment_method" />
+                                    <field
+                                        name="payment_method_source"
+                                        groups="l10n_id_payroll.group_pph21_user"
+                                    />
                                     <field name="tax_subject_start_date" />
                                     <field name="tax_subject_end_date" />
                                     <field name="recalculation_of_snapshot_id" />
                                     <field name="recalculation_reason" />
                                     <field name="statutory_version_code" />
+                                </group>
+                                <group
+                                    string="Recipient Classification"
+                                    groups="l10n_id_payroll.group_pph21_user"
+                                >
+                                    <field name="recipient_category" />
+                                    <field name="recipient_category_source" />
+                                    <field name="residency_scope" />
+                                    <field name="residency_source" />
+                                    <field name="payment_pattern" />
+                                    <field name="payment_pattern_source" />
                                 </group>
                                 <group string="Employee Tax Profile">
                                     <field name="employee_id" />
