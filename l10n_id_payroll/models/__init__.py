@@ -18,6 +18,8 @@ from . import l10n_id_bpjs_kes_participation
 from . import l10n_id_bpjs_kes_refund_claim
 from . import bpjs_fixed_allowance
 from . import payroll_payslip
+from . import l10n_id_payroll_overtime_evidence
+from . import payroll_payslip_overtime_evidence
 from . import payroll_payslip_line
 from . import payroll_salary_rule
 from . import l10n_id_statutory_employer

@@ -73,6 +73,7 @@
         "views/thr_wage_review_views.xml",
         "views/thr_policy_views.xml",
         "views/thr_payslip_views.xml",
+        "views/payroll_overtime_evidence_views.xml",
         "views/thr_group_report_views.xml",
     ],
 }
