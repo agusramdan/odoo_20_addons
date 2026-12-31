@@ -985,6 +985,9 @@ class PayrollPayslip(models.Model):
         employer_mapping = values["employer_mapping"]
         return {
             "payslip_id": self.id,
+            "bpmp_position": (
+                (self.contract_id.job_id.name or "").strip() or False
+            ),
             "employee_id": self.employee_id.id,
             "employee_profile_id": values["profile"].id,
             "employer_id": employer_mapping.employer_id.id,

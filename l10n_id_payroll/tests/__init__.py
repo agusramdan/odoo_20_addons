@@ -23,3 +23,4 @@ from . import test_permanent_monthly_ter
 from . import test_nonpermanent_daily
 from . import test_nonpermanent_weekly_payments
 from . import test_permanent_final_reconciliation
+from . import test_bpmp

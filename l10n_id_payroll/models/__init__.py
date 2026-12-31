@@ -48,3 +48,9 @@ from . import payroll_payslip_nonpermanent_daily
 from . import payroll_payslip_weekly
 from . import pph21_payroll_payslip_line
 from . import pph21_payroll_salary_rule
+
+from . import l10n_id_bpmp_history
+from . import l10n_id_bpmp_batch
+from . import l10n_id_bpmp_outcome
+from . import l10n_id_bpmp_template
+from . import l10n_id_payroll_pph21_calculation_snapshot

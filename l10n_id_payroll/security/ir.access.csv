@@ -79,3 +79,11 @@ access_statutory_employer_scope_manager,statutory reporting scope manager,l10n.i
 access_statutory_employer_scope_user,statutory reporting scope user,l10n.id.statutory.employer.scope,group_statutory_reporting_user,r,"[('verification_state', '=', 'verified'), ('assignment_ids', 'any', [('active', '=', True), ('user_id', '=', user.id)])]"
 access_statutory_employer_assignment_manager,statutory reporting assignment manager,l10n.id.statutory.employer.assignment,group_statutory_reporting_manager,crud,
 access_statutory_employer_assignment_user,statutory reporting assignment user,l10n.id.statutory.employer.assignment,group_statutory_reporting_user,r,"[('active', '=', True), ('user_id', '=', user.id), ('scope_id.verification_state', '=', 'verified')]"
+bpmp_template_admin,BPMP template review,l10n.id.bpmp.template,base.group_system,cru,
+bpmp_template_read,BPMP template,l10n.id.bpmp.template,l10n_id_payroll.group_pph21_user,r,
+bpmp_export_user,BPMP preparation,l10n.id.bpmp.export,l10n_id_payroll.group_pph21_user,crud,
+bpmp_export_scope,BPMP preparation scope,l10n.id.bpmp.export,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
+bpmp_batch_user,BPMP batch,l10n.id.bpmp.batch,l10n_id_payroll.group_pph21_user,r,
+bpmp_batch_scope,BPMP batch scope,l10n.id.bpmp.batch,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
+bpmp_outcome_user,BPMP manual history,l10n.id.bpmp.outcome,l10n_id_payroll.group_pph21_user,cr,
+bpmp_outcome_scope,BPMP history scope,l10n.id.bpmp.outcome,,crud,"[('batch_id.company_id','in',company_ids),('batch_id.employer_id.user_ids','in',[user.id])]"

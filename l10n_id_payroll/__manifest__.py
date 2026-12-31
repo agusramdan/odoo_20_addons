@@ -30,6 +30,7 @@
         "views/payroll_payslip_fixed_allowance_views.xml",
         "views/payroll_payslip_weekly_views.xml",
         "views/pph21_statutory_views.xml",
+        "views/bpmp_views.xml",
         "views/bpjs_hr_employee_views.xml",
         "views/bpjs_contribution_views.xml",
         "views/bpjs_adjustment_views.xml",

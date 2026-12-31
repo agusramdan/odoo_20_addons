@@ -173,3 +173,26 @@ a database with payroll history or company setup. Ticket 13 is the release gate
 for testing a data-preserving upgrade before legacy addon identities are
 removed. New databases use `l10n_id_payroll` for these non-accounting
 capabilities.
+
+## Coretax BPMP manual workflow
+
+A PPh 21 officer can open **PPh 21 > Prepare BPMP** to review confirmed
+permanent monthly TER snapshots for one employer, paying company, and tax
+month. The preflight shows eligible snapshots and blocked rows. If some rows
+are blocked, the officer must explicitly allow a partial company batch; the
+blocked rows and included snapshots are saved with that batch. Confirmed
+snapshot values are used, so later employee or contract edits do not rewrite an
+export history.
+
+**Production XML generation is disabled.** This release has no independently
+verified official DJP template and converter pair. Registering files and
+recording a layout review does not establish official compatibility or enable
+production generation. Synthetic test fixtures do not prove DJP compatibility.
+Enablement requires maintainers to verify the official artifacts and update the
+reviewed checksum-to-column mapping with a regression test against the verified
+layout.
+
+When a batch exists, officers can append manual import, rejection, issuance,
+correction, and cancellation outcomes. Odoo does not connect to Coretax or
+submit, issue, correct, or cancel filings. Batch and outcome history is
+immutable and retains its actor and recording time.
