@@ -14,7 +14,7 @@ class TestFixedAllowance(BaseCommon):
         "payroll.group_payroll_manager",
     )
 
-    def test_salary_rule_uses_full_monthly_entitlements(self):
+    def test_salary_rule_shows_allowances_and_preserves_full_monthly_amount(self):
         idr = self.env.ref("base.IDR")
         idr.sudo().active = True
         company = self.env["res.company"].create(
@@ -44,41 +44,16 @@ class TestFixedAllowance(BaseCommon):
                 ],
             }
         )
-        category = (
-            self.env["payroll.salary.rule.category"]
-            .with_company(company)
-            .create(
-                {
-                    "name": "Test Allowance",
-                    "code": "TEST_ALLOWANCE",
-                }
-            )
+        setup = self.env["l10n.id.payroll.monthly.structure.setup"].create(
+            {"company_id": company.id}
         )
-        rule = (
-            self.env["payroll.salary.rule"]
-            .with_company(company)
-            .create(
-                {
-                    "name": "Fixed Allowance Entitlements",
-                    "code": "FIXED_ALLOWANCES",
-                    "category_id": category.id,
-                    "condition_select": "none",
-                    "amount_select": "code",
-                    "amount_python_"
-                    "compute": "result = contract.l10n_id_fixed_allowance_total",
-                }
-            )
+        action = setup.action_create_structure()
+        structure = self.env["payroll.structure"].browse(action["res_id"])
+        rule = structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.l10n_id_fixed_allowance_results
         )
-        structure = (
-            self.env["payroll.structure"]
-            .with_company(company)
-            .create(
-                {
-                    "name": "Allowance Test Structure",
-                    "rule_ids": [Command.link(rule.id)],
-                }
-            )
-        )
+        self.assertEqual(len(rule), 1)
+        rule.amount_python_compute = "result = 1\nresult_rate = 50"
         payslip = (
             self.env["payroll.payslip"]
             .with_company(company)
@@ -87,29 +62,49 @@ class TestFixedAllowance(BaseCommon):
                     "employee_id": employee.id,
                     "contract_id": version.id,
                     "struct_id": structure.id,
-                    "date_from": "2026-01-01",
+                    "date_from": "2026-01-16",
                     "date_to": "2026-01-31",
                 }
             )
         )
         self.assertEqual(version.currency_id, idr)
-        payslip.compute_sheet()
-        self.assertEqual(
-            payslip.line_ids.filtered(
-                lambda line: line.code == "FIXED_ALLOWANCES"
-            ).total,
-            1_000_000,
+        payslip.action_payslip_done()
+        allowance_lines = payslip.line_ids.filtered(
+            lambda line: line.salary_rule_id == rule and line.appears_on_payslip
         )
+        self.assertEqual(allowance_lines.mapped("name"), ["Housing", "Transport"])
+        self.assertEqual(allowance_lines.mapped("amount"), [800_000, 200_000])
+        self.assertEqual(allowance_lines.mapped("rate"), [50, 50])
+        self.assertEqual(allowance_lines.mapped("total"), [400_000, 100_000])
+        self.assertEqual(
+            allowance_lines.mapped("l10n_id_full_monthly_amount"), [800_000, 200_000]
+        )
+        aggregate_line = payslip.line_ids.filtered(
+            lambda line: line.salary_rule_id == rule and not line.appears_on_payslip
+        )
+        self.assertEqual(aggregate_line.code, "FIXED_ALLOWANCES")
+        self.assertEqual(aggregate_line.total, 500_000)
+        self.assertEqual(payslip.state, "done")
 
     def test_new_version_copies_allowances_without_changing_history(self):
+        company = self.env.company
         employee = self.env["hr.employee"].create(
-            {"name": "Versioned Allowance Employee"}
+            {
+                "name": "Versioned Allowance Employee",
+                "company_id": company.id,
+            }
         )
+        setup = self.env["l10n.id.payroll.monthly.structure.setup"].create(
+            {"company_id": company.id}
+        )
+        structure_action = setup.action_create_structure()
+        structure = self.env["payroll.structure"].browse(structure_action["res_id"])
         previous = employee.version_id
         previous.write(
             {
                 "contract_date_start": "2026-01-01",
                 "wage": 8_000_000,
+                "payroll_struct_id": structure.id,
                 "l10n_id_fixed_allowance_ids": [
                     Command.create(
                         {
@@ -141,6 +136,45 @@ class TestFixedAllowance(BaseCommon):
         self.assertEqual(transport.monthly_amount, 350_000)
         self.assertEqual(later.l10n_id_fixed_allowance_total, 1_350_000)
         self.assertEqual(previous.l10n_id_fixed_allowance_total, 1_000_000)
+
+        payslip_model = self.env["payroll.payslip"].with_company(company)
+        previous_payslip = payslip_model.create(
+            {
+                "employee_id": employee.id,
+                "contract_id": previous.id,
+                "struct_id": structure.id,
+                "date_from": "2026-01-01",
+                "date_to": "2026-01-31",
+            }
+        )
+        later_payslip = payslip_model.create(
+            {
+                "employee_id": employee.id,
+                "contract_id": later.id,
+                "struct_id": structure.id,
+                "date_from": "2026-02-01",
+                "date_to": "2026-02-28",
+            }
+        )
+        previous_payslip.action_payslip_done()
+        later_payslip.action_payslip_done()
+
+        previous_allowance_lines = previous_payslip.line_ids.filtered(
+            lambda line: line.appears_on_payslip
+            and line.salary_rule_id.l10n_id_fixed_allowance_results
+        )
+        later_allowance_lines = later_payslip.line_ids.filtered(
+            lambda line: line.appears_on_payslip
+            and line.salary_rule_id.l10n_id_fixed_allowance_results
+        )
+        self.assertEqual(
+            previous_allowance_lines.mapped("l10n_id_full_monthly_amount"),
+            [800_000, 200_000],
+        )
+        self.assertEqual(
+            later_allowance_lines.mapped("l10n_id_full_monthly_amount"),
+            [1_000_000, 350_000],
+        )
 
     def test_employee_form_edits_selected_version(self):
         employee = self.env["hr.employee"].create({"name": "Form Allowance Employee"})

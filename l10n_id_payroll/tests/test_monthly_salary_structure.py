@@ -28,13 +28,23 @@ class TestMonthlySalaryStructure(BaseCommon):
             ("company_id", "=", company.id),
             ("code", "=", "BASIC_WAGE"),
         ]
+        allowance_rule_domain = [
+            ("company_id", "=", company.id),
+            ("code", "=", "FIXED_ALLOWANCES"),
+        ]
         category_domain = [
             ("company_id", "=", company.id),
             ("code", "=", "BASIC_WAGE"),
         ]
+        allowance_category_domain = [
+            ("company_id", "=", company.id),
+            ("code", "=", "ALW"),
+        ]
         structure_count = Structure.search_count(structure_domain)
         rule_count = Rule.search_count(rule_domain)
+        allowance_rule_count = Rule.search_count(allowance_rule_domain)
         category_count = Category.search_count(category_domain)
+        allowance_category_count = Category.search_count(allowance_category_domain)
 
         with Form(
             Setup,
@@ -44,24 +54,42 @@ class TestMonthlySalaryStructure(BaseCommon):
         setup = setup_form.record
         first_action = setup.action_create_structure()
         structure = Structure.browse(first_action["res_id"])
-        rule = structure.rule_ids
+        rule = structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "BASIC_WAGE"
+        )
+        allowance_rule = structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "FIXED_ALLOWANCES"
+        )
         category = rule.category_id
 
         structure.name = "Company Monthly Pay Structure"
         rule.name = "Company Basic Salary"
         rule.amount_python_compute = "result = contract.wage * 1.1"
         category.name = "Company Wage Category"
+        allowance_rule.name = "Company Allowance Results"
+        allowance_rule.amount_python_compute = "result = 1\nresult_rate = 75"
 
         second_action = setup.action_create_structure()
 
         self.assertEqual(second_action["res_id"], structure.id)
         self.assertEqual(Structure.search_count(structure_domain), structure_count + 1)
         self.assertEqual(Rule.search_count(rule_domain), rule_count + 1)
+        self.assertEqual(
+            Rule.search_count(allowance_rule_domain), allowance_rule_count + 1
+        )
         self.assertEqual(Category.search_count(category_domain), category_count + 1)
+        self.assertEqual(
+            Category.search_count(allowance_category_domain),
+            allowance_category_count + 1,
+        )
         self.assertEqual(structure.name, "Company Monthly Pay Structure")
         self.assertEqual(rule.name, "Company Basic Salary")
         self.assertEqual(rule.amount_python_compute, "result = contract.wage * 1.1")
         self.assertEqual(category.name, "Company Wage Category")
+        self.assertEqual(allowance_rule.name, "Company Allowance Results")
+        self.assertEqual(
+            allowance_rule.amount_python_compute, "result = 1\nresult_rate = 75"
+        )
 
     def test_company_creates_and_assigns_monthly_basic_wage_structure(self):
         company = self.env.company
@@ -85,12 +113,19 @@ class TestMonthlySalaryStructure(BaseCommon):
         )
         action = wizard.action_create_structure()
         structure = self.env["payroll.structure"].browse(action["res_id"])
-        rule = structure.rule_ids
+        rule = structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "BASIC_WAGE"
+        )
+        allowance_rule = structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "FIXED_ALLOWANCES"
+        )
 
         self.assertEqual(structure.company_id, company)
         self.assertEqual(rule.company_id, company)
         self.assertEqual(rule.code, "BASIC_WAGE")
         self.assertEqual(rule.amount_python_compute, "result = contract.wage")
+        self.assertEqual(allowance_rule.company_id, company)
+        self.assertTrue(allowance_rule.l10n_id_fixed_allowance_results)
 
         rule.name = "Company Basic Wage"
         with Form(
@@ -132,14 +167,31 @@ class TestMonthlySalaryStructure(BaseCommon):
         other_structure = self.env["payroll.structure"].sudo().browse(
             other_action["res_id"]
         )
-        own_rule = own_structure.rule_ids
-        other_rule = other_structure.rule_ids
+        own_rule = own_structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "BASIC_WAGE"
+        )
+        other_rule = other_structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "BASIC_WAGE"
+        )
+        own_allowance_rule = own_structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "FIXED_ALLOWANCES"
+        )
+        other_allowance_rule = other_structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "FIXED_ALLOWANCES"
+        )
 
         self.assertNotEqual(own_rule.id, other_rule.id)
+        self.assertNotEqual(own_allowance_rule.id, other_allowance_rule.id)
         self.assertEqual(own_rule.company_id.id, company.id)
         self.assertEqual(other_rule.company_id.id, other_company.id)
+        self.assertEqual(own_allowance_rule.company_id.id, company.id)
+        self.assertEqual(other_allowance_rule.company_id.id, other_company.id)
+        self.assertTrue(own_allowance_rule.l10n_id_fixed_allowance_results)
+        self.assertTrue(other_allowance_rule.l10n_id_fixed_allowance_results)
         own_rule.name = "Company Basic Wage"
         self.assertEqual(other_rule.name, "Basic Wage")
+        own_allowance_rule.name = "Company Allowance Rules"
+        self.assertEqual(other_allowance_rule.name, "Fixed Allowance Entitlements")
 
         Employee = self.env["hr.employee"].sudo()
         own_employee = Employee.with_company(company).create(
@@ -158,6 +210,9 @@ class TestMonthlySalaryStructure(BaseCommon):
                 "contract_date_start": "2026-01-01",
                 "wage": 8_000_000,
                 "payroll_struct_id": own_structure.id,
+                "l10n_id_fixed_allowance_ids": [
+                    Command.create({"name": "Own Housing", "amount": 100})
+                ],
             }
         )
         other_version.write(
@@ -165,6 +220,9 @@ class TestMonthlySalaryStructure(BaseCommon):
                 "contract_date_start": "2026-01-01",
                 "wage": 8_000_000,
                 "payroll_struct_id": other_structure.id,
+                "l10n_id_fixed_allowance_ids": [
+                    Command.create({"name": "Other Housing", "amount": 200})
+                ],
             }
         )
         Payslip = self.env["payroll.payslip"].sudo()
@@ -200,6 +258,14 @@ class TestMonthlySalaryStructure(BaseCommon):
         self.assertEqual(other_line.name, "Basic Wage")
         self.assertEqual(own_line.total, 8_000_000)
         self.assertEqual(other_line.total, 8_000_000)
+        own_allowance_line = own_payslip.line_ids.filtered(
+            lambda line: line.name == "Own Housing" and line.appears_on_payslip
+        )
+        other_allowance_line = other_payslip.line_ids.filtered(
+            lambda line: line.name == "Other Housing" and line.appears_on_payslip
+        )
+        self.assertEqual(own_allowance_line.total, 100)
+        self.assertEqual(other_allowance_line.total, 200)
 
         payroll_user = new_test_user(
             self.env,
