@@ -54,6 +54,20 @@
                                         <field name="residency_source" />
                                         <field name="recipient_category_source" />
                                     </group>
+                                    <group string="Recipient Classification Evidence">
+                                        <field
+                                            name="recipient_classification_residency_source"
+                                        />
+                                        <field
+                                            name="recipient_classification_category_source"
+                                        />
+                                        <field
+                                            name="recipient_classification_payment_pattern"
+                                        />
+                                        <field
+                                            name="recipient_classification_payment_pattern_source"
+                                        />
+                                    </group>
                                     <group string="Withholding Employer">
                                         <field name="employer_id" />
                                         <field name="employer_npwp" />

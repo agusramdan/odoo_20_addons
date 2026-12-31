@@ -89,6 +89,7 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
         [
             ("needs_review", "Needs Review"),
             ("employee_profile", "Use Employee PPh 21 Profile"),
+            ("pph26_monthly", "Use Monthly PPh 26 Employee Route"),
             ("commissioner_monthly_ter", "Commissioner Monthly TER"),
             ("unsupported", "Unsupported Route"),
         ],
@@ -151,6 +152,21 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
                     "Record tax residency, recipient category, payment pattern, "
                     "and evidence sources before calculating withholding."
                 )
+            elif classification.residency_scope == "non_resident":
+                if (
+                    classification.recipient_category in employee_categories
+                    and classification.payment_pattern == "monthly"
+                ):
+                    classification.route_state = "pph26_monthly"
+                    classification.block_reason = (
+                        "Use the employee PPh 26 profile and monthly payment method."
+                    )
+                else:
+                    classification.route_state = "unsupported"
+                    classification.block_reason = (
+                        "PPh 26 supports monthly payments to permanent or "
+                        "non-permanent employees only."
+                    )
             elif classification.residency_scope != "domestic_resident":
                 classification.route_state = "unsupported"
                 classification.block_reason = (

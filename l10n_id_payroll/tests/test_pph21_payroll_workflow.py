@@ -151,6 +151,7 @@ class TestPph21PayrollWorkflow(BaseCommon):
         treaty_valid_from=None,
         treaty_valid_to=None,
         include_unsupported_income=False,
+        include_classification=True,
     ):
         company = self.env.company
         idr = self.env.ref("base.IDR")
@@ -212,6 +213,25 @@ class TestPph21PayrollWorkflow(BaseCommon):
                 "date_end": date(2026, 12, 31),
             }
         )
+        if include_classification:
+            self.env[
+                "l10n.id.payroll.pph21.recipient.classification"
+            ].create(
+                {
+                    "partner_id": employee.work_contact_id.id,
+                    "company_id": company.id,
+                    "employer_id": employer.id,
+                    "tax_year": 2026,
+                    "residency_scope": "non_resident",
+                    "residency_source": "T07 residency review, 2026",
+                    "recipient_category": "permanent_employee",
+                    "recipient_category_source": (
+                        "T07 employee category review, 2026"
+                    ),
+                    "payment_pattern": "monthly",
+                    "payment_pattern_source": "T07 payment schedule review, 2026",
+                }
+            )
         income_category = self.env["payroll.salary.rule.category"].create(
             {"name": "PPh 26 Gross Pay", "code": "PPH26_GROSS"}
         )
@@ -271,6 +291,17 @@ class TestPph21PayrollWorkflow(BaseCommon):
 
     def test_nonresident_monthly_payslip_uses_pph26_gross_route(self):
         payslip, _profile = self._make_nonresident_pph26_payslip()
+        classification = self.env[
+            "l10n.id.payroll.pph21.recipient.classification"
+        ].search(
+            [
+                ("partner_id", "=", payslip.employee_id.work_contact_id.id),
+                ("company_id", "=", payslip.company_id.id),
+                ("tax_year", "=", 2026),
+            ]
+        )
+        self.assertEqual(len(classification), 1)
+        self.assertEqual(classification.route_state, "pph26_monthly")
         payslip.action_payslip_done()
 
         withholding_line = payslip.line_ids.filtered(
@@ -294,8 +325,65 @@ class TestPph21PayrollWorkflow(BaseCommon):
         self.assertEqual(
             snapshot.residency_source, "Tax residence certificate, 2026"
         )
+        self.assertEqual(
+            snapshot.recipient_classification_residency_source,
+            "T07 residency review, 2026",
+        )
+        self.assertEqual(
+            snapshot.recipient_classification_category_source,
+            "T07 employee category review, 2026",
+        )
+        self.assertEqual(
+            snapshot.recipient_classification_payment_pattern, "monthly"
+        )
+        self.assertEqual(
+            snapshot.recipient_classification_payment_pattern_source,
+            "T07 payment schedule review, 2026",
+        )
         self.assertEqual(len(snapshot.source_line_ids), 1)
         self.assertEqual(snapshot.source_line_ids.rule_code, "PPH26_GROSS_PAY")
+
+    def test_nonresident_pph26_requires_recipient_classification(self):
+        payslip, _profile = self._make_nonresident_pph26_payslip(
+            include_classification=False
+        )
+
+        with self.assertRaisesRegex(UserError, "recipient classification"):
+            payslip.action_payslip_done()
+
+        self.assertNotEqual(payslip.state, "done")
+        self.assertFalse(payslip.l10n_id_pph26_snapshot_ids)
+        self.assertFalse(
+            payslip.line_ids.filtered(
+                lambda line: line.l10n_id_pph26_result_kind == "withholding"
+            )
+        )
+
+    def test_nonresident_pph26_blocks_conflicting_recipient_classification(self):
+        payslip, _profile = self._make_nonresident_pph26_payslip()
+        classification = self.env[
+            "l10n.id.payroll.pph21.recipient.classification"
+        ].search(
+            [
+                ("partner_id", "=", payslip.employee_id.work_contact_id.id),
+                ("company_id", "=", payslip.company_id.id),
+                ("tax_year", "=", 2026),
+            ]
+        )
+        classification.write({"residency_scope": "domestic_resident"})
+
+        with self.assertRaisesRegex(
+            UserError, "conflicts with the employee tax profile"
+        ):
+            payslip.action_payslip_done()
+
+        self.assertNotEqual(payslip.state, "done")
+        self.assertFalse(payslip.l10n_id_pph26_snapshot_ids)
+        self.assertFalse(
+            payslip.line_ids.filtered(
+                lambda line: line.l10n_id_pph26_result_kind == "withholding"
+            )
+        )
 
     def test_nonresident_treaty_rate_requires_reviewed_evidence(self):
         payslip, _profile = self._make_nonresident_pph26_payslip(

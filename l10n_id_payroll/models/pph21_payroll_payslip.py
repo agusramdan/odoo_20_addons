@@ -422,7 +422,15 @@ class PayrollPayslip(models.Model):
                 self.employee_id,
                 payment_date,
             )
-            return self._l10n_id_pph26_withholding_values(lines_dict, profile)
+            classification, employer_mapping = (
+                self._l10n_id_pph26_recipient_classification(profile, payment_date)
+            )
+            return self._l10n_id_pph26_withholding_values(
+                lines_dict,
+                profile,
+                classification,
+                employer_mapping,
+            )
         profile = profile_model._get_for_employee(
             self.employee_id,
             payment_date.year,
@@ -447,6 +455,18 @@ class PayrollPayslip(models.Model):
             classification = classifications.filtered(
                 lambda item: item.employer_id == employer_mapping.employer_id
             )
+            if (
+                classification
+                and classification.residency_scope
+                and classification.residency_scope != profile.residency_scope
+            ):
+                raise UserError(
+                    self.env._(
+                        "The PPh recipient classification conflicts with the employee "
+                        "tax profile. Review the employee's tax residency before "
+                        "calculating withholding."
+                    )
+                )
             if not classification and classifications.filtered(
                 lambda item: (
                     item.recipient_category == "commissioner_supervisor"
@@ -503,7 +523,96 @@ class PayrollPayslip(models.Model):
             self.env._("Review the employee category before calculating PPh 21.")
         )
 
-    def _l10n_id_pph26_withholding_values(self, lines_dict, profile):
+    def _l10n_id_pph26_recipient_classification(self, profile, payment_date):
+        self.ensure_one()
+        employer_mapping = self.env[
+            "l10n.id.payroll.pph21.employer.mapping"
+        ]._resolve_for_period(
+            self.company_id,
+            payment_date,
+            payment_date,
+        )
+        classification_model = self.env[
+            "l10n.id.payroll.pph21.recipient.classification"
+        ]
+        classification_domain = [
+            ("partner_id", "=", self.employee_id.work_contact_id.id),
+            ("company_id", "=", self.company_id.id),
+            ("tax_year", "=", payment_date.year),
+        ]
+        classifications = classification_model.search(
+            classification_domain
+            + [("employer_id", "=", employer_mapping.employer_id.id)],
+            limit=2,
+        )
+        if not classifications:
+            other_employer_classification = classification_model.search(
+                classification_domain,
+                limit=1,
+            )
+            if other_employer_classification:
+                raise UserError(
+                    self.env._(
+                        "The PPh recipient classification does not match the active "
+                        "employer for this payment."
+                    )
+                )
+            raise UserError(
+                self.env._(
+                    "Record a PPh recipient classification for the employee's work "
+                    "contact, active employer, and payment year before calculating "
+                    "PPh 26."
+                )
+            )
+        if len(classifications) > 1:
+            raise UserError(
+                self.env._(
+                    "More than one PPh recipient classification matches the active "
+                    "employer and payment year."
+                )
+            )
+
+        classification = classifications
+        expected_category = {
+            "permanent": "permanent_employee",
+            "non_permanent": "non_permanent_employee",
+        }.get(profile.employee_category)
+        if (
+            classification.residency_scope != profile.residency_scope
+            or classification.recipient_category != expected_category
+        ):
+            raise UserError(
+                self.env._(
+                    "The PPh recipient classification conflicts with the employee "
+                    "tax profile. Review the employee's residency and category "
+                    "before calculating PPh 26."
+                )
+            )
+        if not all(
+            (
+                (classification.residency_source or "").strip(),
+                (classification.recipient_category_source or "").strip(),
+                (classification.payment_pattern_source or "").strip(),
+            )
+        ):
+            raise UserError(
+                self.env._(
+                    "Record tax residency, recipient category, payment pattern, and "
+                    "evidence sources on the PPh recipient classification before "
+                    "calculating withholding."
+                )
+            )
+        if classification.payment_pattern != "monthly":
+            raise UserError(
+                self.env._(
+                    "PPh 26 supports monthly payment classifications only."
+                )
+            )
+        return classification, employer_mapping
+
+    def _l10n_id_pph26_withholding_values(
+        self, lines_dict, profile, classification, employer_mapping
+    ):
         self.ensure_one()
         payment_date = fields.Date.to_date(self.l10n_id_pph21_payment_date)
         if self.l10n_id_pph21_payment_method != "monthly":
@@ -550,13 +659,6 @@ class PayrollPayslip(models.Model):
                 taxable_gross += amount
         currency = self.company_id.currency_id
         taxable_gross = currency.round(taxable_gross)
-        employer_mapping = self.env[
-            "l10n.id.payroll.pph21.employer.mapping"
-        ]._resolve_for_period(
-            self.company_id,
-            payment_date,
-            payment_date,
-        )
         treatment = profile.pph26_treatment
         rate_percent = (
             20.0
@@ -575,6 +677,7 @@ class PayrollPayslip(models.Model):
             "tax_subject_end_date": profile.tax_subject_end_date,
             "employer_mapping": employer_mapping,
             "calculation_method": "pph26",
+            "recipient_category": classification.recipient_category,
             "pph26_treatment": treatment,
             "pph26_rate_percent": rate_percent,
             "pph26_residency_country_id": profile.residency_country_id.id,
@@ -586,9 +689,21 @@ class PayrollPayslip(models.Model):
             "pph26_treaty_eligibility_reviewed": (
                 profile.pph26_treaty_eligibility_reviewed
             ),
-            "residency_scope": profile.residency_scope,
+            "residency_scope": classification.residency_scope,
             "residency_source": profile.residency_source,
             "recipient_category_source": profile.recipient_category_source,
+            "recipient_classification_residency_source": (
+                classification.residency_source
+            ),
+            "recipient_classification_category_source": (
+                classification.recipient_category_source
+            ),
+            "recipient_classification_payment_pattern": (
+                classification.payment_pattern
+            ),
+            "recipient_classification_payment_pattern_source": (
+                classification.payment_pattern_source
+            ),
             "taxable_gross": taxable_gross,
             "taxable_base": taxable_gross,
             "withholding_multiplier": 1.0,
@@ -1290,11 +1405,7 @@ class PayrollPayslip(models.Model):
             "tax_period": values["tax_period"],
             "tax_year": values["tax_year"],
             "employee_category": values["employee_category"],
-            "recipient_category": (
-                "permanent_employee"
-                if values["employee_category"] == "permanent"
-                else "non_permanent_employee"
-            ),
+            "recipient_category": values["recipient_category"],
             "payment_method": values["payment_method"],
             "payment_method_source": (
                 self.l10n_id_pph21_payment_method_source or ""
@@ -1303,6 +1414,18 @@ class PayrollPayslip(models.Model):
             "residency_source": values["residency_source"],
             "residency_country_id": values["pph26_residency_country_id"],
             "recipient_category_source": values["recipient_category_source"],
+            "recipient_classification_residency_source": values[
+                "recipient_classification_residency_source"
+            ],
+            "recipient_classification_category_source": values[
+                "recipient_classification_category_source"
+            ],
+            "recipient_classification_payment_pattern": values[
+                "recipient_classification_payment_pattern"
+            ],
+            "recipient_classification_payment_pattern_source": values[
+                "recipient_classification_payment_pattern_source"
+            ],
             "pph26_treatment": values["pph26_treatment"],
             "legal_basis": (
                 "PMK 168/2023 Article 14"

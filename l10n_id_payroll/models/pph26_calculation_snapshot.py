@@ -115,6 +115,19 @@ class L10nIdPayrollPph26CalculationSnapshot(models.Model):
         required=True,
         groups="l10n_id_payroll.group_pph21_user",
     )
+    recipient_classification_residency_source = fields.Char(
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    recipient_classification_category_source = fields.Char(
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    recipient_classification_payment_pattern = fields.Selection(
+        [("monthly", "Monthly")],
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    recipient_classification_payment_pattern_source = fields.Char(
+        groups="l10n_id_payroll.group_pph21_user",
+    )
     pph26_treatment = fields.Selection(
         [
             ("domestic_law", "Domestic Law (20%)"),
