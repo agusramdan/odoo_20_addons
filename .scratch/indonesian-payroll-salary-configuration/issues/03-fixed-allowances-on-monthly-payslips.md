@@ -2,7 +2,7 @@
 
 **What to build:** HR can maintain fixed monthly allowance entitlements on a contract version, and payroll can calculate the corresponding payslip lines without changing the full monthly entitlement.
 
-**Blocked by:** 02: Provide a company-owned monthly salary structure
+**Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
 
