@@ -19,14 +19,14 @@ class L10nIdPayrollPph21CalculationSnapshot(models.Model):
         "l10n.id.payroll.pph21.employee.profile",
         required=True,
         ondelete="restrict",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     employer_id = fields.Many2one(
         "l10n.id.payroll.pph21.employer",
         required=True,
         ondelete="restrict",
         index=True,
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     employer_npwp = fields.Char(required=True, index=True)
     paying_company_id = fields.Many2one(
@@ -55,13 +55,13 @@ class L10nIdPayrollPph21CalculationSnapshot(models.Model):
     tax_id_state = fields.Selection(
         [("valid", "Valid NIK/NPWP"), ("no_valid_tax_id", "No Valid Tax ID")],
         required=True,
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     tax_id_type = fields.Selection(
         [("nik", "NIK"), ("npwp", "NPWP")],
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
-    tax_id_number = fields.Char(groups="l10n_id_payroll_pph21.group_pph21_user")
+    tax_id_number = fields.Char(groups="l10n_id_payroll.group_pph21_user")
     statutory_version_id = fields.Many2one(
         "l10n.id.payroll.pph21.statutory.version", required=True, ondelete="restrict"
     )
@@ -97,17 +97,17 @@ class L10nIdPayrollPph21CalculationSnapshot(models.Model):
     prior_withholding_amount = fields.Monetary(currency_field="currency_id")
     prior_employer_net_income_amount = fields.Monetary(
         currency_field="currency_id",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     prior_employer_withholding_amount = fields.Monetary(
         currency_field="currency_id",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     prior_employer_certificate_ids = fields.One2many(
         "l10n.id.payroll.pph21.calculation.snapshot.certificate",
         "snapshot_id",
         string="Prior-Employer Certificates",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     recalculation_of_snapshot_id = fields.Many2one(
         "l10n.id.payroll.pph21.calculation.snapshot",

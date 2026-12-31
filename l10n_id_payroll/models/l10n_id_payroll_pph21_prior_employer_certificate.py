@@ -16,7 +16,7 @@ class L10nIdPayrollPph21PriorEmployerCertificate(models.Model):
         required=True,
         ondelete="cascade",
         index=True,
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     company_id = fields.Many2one(
         related="employee_profile_id.company_id", store=True, readonly=True, index=True
@@ -26,33 +26,33 @@ class L10nIdPayrollPph21PriorEmployerCertificate(models.Model):
         [("bpa1", "BPA1"), ("bpa2", "BPA2")],
         string="Certificate Type",
         required=True,
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     certificate_number = fields.Char(
         string="Certificate Number",
         required=True,
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     prior_employer_npwp = fields.Char(
         string="Prior Employer NPWP",
         required=True,
         index=True,
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     tax_year = fields.Integer(
-        required=True, index=True, groups="l10n_id_payroll_pph21.group_pph21_user"
+        required=True, index=True, groups="l10n_id_payroll.group_pph21_user"
     )
     net_income_amount = fields.Monetary(
         string="Net Income",
         required=True,
         currency_field="currency_id",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     pph21_withheld_amount = fields.Monetary(
         string="PPh 21 Withheld",
         required=True,
         currency_field="currency_id",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     combine_choice = fields.Selection(
         [
@@ -63,13 +63,13 @@ class L10nIdPayrollPph21PriorEmployerCertificate(models.Model):
         string="Employee's Reconciliation Choice",
         required=True,
         default="pending",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
         help="Final reconciliation requires an explicit choice for every entered "
         "certificate.",
     )
     special_facility_manual_review = fields.Boolean(
         string="Special Facility Requires Manual Review",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
         help=(
             "Select when the certificate includes an excluded special tax facility. "
             "It cannot be included automatically."

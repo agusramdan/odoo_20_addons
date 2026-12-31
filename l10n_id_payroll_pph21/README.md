@@ -2,20 +2,20 @@
 
 This guide explains how to install and configure PPh 21 withholding in Odoo Payroll. It covers employee and employer tax profiles, salary-rule classification, payslip calculation, reconciliation, and the optional BPJS bridges.
 
-## Install the addons
+## Install the addon
 
-Install `l10n_id_payroll_pph21` with the Indonesian payroll foundation. Odoo installs `l10n_id_payroll` as a dependency.
+Install `l10n_id_payroll` for PPh 21 profiles, statutory tables, salary-rule
+classification, withholding, snapshots, and tax-period reconciliation. The
+historical `l10n_id_payroll_pph21` technical name remains installable as a
+transition identity; existing databases should keep it installed until ticket
+13 verifies the in-place migration path. It no longer owns a second copy of
+PPh models or records. Optional BPJS bridge modules remain separate and are
+outside this consolidation ticket.
 
-| Addon | Purpose | Dependencies |
-| --- | --- | --- |
-| `l10n_id_payroll` | Indonesian payroll foundation | HR and Payroll |
-| `l10n_id_payroll_pph21` | PPh 21 profiles, tables, withholding, reconciliation, and working papers | `l10n_id_payroll` |
-| `l10n_id_payroll_pph21_bpjs_kes` | PPh 21 mapping for BPJS Kesehatan payroll results | `l10n_id_payroll_pph21`, `l10n_id_payroll_bpjs_kes` |
-| `l10n_id_payroll_pph21_bpjs_ket` | PPh 21 mapping for BPJS Ketenagakerjaan payroll results | `l10n_id_payroll_pph21`, `l10n_id_payroll_bpjs_ket` |
-
-Each BPJS bridge installs automatically when PPh 21 and its corresponding BPJS addon are installed. The base PPh 21 addon works without either BPJS addon. Installing one bridge does not require the other BPJS addon.
-
-The Indonesian payroll foundation does not provide a complete company salary structure or net-pay formula. Configure the company's salary rules, rule order, categories, and net-pay calculation. PPh 21 requires the paying company currency to be IDR.
+The Indonesian payroll foundation does not provide a complete company salary
+structure or net-pay formula. Configure the company's salary rules, rule order,
+categories, and net-pay calculation. PPh 21 requires the paying company
+currency to be IDR.
 
 ## Configure the employer
 
@@ -112,7 +112,7 @@ Run each combination on a fresh database. Confirm that the PPh 21 calculation wo
 
 | Combination | Addons to install | Expected check |
 | --- | --- | --- |
-| PPh 21 only | `l10n_id_payroll_pph21` | Core profile, table, salary-rule, payment-method, reconciliation, and snapshot tests run without either BPJS addon. |
+| PPh 21 only | `l10n_id_payroll` | Core profile, table, salary-rule, payment-method, reconciliation, and snapshot tests run without either BPJS addon. |
 | PPh 21 with BPJS Kesehatan | `l10n_id_payroll_pph21_bpjs_kes` | Odoo installs PPh 21, BPJS Kesehatan, and the Kesehatan bridge; bridge mapping and refund tests run. |
 | PPh 21 with BPJS Ketenagakerjaan | `l10n_id_payroll_pph21_bpjs_ket` | Odoo installs PPh 21, BPJS Ketenagakerjaan, and its bridge; mapping and refund tests run. |
 | PPh 21 with both BPJS addons | `l10n_id_payroll_pph21_bpjs_kes`, `l10n_id_payroll_pph21_bpjs_ket` | Both bridges install and compose; run the combined-bridge test and verify each bridge retains its source context. |
@@ -121,7 +121,7 @@ The repository's Testcontainers runner can collect and run an addon's integratio
 
 ```sh
 bash ~/.agents/skills/odoo-testcontainers/scripts/run_test.sh \
-  --repo . --module l10n_id_payroll_pph21 --mode integration \
+  --repo . --module l10n_id_payroll --mode integration \
   --selector '*' --odoo-version 20 --postgres-version 15 --trust-addons
 
 bash ~/.agents/skills/odoo-testcontainers/scripts/run_test.sh \

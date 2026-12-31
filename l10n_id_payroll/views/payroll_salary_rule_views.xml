@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<odoo>
+<odoo noupdate="1">
     <record id="payroll_salary_rule_view_form_pph21" model="ir.ui.view">
         <field name="name">payroll.salary.rule.form.pph21</field>
         <field name="model">payroll.salary.rule</field>
@@ -8,7 +8,7 @@
             <field name="code" position="after">
                 <field
                     name="l10n_id_pph21_classification"
-                    groups="payroll.group_payroll_manager,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_manager,l10n_id_payroll.group_pph21_user"
                 />
             </field>
         </field>

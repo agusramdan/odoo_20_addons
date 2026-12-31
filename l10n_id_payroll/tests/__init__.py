@@ -22,3 +22,14 @@ from . import test_bpjs_ket_reconciliation
 from . import test_bpjs_ket_operations
 from . import test_bpjs_ket_bill_reconciliation
 from . import test_bpjs_ket_group_report
+from . import test_pph21_payroll_workflow
+
+from . import test_employee_tax_profile
+from . import test_employer_profile
+from . import test_salary_rule_tax_classification
+from . import test_statutory_tables
+from . import test_snapshot_access
+from . import test_permanent_monthly_ter
+from . import test_nonpermanent_daily
+from . import test_nonpermanent_weekly_payments
+from . import test_permanent_final_reconciliation
