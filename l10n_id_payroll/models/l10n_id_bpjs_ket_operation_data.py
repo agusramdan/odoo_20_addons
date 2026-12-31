@@ -28,6 +28,16 @@ class BpjsKetOperationData(models.AbstractModel):
     employee_id = fields.Many2one(
         "hr.employee", check_company=True, ondelete="restrict", index=True,
     )
+    participant_field = fields.Char(
+        string="Participant Field",
+        copy=False,
+        help="Name the single participant field being changed in this operation.",
+    )
+    participant_value = fields.Text(
+        string="New Participant Value",
+        copy=False,
+        help="Enter only the new value for this worker and participant field.",
+    )
     wage = fields.Float(string="New Monthly Wage (IDR)", digits=(16, 0))
     division = fields.Char(string="Division Code")
     npp = fields.Char(string="NPP")
