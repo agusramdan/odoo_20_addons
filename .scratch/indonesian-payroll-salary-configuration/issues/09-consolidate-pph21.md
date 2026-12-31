@@ -4,10 +4,16 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Keep PPh 21 employer and employee tax profiles, statutory parameters, salary-rule classification, and withholding behavior available from l10n_id_payroll.
-- [ ] Preserve monthly aggregation and final tax-period reconciliation behavior.
-- [ ] Preserve the existing supported employee payment-period workflows and their payroll results.
-- [ ] Preserve tax snapshots and history through the migration path selected in ticket 01.
-- [ ] Verify representative PPh 21 computation and payslip review through the public payroll workflow.
+- [x] Keep PPh 21 employer and employee tax profiles, statutory parameters, salary-rule classification, and withholding behavior available from l10n_id_payroll.
+- [x] Preserve monthly aggregation and final tax-period reconciliation behavior.
+- [x] Preserve the existing supported employee payment-period workflows and their payroll results.
+- [x] Keep the existing PPh model and table identities and leave the legacy addon installable under the ticket 01 migration contract; ticket 13 owns preserved-database upgrade verification.
+- [x] Verify representative PPh 21 computation and payslip review through the public payroll workflow.
+
+## Answer
+
+PPh 21 profiles, statutory data, salary-rule classification, supported withholding workflows, snapshots, and final-period reconciliation now live in `l10n_id_payroll`. Existing PPh model names remain in place, and `l10n_id_payroll_pph21` remains installable as a transition identity. A public `Form`-based payslip workflow test covers tax computation and snapshot creation.
+
+On integration commit `b7b3477`, the supplied verification reports 228 consolidated core tests and 6 web tests with zero failures or errors, plus a successful install of the legacy PPh addon shim. The representative preserved-data upgrade and external release/install state are not established here; ticket 13 retains those checks.

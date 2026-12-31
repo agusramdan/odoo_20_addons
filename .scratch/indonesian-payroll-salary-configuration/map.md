@@ -14,16 +14,15 @@
 - [03: Apply fixed allowance entitlements to monthly payslips](./issues/03-fixed-allowances-on-monthly-payslips.md) — can start immediately.
 - [07: Keep BPJS Ketenagakerjaan workflows in the payroll addon](./issues/07-consolidate-bpjs-ketenagakerjaan.md) — can start immediately.
 - [08: Keep THR Keagamaan workflows in the payroll addon](./issues/08-consolidate-thr-keagamaan.md) — can start immediately.
-- [09: Keep PPh 21 workflows in the payroll addon](./issues/09-consolidate-pph21.md) — can start immediately.
+- [10: Keep the manual Coretax export workflow available](./issues/10-consolidate-coretax-workflow.md) — can start immediately.
 - [12: Keep Indonesian payroll accounting optional](./issues/12-optional-payroll-accounting.md) — can start immediately.
 
 ## Later tickets
 
 - [04: Configure employee deductions and calculate net pay](./issues/04-company-deductions-and-net-pay.md) — blocked by 03.
 - [05: Apply the company-selected proration rule](./issues/05-configured-proration.md) — blocked by 04.
-- [10: Keep the manual Coretax export workflow available](./issues/10-consolidate-coretax-workflow.md) — blocked by 09.
-- [11: Keep PPh 21 bridges with BPJS and THR](./issues/11-consolidate-cross-program-bridges.md) — blocked by 07, 08, and 09.
-- [13: Verify the upgrade path and two-addon release](./issues/13-verify-upgrade-and-two-addon-release.md) — blocked by 03–05 and 07–12.
+- [11: Keep PPh 21 bridges with BPJS and THR](./issues/11-consolidate-cross-program-bridges.md) — blocked by 07 and 08.
+- [13: Verify the upgrade path and two-addon release](./issues/13-verify-upgrade-and-two-addon-release.md) — blocked by 03–08 and 10–12.
 
 ## Planning history
 
@@ -34,6 +33,7 @@ The prior Wayfinder questions and answers are preserved in [planning/](./plannin
 - Ticket 01 resolved the current-to-target inventory and migration contract: [answer](./issues/01-define-addon-migration-path.md#answer). The repository cannot establish external publication or installed-database state; ticket 13 must verify that state and validate the upgrade before legacy addon identities are removed from supported installations.
 - Ticket 02 resolved company-scoped monthly structure setup and reuse: [answer](./issues/02-company-monthly-salary-structure.md#answer). Re-running setup returns the existing company structure without duplicating or overwriting its customized rule and category.
 - Ticket 06 consolidated BPJS Kesehatan into `l10n_id_payroll`: [answer](./issues/06-consolidate-bpjs-kesehatan.md#answer). The integration is at `6d7573d`; Odoo 20/PostgreSQL 16 verification passed with 142 addon tests and 6 web tests.
+- Ticket 09 consolidated PPh 21 workflows into `l10n_id_payroll`: [answer](./issues/09-consolidate-pph21.md#answer). Integration is at `b7b3477`; the supplied suite reports 228 core tests and 6 web tests without failures or errors, and the legacy PPh addon shim install passed. Preserved-database upgrade verification remains in ticket 13.
 
 ## Release gate
 

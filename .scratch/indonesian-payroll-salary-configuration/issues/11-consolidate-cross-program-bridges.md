@@ -2,7 +2,7 @@
 
 **What to build:** Payroll users can enable the relevant BPJS or THR feature and have its approved payroll result classified for PPh 21 without changing the underlying program calculation.
 
-**Blocked by:** 07: Keep BPJS Ketenagakerjaan workflows in the payroll addon; 08: Keep THR Keagamaan workflows in the payroll addon; 09: Keep PPh 21 workflows in the payroll addon
+**Blocked by:** 07: Keep BPJS Ketenagakerjaan workflows in the payroll addon; 08: Keep THR Keagamaan workflows in the payroll addon
 
 **Status:** ready-for-agent
 
