@@ -146,7 +146,7 @@ class TestPph21PayrollWorkflow(BaseCommon):
         self.assertEqual(snapshot.withholding_amount, 240_000)
 
 
-    def test_non_employee_recipient_classification_has_no_supported_method(self):
+    def test_bukan_pegawai_classification_has_service_payment_route(self):
         partner = self.env["res.partner"].create(
             {"name": "PPh 21 Commission Recipient"}
         )
@@ -193,8 +193,8 @@ class TestPph21PayrollWorkflow(BaseCommon):
         self.assertEqual(classification.review_state, "reviewed")
         self.assertEqual(classification.recipient_category, "bukan_pegawai")
         self.assertEqual(classification.payment_pattern, "one_time")
-        self.assertEqual(classification.route_state, "unsupported")
-        self.assertIn("not supported", classification.block_reason)
+        self.assertEqual(classification.route_state, "bukan_pegawai_service_payment")
+        self.assertIn("Bukan Pegawai service payment", classification.block_reason)
 
     def test_irregular_commissioner_uses_reviewed_monthly_ter_route(self):
         company = self.env.company
@@ -349,3 +349,7 @@ class TestPph21PayrollWorkflow(BaseCommon):
             "Approved irregular compensation schedule, 2026",
         )
         self.assertEqual(snapshot.withholding_amount, 240_000)
+        self.assertEqual(
+            classification.route_state, "bukan_pegawai_service_payment"
+        )
+        self.assertIn("Bukan Pegawai service payment", classification.block_reason)

@@ -190,3 +190,5 @@ access_overtime_evidence_payroll_manager,Overtime evidence: payroll manager,l10n
 access_overtime_evidence_hr_user,Overtime evidence: HR user,l10n.id.payroll.overtime.evidence,hr.group_hr_user,cru,
 access_overtime_evidence_hr_manager,Overtime evidence: HR manager,l10n.id.payroll.overtime.evidence,hr.group_hr_manager,cru,
 restriction_overtime_evidence_scope,Overtime evidence: accessible worker and company,l10n.id.payroll.overtime.evidence,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('payslip_id', 'access', 'read')]"
+access_pph21_bukan_pegawai_payment_user,Bukan Pegawai payment: assigned employer,l10n.id.payroll.pph21.bukan.pegawai.payment,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
+restriction_pph21_bukan_pegawai_payment_scope,Bukan Pegawai payment: accessible company and employer,l10n.id.payroll.pph21.bukan.pegawai.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"

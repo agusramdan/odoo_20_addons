@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pph21_bukan_pegawai_payment_list" model="ir.ui.view">
+        <field name="name">pph21.bukan.pegawai.payment.list</field>
+        <field name="model">l10n.id.payroll.pph21.bukan.pegawai.payment</field>
+        <field name="arch" type="xml">
+            <list decoration-success="state == 'confirmed'" decoration-warning="state == 'draft'">
+                <field name="payment_reference" />
+                <field name="payment_date" />
+                <field name="partner_id" invisible="state != 'draft'" />
+                <field
+                    name="recipient_partner_snapshot_id"
+                    string="Recipient"
+                    invisible="state == 'draft'"
+                />
+                <field name="company_id" />
+                <field name="service_kind" />
+                <field name="service_gross_base" />
+                <field name="withholding_amount" />
+                <field name="state" />
+            </list>
+        </field>
+    </record>
+
+    <record id="pph21_bukan_pegawai_payment_form" model="ir.ui.view">
+        <field name="name">pph21.bukan.pegawai.payment.form</field>
+        <field name="model">l10n.id.payroll.pph21.bukan.pegawai.payment</field>
+        <field name="arch" type="xml">
+            <form string="Bukan Pegawai PPh 21 Service Payment">
+                <header>
+                    <button
+                        name="action_calculate"
+                        type="object"
+                        string="Calculate"
+                        class="oe_highlight"
+                        invisible="state == 'confirmed'"
+                        groups="l10n_id_payroll.group_pph21_user"
+                    />
+                    <button
+                        name="action_confirm"
+                        type="object"
+                        string="Confirm"
+                        class="oe_highlight"
+                        invisible="state != 'calculated'"
+                        groups="l10n_id_payroll.group_pph21_user"
+                    />
+                    <field
+                        name="state"
+                        widget="statusbar"
+                        statusbar_visible="draft,calculated,confirmed"
+                    />
+                </header>
+                <sheet>
+                    <group>
+                        <group string="Payment">
+                            <field name="payment_reference" readonly="state == 'confirmed'" />
+                            <field
+                                name="classification_id"
+                                domain="[('route_state', '=', 'bukan_pegawai_service_payment'), ('company_id', '=', company_id), ('tax_year', '=', tax_year)]"
+                                options="{'no_create': True}"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field
+                                name="partner_id"
+                                readonly="1"
+                                invisible="state != 'draft'"
+                            />
+                            <field name="company_id" readonly="state == 'confirmed'" />
+                            <field name="payment_date" readonly="state == 'confirmed'" />
+                            <field name="tax_period" readonly="1" />
+                            <field name="service_kind" readonly="state == 'confirmed'" />
+                            <field name="gross_amount" readonly="state == 'confirmed'" />
+                        </group>
+                        <group
+                            string="Supported Gross Exclusions"
+                            invisible="service_kind == 'catering'"
+                        >
+                            <field
+                                name="employee_compensation_amount"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field
+                                name="employee_contract_evidence"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field
+                                name="employee_payroll_evidence"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field name="materials_amount" readonly="state == 'confirmed'" />
+                            <field
+                                name="materials_invoice_evidence"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field
+                                name="third_party_service_amount"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field
+                                name="third_party_separated_in_agreement"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field
+                                name="third_party_invoice_evidence"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field
+                                name="third_party_agreement_evidence"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field
+                                name="third_party_payment_evidence"
+                                readonly="state == 'confirmed'"
+                            />
+                        </group>
+                    </group>
+                    <group string="Withholding Result" invisible="state == 'draft'">
+                        <group>
+                            <field name="service_gross_base" readonly="1" />
+                            <field name="taxable_base" readonly="1" />
+                            <field name="calculation_method" readonly="1" />
+                            <field name="tax_id_multiplier" readonly="1" />
+                            <field name="tax_amount_before_multiplier" readonly="1" />
+                            <field name="withholding_amount" readonly="1" />
+                            <field name="result_amount" readonly="1" />
+                        </group>
+                        <group>
+                            <field name="statutory_version_id" readonly="1" />
+                            <field name="statutory_version_code" readonly="1" />
+                            <field name="recipient_partner_snapshot_id" readonly="1" />
+                            <field name="classification_employer_snapshot_id" readonly="1" />
+                            <field name="classification_tax_year_snapshot" readonly="1" />
+                            <field name="employer_mapping_id" readonly="1" />
+                            <field name="employer_npwp_snapshot" readonly="1" />
+                            <field name="nitku_snapshot" readonly="1" />
+                            <field name="calculated_by_id" readonly="1" />
+                            <field name="calculated_at" readonly="1" />
+                            <field name="confirmed_by_id" readonly="1" />
+                            <field name="confirmed_at" readonly="1" />
+                        </group>
+                    </group>
+                    <group
+                        string="Classification and Tax ID at Calculation"
+                        invisible="state == 'draft'"
+                    >
+                        <group>
+                            <field name="recipient_category_snapshot" readonly="1" />
+                            <field name="residency_scope_snapshot" readonly="1" />
+                            <field name="payment_pattern_snapshot" readonly="1" />
+                            <field name="tax_id_state_snapshot" readonly="1" />
+                            <field name="tax_id_type_snapshot" readonly="1" />
+                            <field name="tax_id_number_snapshot" readonly="1" />
+                        </group>
+                        <group>
+                            <field name="residency_source_snapshot" readonly="1" />
+                            <field name="recipient_category_source_snapshot" readonly="1" />
+                            <field name="payment_pattern_source_snapshot" readonly="1" />
+                            <field name="tax_id_source_snapshot" readonly="1" />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="pph21_bukan_pegawai_payment_action" model="ir.actions.act_window">
+        <field name="name">Bukan Pegawai Payments</field>
+        <field name="res_model">l10n.id.payroll.pph21.bukan.pegawai.payment</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem
+        id="pph21_bukan_pegawai_payment_menu"
+        name="Bukan Pegawai Payments"
+        parent="payroll.payroll_menu_root"
+        action="pph21_bukan_pegawai_payment_action"
+        groups="l10n_id_payroll.group_pph21_user"
+        sequence="65"
+    />
+</odoo>
