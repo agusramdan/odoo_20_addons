@@ -30,5 +30,7 @@
         "views/bpjs_kes_operation_views.xml",
         "views/bpjs_kes_bill_reconciliation_views.xml",
         "views/bpjs_kes_group_report_views.xml",
+        "views/l10n_id_payroll_minimum_wage_views.xml",
+        "views/l10n_id_payroll_monthly_structure_setup_views.xml",
     ],
 }

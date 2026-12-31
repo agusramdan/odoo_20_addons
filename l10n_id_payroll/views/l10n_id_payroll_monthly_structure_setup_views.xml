@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="l10n_id_payroll_monthly_structure_setup_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.monthly.structure.setup.form</field>
+        <field name="model">l10n.id.payroll.monthly.structure.setup</field>
+        <field name="arch" type="xml">
+            <form string="Create Indonesian Monthly Salary Structure">
+                <group>
+                    <field name="company_id" options="{'no_create': True}" />
+                </group>
+                <footer>
+                    <button
+                        name="action_create_structure"
+                        type="object"
+                        string="Create Structure"
+                        class="btn-primary"
+                        groups="payroll.group_payroll_manager"
+                    />
+                    <button string="Cancel" special="cancel" class="btn-secondary" />
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="l10n_id_payroll_monthly_structure_setup_action" model="ir.actions.act_window">
+        <field name="name">Create Monthly Salary Structure</field>
+        <field name="res_model">l10n.id.payroll.monthly.structure.setup</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="l10n_id_payroll_monthly_structure_setup_view_form" />
+        <field name="target">new</field>
+    </record>
+    <menuitem
+        id="l10n_id_payroll_monthly_structure_menu"
+        name="Indonesian Monthly Salary Structure"
+        parent="payroll.payroll_menu_configuration"
+        action="l10n_id_payroll_monthly_structure_setup_action"
+        sequence="30"
+        groups="payroll.group_payroll_manager"
+    />
+</odoo>

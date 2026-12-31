@@ -7,6 +7,13 @@ reconciliation, and cross-company BPJS Kesehatan reporting. Companies configure
 the business features they use; installation does not attach every statutory
 rule to each salary structure.
 
+A payroll manager can open **Payroll > Configuration > Indonesian Monthly
+Salary Structure** to create an editable structure owned by the selected
+company. Its `BASIC_WAGE` rule pays the contract's `Wage`; assign the structure
+to a monthly contract to show basic wage as a separate payslip result. The
+starter has no allowance, deduction, tax, proration, or net-pay rules. Configure
+those features in each company's salary structure.
+
 ## Fixed monthly allowances
 
 On the employee's Payroll information, select a contract version and enter its

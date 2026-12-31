@@ -10,3 +10,4 @@ from . import test_bpjs_kes_operations
 from . import test_bpjs_kes_bill_reconciliation
 from . import test_bpjs_kes_group_report
 from . import test_statutory_employer_mapping
+from . import test_monthly_salary_structure
