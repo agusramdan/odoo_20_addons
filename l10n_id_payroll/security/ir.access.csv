@@ -183,3 +183,8 @@ access_bpa1_batch_line_officer,BPA1 frozen source lines: PPh officer,l10n.id.bpa
 access_bpa1_outcome_officer,BPA1 manual outcomes: PPh officer,l10n.id.bpa1.outcome,l10n_id_payroll.group_pph21_user,cr,
 access_bpa1_export_officer,BPA1 export wizard: PPh officer,l10n.id.bpa1.export,l10n_id_payroll.group_pph21_user,crud,
 access_bpa1_export_line_officer,BPA1 export wizard rows: PPh officer,l10n.id.bpa1.export.line,l10n_id_payroll.group_pph21_user,crud,
+access_overtime_evidence_payroll_user,Overtime evidence: payroll user,l10n.id.payroll.overtime.evidence,payroll.group_payroll_user,cru,
+access_overtime_evidence_payroll_manager,Overtime evidence: payroll manager,l10n.id.payroll.overtime.evidence,payroll.group_payroll_manager,cru,
+access_overtime_evidence_hr_user,Overtime evidence: HR user,l10n.id.payroll.overtime.evidence,hr.group_hr_user,cru,
+access_overtime_evidence_hr_manager,Overtime evidence: HR manager,l10n.id.payroll.overtime.evidence,hr.group_hr_manager,cru,
+restriction_overtime_evidence_scope,Overtime evidence: accessible worker and company,l10n.id.payroll.overtime.evidence,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('payslip_id', 'access', 'read')]"
