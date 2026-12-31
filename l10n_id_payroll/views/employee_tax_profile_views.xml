@@ -48,6 +48,36 @@
                                     <group string="Taxpayer Review">
                                         <field name="residency_scope"/>
                                         <field name="residency_source" groups="l10n_id_payroll.group_pph21_user"/>
+                                        <field name="residency_country_id" invisible="residency_scope != 'non_resident'"/>
+                                        <field name="pph26_treatment" invisible="residency_scope != 'non_resident'"/>
+                                        <field
+                                            name="pph26_treaty_article"
+                                            invisible="residency_scope != 'non_resident' or pph26_treatment != 'treaty'"
+                                        />
+                                        <field
+                                            name="pph26_treaty_rate_percent"
+                                            invisible="residency_scope != 'non_resident' or pph26_treatment != 'treaty'"
+                                        />
+                                        <field
+                                            name="pph26_treaty_document_type"
+                                            invisible="residency_scope != 'non_resident' or pph26_treatment != 'treaty'"
+                                        />
+                                        <field
+                                            name="pph26_treaty_document_reference"
+                                            invisible="residency_scope != 'non_resident' or pph26_treatment != 'treaty'"
+                                        />
+                                        <field
+                                            name="pph26_treaty_valid_from"
+                                            invisible="residency_scope != 'non_resident' or pph26_treatment != 'treaty'"
+                                        />
+                                        <field
+                                            name="pph26_treaty_valid_to"
+                                            invisible="residency_scope != 'non_resident' or pph26_treatment != 'treaty'"
+                                        />
+                                        <field
+                                            name="pph26_treaty_eligibility_reviewed"
+                                            invisible="residency_scope != 'non_resident' or pph26_treatment != 'treaty'"
+                                        />
                                         <field name="tax_id_state"/>
                                         <field name="tax_id_type"/>
                                         <field name="tax_id_number"/>

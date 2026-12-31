@@ -24,3 +24,9 @@ class PayrollSalaryRule(models.Model):
         copy=True,
         index=True,
     )
+    l10n_id_pph26_result_kind = fields.Selection(
+        [("withholding", "PPh 26 Withholding")],
+        string="PPh 26 Result",
+        copy=True,
+        index=True,
+    )

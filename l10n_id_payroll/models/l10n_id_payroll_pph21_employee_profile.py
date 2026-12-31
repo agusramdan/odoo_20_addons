@@ -68,6 +68,58 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
         groups="l10n_id_payroll.group_pph21_user",
         help="Document the reviewed tax residence evidence, such as a certificate or declaration.",
     )
+    residency_country_id = fields.Many2one(
+        "res.country",
+        string="Tax Residence Country",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    pph26_treatment = fields.Selection(
+        [
+            ("domestic_law", "Domestic Law (20%)"),
+            ("treaty", "Tax Treaty Rate"),
+        ],
+        string="PPh 26 Treatment",
+        required=True,
+        default="domestic_law",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    pph26_treaty_article = fields.Char(
+        string="Treaty Article",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    pph26_treaty_rate_percent = fields.Float(
+        string="Treaty Rate (%)",
+        digits=(16, 4),
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    pph26_treaty_document_type = fields.Selection(
+        [
+            ("form_dgt", "Form DGT"),
+            ("skd_wpln", "SKD WPLN"),
+        ],
+        string="Treaty Document Type",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    pph26_treaty_document_reference = fields.Char(
+        string="Treaty Document Reference",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    pph26_treaty_valid_from = fields.Date(
+        string="Treaty Evidence Valid From",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    pph26_treaty_valid_to = fields.Date(
+        string="Treaty Evidence Valid To",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    pph26_treaty_eligibility_reviewed = fields.Boolean(
+        string="Treaty Eligibility Reviewed",
+        groups="l10n_id_payroll.group_pph21_user",
+        help=(
+            "Confirm the treaty eligibility and required supporting documents "
+            "were reviewed. Residency alone does not establish treaty relief."
+        ),
+    )
     recipient_category_source = fields.Char(
         string="Recipient Category Evidence",
         groups="l10n_id_payroll.group_pph21_user",
@@ -407,6 +459,129 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
                 )
             )
         return self
+
+    @api.model
+    def _get_for_pph26_employee(self, employee, payment_date):
+        payment_date = fields.Date.to_date(payment_date)
+        profiles = self.search(
+            [
+                ("employee_id", "=", employee.id),
+                ("tax_year", "=", payment_date.year),
+            ],
+            limit=2,
+        )
+        if len(profiles) != 1:
+            raise UserError(
+                self.env._(
+                    "Create one employee tax profile for this employee and "
+                    "payment year before calculating PPh 26."
+                )
+            )
+        profile = profiles
+        if profile.residency_scope != "non_resident":
+            raise UserError(
+                self.env._(
+                    "PPh 26 requires an explicitly classified non-resident."
+                )
+            )
+        if not (profile.residency_source or "").strip():
+            raise UserError(
+                self.env._("Record tax residency evidence before calculating PPh 26.")
+            )
+        if not profile.residency_country_id:
+            raise UserError(
+                self.env._(
+                    "Record the non-resident's tax residence country before "
+                    "calculating PPh 26."
+                )
+            )
+        if profile.employee_category not in ("permanent", "non_permanent"):
+            raise UserError(
+                self.env._("Review the employee category before calculating PPh 26.")
+            )
+        if not (profile.recipient_category_source or "").strip():
+            raise UserError(
+                self.env._(
+                    "Record employee category evidence before calculating PPh 26."
+                )
+            )
+        if not profile._l10n_id_pph21_has_valid_tax_subject_period():
+            raise UserError(
+                self.env._(
+                    "Review the employee's tax obligation period before "
+                    "calculating PPh 26."
+                )
+            )
+        if profile.pph26_treatment == "treaty":
+            profile._check_pph26_treaty_eligibility(payment_date)
+        return profile
+
+    def _check_pph26_treaty_eligibility(self, payment_date):
+        self.ensure_one()
+        payment_date = fields.Date.to_date(payment_date)
+        complete = (
+            self.residency_country_id
+            and (self.pph26_treaty_article or "").strip()
+            and 0 <= self.pph26_treaty_rate_percent <= 20
+            and self.pph26_treaty_document_type
+            and (self.pph26_treaty_document_reference or "").strip()
+            and self.pph26_treaty_valid_from
+            and self.pph26_treaty_valid_to
+            and self.pph26_treaty_eligibility_reviewed
+        )
+        if not complete:
+            raise UserError(
+                self.env._(
+                    "Treaty treatment requires a reviewed eligibility check, "
+                    "treaty article and rate, residence country, valid Form DGT "
+                    "or SKD WPLN reference, and validity dates."
+                )
+            )
+        valid_from = fields.Date.to_date(self.pph26_treaty_valid_from)
+        valid_to = fields.Date.to_date(self.pph26_treaty_valid_to)
+        if valid_from > valid_to or not valid_from <= payment_date <= valid_to:
+            raise UserError(
+                self.env._(
+                    "The reviewed treaty evidence must be valid on the PPh 26 "
+                    "payment date."
+                )
+            )
+
+    @api.constrains(
+        "pph26_treatment",
+        "residency_country_id",
+        "pph26_treaty_article",
+        "pph26_treaty_rate_percent",
+        "pph26_treaty_document_type",
+        "pph26_treaty_document_reference",
+        "pph26_treaty_valid_from",
+        "pph26_treaty_valid_to",
+        "pph26_treaty_eligibility_reviewed",
+    )
+    def _check_pph26_treaty_profile(self):
+        for profile in self:
+            if profile.pph26_treatment != "treaty":
+                continue
+            if (
+                not profile.residency_country_id
+                or not (profile.pph26_treaty_article or "").strip()
+                or not 0 <= profile.pph26_treaty_rate_percent <= 20
+                or not profile.pph26_treaty_document_type
+                or not (profile.pph26_treaty_document_reference or "").strip()
+                or not profile.pph26_treaty_valid_from
+                or not profile.pph26_treaty_valid_to
+                or not profile.pph26_treaty_eligibility_reviewed
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "Treaty treatment requires complete, reviewed treaty "
+                        "eligibility evidence and valid supporting documents."
+                    )
+                )
+            if profile.pph26_treaty_valid_from > profile.pph26_treaty_valid_to:
+                raise ValidationError(
+                    self.env._("Treaty evidence validity dates must be in order.")
+                )
 
     @api.model
     def _get_for_employee(self, employee, tax_year):

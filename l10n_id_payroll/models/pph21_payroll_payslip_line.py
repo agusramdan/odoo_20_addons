@@ -15,3 +15,15 @@ class PayrollPayslipLine(models.Model):
         readonly=True,
         copy=True,
     )
+    l10n_id_pph21_result_kind = fields.Selection(
+        [("withholding", "PPh 21 Withholding")],
+        string="PPh 21 Result",
+        readonly=True,
+        copy=True,
+    )
+    l10n_id_pph26_result_kind = fields.Selection(
+        [("withholding", "PPh 26 Withholding")],
+        string="PPh 26 Result",
+        readonly=True,
+        copy=True,
+    )

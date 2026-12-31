@@ -3,6 +3,7 @@ from odoo.exceptions import UserError
 
 from .npwp import normalize_npwp
 from .pph21_calculation_snapshot import _PPH21_SNAPSHOT_CREATE_TOKEN
+from .pph26_calculation_snapshot import _PPH26_SNAPSHOT_CREATE_TOKEN
 
 _PPH21_PAYSLIP_REFERENCE_TOKEN = object()
 
@@ -63,6 +64,13 @@ class PayrollPayslip(models.Model):
         "l10n.id.payroll.pph21.calculation.snapshot",
         "payslip_id",
         string="PPh 21 Calculation History",
+        copy=False,
+    )
+    l10n_id_pph26_snapshot_ids = fields.One2many(
+        "l10n.id.payroll.pph26.calculation.snapshot",
+        "payslip_id",
+        string="PPh 26 Calculation History",
+        groups="l10n_id_payroll.group_pph21_user",
         copy=False,
     )
     l10n_id_pph21_reversal_snapshot_id = fields.Many2one(
@@ -291,11 +299,15 @@ class PayrollPayslip(models.Model):
             if rule:
                 line["l10n_id_pph21_classification"] = rule.l10n_id_pph21_classification
                 line["l10n_id_pph21_result_kind"] = rule.l10n_id_pph21_result_kind
+                line["l10n_id_pph26_result_kind"] = rule.l10n_id_pph26_result_kind
         return lines_dict
 
     def get_payroll_dict(self, contracts):
         payroll_dict = super().get_payroll_dict(contracts)
-        result_rules = self._get_salary_rules().filtered("l10n_id_pph21_result_kind")
+        result_rules = self._get_salary_rules().filtered(
+            lambda rule: rule.l10n_id_pph21_result_kind
+            or rule.l10n_id_pph26_result_kind
+        )
         if result_rules:
             target_contract = (
                 self.contract_id if self.contract_id in contracts else contracts[:1]
@@ -311,7 +323,10 @@ class PayrollPayslip(models.Model):
         return payroll_dict
 
     def _compute_payslip_line(self, rule, localdict, lines_dict):
-        if rule.l10n_id_pph21_result_kind == "withholding":
+        if (
+            rule.l10n_id_pph21_result_kind == "withholding"
+            or rule.l10n_id_pph26_result_kind == "withholding"
+        ):
             payslip = localdict["payslip"]
             target_contract_id = localdict[
                 "payroll"
@@ -325,7 +340,10 @@ class PayrollPayslip(models.Model):
 
     def _l10n_id_pph21_result_rules(self):
         self.ensure_one()
-        return self._get_salary_rules().filtered("l10n_id_pph21_result_kind")
+        return self._get_salary_rules().filtered(
+            lambda rule: rule.l10n_id_pph21_result_kind
+            or rule.l10n_id_pph26_result_kind
+        )
 
     def _l10n_id_pph21_source_line_values(self, lines_dict):
         self.ensure_one()
@@ -342,7 +360,7 @@ class PayrollPayslip(models.Model):
         taxable_gross = 0
         for values in line_values:
             rule = rules_by_id[values["salary_rule_id"]]
-            if rule.l10n_id_pph21_result_kind:
+            if rule.l10n_id_pph21_result_kind or rule.l10n_id_pph26_result_kind:
                 continue
             classification = rule.l10n_id_pph21_classification
             amount = values["total"]
@@ -367,22 +385,45 @@ class PayrollPayslip(models.Model):
         if not payment_method:
             raise UserError(
                 self.env._(
-                    "Set the PPh 21 payment method before calculating withholding."
+                    "Set the payment method before calculating withholding."
                 )
             )
         if payment_method != "monthly":
             raise UserError(
-                self.env._("Monthly TER requires the monthly payment method.")
+                self.env._(
+                    "PPh 21 and PPh 26 v1 support monthly payment contexts only."
+                )
             )
 
         payment_date = fields.Date.to_date(self.l10n_id_pph21_payment_date)
         if not payment_date:
             raise UserError(
                 self.env._(
-                    "Set the PPh 21 payment or due date before calculating withholding."
+                    "Set the payment or due date before calculating withholding."
                 )
             )
-        profile = self.env["l10n.id.payroll.pph21.employee.profile"]._get_for_employee(
+        profile_model = self.env["l10n.id.payroll.pph21.employee.profile"]
+        profiles = profile_model.search(
+            [
+                ("employee_id", "=", self.employee_id.id),
+                ("tax_year", "=", payment_date.year),
+            ],
+            limit=2,
+        )
+        if len(profiles) != 1:
+            raise UserError(
+                self.env._(
+                    "Create one employee tax profile for this employee and "
+                    "payment year before calculating withholding."
+                )
+            )
+        if profiles.residency_scope == "non_resident":
+            profile = profile_model._get_for_pph26_employee(
+                self.employee_id,
+                payment_date,
+            )
+            return self._l10n_id_pph26_withholding_values(lines_dict, profile)
+        profile = profile_model._get_for_employee(
             self.employee_id,
             payment_date.year,
         )
@@ -395,6 +436,101 @@ class PayrollPayslip(models.Model):
         raise UserError(
             self.env._("Review the employee category before calculating PPh 21.")
         )
+
+    def _l10n_id_pph26_withholding_values(self, lines_dict, profile):
+        self.ensure_one()
+        payment_date = fields.Date.to_date(self.l10n_id_pph21_payment_date)
+        if self.l10n_id_pph21_payment_method != "monthly":
+            raise UserError(
+                self.env._("PPh 26 v1 supports monthly payroll payments only.")
+            )
+        payment_method_source = (
+            self.l10n_id_pph21_payment_method_source or ""
+        ).strip()
+        if not payment_method_source:
+            raise UserError(
+                self.env._(
+                    "Record the source for the monthly payment method before "
+                    "calculating PPh 26."
+                )
+            )
+        idr = self.env.ref("base.IDR")
+        if self.company_id.currency_id != idr:
+            raise UserError(
+                self.env._("PPh 26 v1 requires the paying company currency to be IDR.")
+            )
+        source_lines, _ = self._l10n_id_pph21_source_line_values(lines_dict)
+        taxable_gross = 0
+        for source_line in source_lines:
+            amount = source_line["amount"]
+            if amount > 0 and source_line["classification"] != "taxable_income":
+                raise UserError(
+                    self.env._(
+                        "PPh 26 v1 requires every positive payroll line to be "
+                        "classified as taxable gross. Review salary rule "
+                        "'%(rule)s'.",
+                        rule=source_line["rule_name"],
+                    )
+                )
+            if amount < 0 and source_line["classification"] == "taxable_income":
+                raise UserError(
+                    self.env._(
+                        "PPh 26 v1 does not support negative gross income line "
+                        "'%(rule)s'.",
+                        rule=source_line["rule_name"],
+                    )
+                )
+            if amount > 0:
+                taxable_gross += amount
+        currency = self.company_id.currency_id
+        taxable_gross = currency.round(taxable_gross)
+        employer_mapping = self.env[
+            "l10n.id.payroll.pph21.employer.mapping"
+        ]._resolve_for_period(
+            self.company_id,
+            payment_date,
+            payment_date,
+        )
+        treatment = profile.pph26_treatment
+        rate_percent = (
+            20.0
+            if treatment == "domestic_law"
+            else profile.pph26_treaty_rate_percent
+        )
+        amount_before_multiplier = currency.round(taxable_gross * rate_percent / 100)
+        return {
+            "profile": profile,
+            "employee_category": profile.employee_category,
+            "payment_method": self.l10n_id_pph21_payment_method,
+            "payment_date": payment_date,
+            "tax_period": payment_date.replace(day=1),
+            "tax_year": payment_date.year,
+            "tax_subject_start_date": profile.tax_subject_start_date,
+            "tax_subject_end_date": profile.tax_subject_end_date,
+            "employer_mapping": employer_mapping,
+            "calculation_method": "pph26",
+            "pph26_treatment": treatment,
+            "pph26_rate_percent": rate_percent,
+            "pph26_residency_country_id": profile.residency_country_id.id,
+            "pph26_treaty_article": profile.pph26_treaty_article,
+            "pph26_treaty_document_type": profile.pph26_treaty_document_type,
+            "pph26_treaty_document_reference": profile.pph26_treaty_document_reference,
+            "pph26_treaty_valid_from": profile.pph26_treaty_valid_from,
+            "pph26_treaty_valid_to": profile.pph26_treaty_valid_to,
+            "pph26_treaty_eligibility_reviewed": (
+                profile.pph26_treaty_eligibility_reviewed
+            ),
+            "residency_scope": profile.residency_scope,
+            "residency_source": profile.residency_source,
+            "recipient_category_source": profile.recipient_category_source,
+            "taxable_gross": taxable_gross,
+            "taxable_base": taxable_gross,
+            "withholding_multiplier": 1.0,
+            "tax_amount_before_multiplier": amount_before_multiplier,
+            "withholding_amount": amount_before_multiplier,
+            "result_amount": -amount_before_multiplier,
+            "source_lines": source_lines,
+        }
 
     def _l10n_id_pph21_permanent_monthly_ter_values(self, lines_dict, profile):
         self.ensure_one()
@@ -433,7 +569,7 @@ class PayrollPayslip(models.Model):
         if not payment_date:
             raise UserError(
                 self.env._(
-                    "Set the PPh 21 payment or due date before calculating withholding."
+                    "Set the payment or due date before calculating withholding."
                 )
             )
         idr = self.env.ref("base.IDR")
@@ -817,10 +953,38 @@ class PayrollPayslip(models.Model):
         if len(result_rules) != 1:
             raise UserError(
                 self.env._(
-                    "Use exactly one PPh 21 withholding result rule in this salary "
-                    "structure."
+                    "Use exactly one PPh 21 or PPh 26 withholding result rule in "
+                    "this salary structure."
                 )
             )
+        result_rule = result_rules
+        if bool(result_rule.l10n_id_pph21_result_kind) == bool(
+            result_rule.l10n_id_pph26_result_kind
+        ):
+            raise UserError(
+                self.env._(
+                    "A withholding salary rule must select exactly one tax route."
+                )
+            )
+        profile = self.env[
+            "l10n.id.payroll.pph21.employee.profile"
+        ].search(
+            [
+                ("employee_id", "=", self.employee_id.id),
+                ("tax_year", "=", self.l10n_id_pph21_tax_year),
+            ],
+            limit=2,
+        )
+        if len(profile) == 1:
+            is_nonresident = profile.residency_scope == "non_resident"
+            uses_pph26 = bool(result_rule.l10n_id_pph26_result_kind)
+            if is_nonresident != uses_pph26:
+                raise UserError(
+                    self.env._(
+                        "Non-residents require the PPh 26 result rule; domestic "
+                        "residents require the PPh 21 result rule."
+                    )
+                )
         self._l10n_id_pph21_withholding_values({})
         return True
 
@@ -837,6 +1001,8 @@ class PayrollPayslip(models.Model):
             unclassified_lines = payslip.line_ids.filtered(
                 lambda line, currency=currency: (
                     not line.l10n_id_pph21_classification
+                    and not line.l10n_id_pph21_result_kind
+                    and not line.l10n_id_pph26_result_kind
                     and not currency.is_zero(line.total)
                 )
             )
@@ -856,6 +1022,7 @@ class PayrollPayslip(models.Model):
             has_pph_context = bool(
                 pph_result_rules
                 or payslip.l10n_id_pph21_snapshot_ids
+                or payslip._l10n_id_pph26_has_snapshot()
                 or payslip.l10n_id_pph21_reversal_snapshot_id
                 or payslip.l10n_id_pph21_recalculation_of_snapshot_id
                 or payslip.l10n_id_pph21_payment_date
@@ -864,7 +1031,10 @@ class PayrollPayslip(models.Model):
             )
             if not has_pph_context:
                 continue
-            if payslip.l10n_id_pph21_snapshot_ids:
+            if (
+                payslip.l10n_id_pph21_snapshot_ids
+                or payslip._l10n_id_pph26_has_snapshot()
+            ):
                 raise UserError(
                     self.env._(
                         "A confirmed PPh 21 calculation cannot be recomputed; create a "
@@ -889,7 +1059,13 @@ class PayrollPayslip(models.Model):
 
     def action_payslip_done(self):
         for payslip in self:
-            if payslip.l10n_id_pph21_snapshot_ids and payslip.state != "done":
+            if (
+                (
+                    payslip.l10n_id_pph21_snapshot_ids
+                    or payslip._l10n_id_pph26_has_snapshot()
+                )
+                and payslip.state != "done"
+            ):
                 raise UserError(
                     self.env._(
                         "A cancelled PPh 21 payslip cannot be confirmed again; create "
@@ -949,16 +1125,28 @@ class PayrollPayslip(models.Model):
         self._l10n_id_pph21_create_snapshots()
         return result
 
+    def _l10n_id_pph26_has_snapshot(self):
+        self.ensure_one()
+        return bool(
+            self.env["l10n.id.payroll.pph26.calculation.snapshot"]
+            .sudo()
+            .search_count([("payslip_id", "=", self.id)])
+        )
+
     def _l10n_id_pph21_create_snapshots(self):
         for payslip in self.filtered(
             lambda slip: (
                 slip.state == "done"
                 and not slip.credit_note
                 and not slip.l10n_id_pph21_snapshot_ids
+                and not slip._l10n_id_pph26_has_snapshot()
             )
         ):
             result_lines = payslip.line_ids.filtered(
-                lambda line: line.l10n_id_pph21_result_kind == "withholding"
+                lambda line: (
+                    line.l10n_id_pph21_result_kind == "withholding"
+                    or line.l10n_id_pph26_result_kind == "withholding"
+                )
             )
             if not result_lines:
                 continue
@@ -975,6 +1163,7 @@ class PayrollPayslip(models.Model):
                         line.l10n_id_pph21_classification
                     ),
                     "l10n_id_pph21_result_kind": line.l10n_id_pph21_result_kind,
+                    "l10n_id_pph26_result_kind": line.l10n_id_pph26_result_kind,
                     "l10n_id_bpjs_kes_result_kind": (
                         line.l10n_id_bpjs_kes_result_kind
                     ),
@@ -1002,12 +1191,89 @@ class PayrollPayslip(models.Model):
                 for line in payslip.line_ids
             }
             values = payslip._l10n_id_pph21_withholding_values(lines_dict)
+            if values.get("calculation_method") == "pph26":
+                snapshot_model = payslip.env[
+                    "l10n.id.payroll.pph26.calculation.snapshot"
+                ].with_context(
+                    l10n_id_pph26_snapshot_create_token=_PPH26_SNAPSHOT_CREATE_TOKEN,
+                )
+                snapshot_model.create(
+                    payslip._l10n_id_pph26_snapshot_values(values)
+                )
+                continue
             snapshot_model = payslip.env[
                 "l10n.id.payroll.pph21.calculation.snapshot"
             ].with_context(
                 l10n_id_pph21_snapshot_create_token=_PPH21_SNAPSHOT_CREATE_TOKEN,
             )
             snapshot_model.create(payslip._l10n_id_pph21_snapshot_values(values))
+
+    def _l10n_id_pph26_snapshot_values(self, values):
+        self.ensure_one()
+        profile = values["profile"]
+        employer_mapping = values["employer_mapping"]
+        return {
+            "payslip_id": self.id,
+            "employee_id": self.employee_id.id,
+            "employee_profile_id": profile.id,
+            "employer_id": employer_mapping.employer_id.id,
+            "employer_npwp": employer_mapping.employer_id.npwp,
+            "paying_company_id": self.company_id.id,
+            "nitku": employer_mapping.nitku,
+            "payment_date": values["payment_date"],
+            "tax_period": values["tax_period"],
+            "tax_year": values["tax_year"],
+            "employee_category": values["employee_category"],
+            "recipient_category": (
+                "permanent_employee"
+                if values["employee_category"] == "permanent"
+                else "non_permanent_employee"
+            ),
+            "payment_method": values["payment_method"],
+            "payment_method_source": (
+                self.l10n_id_pph21_payment_method_source or ""
+            ).strip(),
+            "residency_scope": values["residency_scope"],
+            "residency_source": values["residency_source"],
+            "residency_country_id": values["pph26_residency_country_id"],
+            "recipient_category_source": values["recipient_category_source"],
+            "pph26_treatment": values["pph26_treatment"],
+            "legal_basis": (
+                "PMK 168/2023 Article 14"
+                if values["pph26_treatment"] == "domestic_law"
+                else "PMK 168/2023 Article 14; PMK 112/2025"
+            ),
+            "pph26_rate_percent": values["pph26_rate_percent"],
+            "pph26_treaty_article": values["pph26_treaty_article"],
+            "pph26_treaty_document_type": values["pph26_treaty_document_type"],
+            "pph26_treaty_document_reference": values[
+                "pph26_treaty_document_reference"
+            ],
+            "pph26_treaty_valid_from": values["pph26_treaty_valid_from"],
+            "pph26_treaty_valid_to": values["pph26_treaty_valid_to"],
+            "pph26_treaty_eligibility_reviewed": values[
+                "pph26_treaty_eligibility_reviewed"
+            ],
+            "taxable_gross": values["taxable_gross"],
+            "withholding_amount": values["withholding_amount"],
+            "result_amount": values["result_amount"],
+            "source_line_ids": [
+                Command.create(
+                    {
+                        "salary_rule_id": line["salary_rule_id"],
+                        "contract_id": line["contract_id"] or False,
+                        "rule_code": line["rule_code"],
+                        "rule_name": line["rule_name"],
+                        "classification": line["classification"] or False,
+                        "amount": line["amount"],
+                        "sequence": line["sequence"],
+                    }
+                )
+                for line in values["source_lines"]
+            ],
+            "created_by_id": self.env.user.id,
+            "confirmed_at": self.env.cr.now(),
+        }
 
     def _l10n_id_pph21_snapshot_values(self, values):
         self.ensure_one()

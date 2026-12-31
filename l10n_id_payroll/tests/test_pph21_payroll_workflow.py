@@ -1,7 +1,7 @@
 from datetime import date
 
 from odoo import Command
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests import Form, tagged
 
 from odoo.addons.base.tests.common import BaseCommon
@@ -145,6 +145,200 @@ class TestPph21PayrollWorkflow(BaseCommon):
         self.assertEqual(snapshot.payment_method_source, "January payroll schedule")
         self.assertEqual(snapshot.withholding_amount, 240_000)
 
+    def _make_nonresident_pph26_payslip(
+        self,
+        treatment="domestic_law",
+        treaty_valid_from=None,
+        treaty_valid_to=None,
+        include_unsupported_income=False,
+    ):
+        company = self.env.company
+        idr = self.env.ref("base.IDR")
+        idr.sudo().rounding = 1.0
+        company.sudo().currency_id = idr
+        employee = self.env["hr.employee"].with_company(company).create(
+            {"name": "PPh 26 Non-Resident Employee", "company_id": company.id}
+        )
+        employee.version_id.write(
+            {
+                "contract_date_start": date(2026, 1, 1),
+                "wage": 5_000_000,
+            }
+        )
+
+        with Form(
+            self.env["l10n.id.payroll.pph21.employee.profile"]
+        ) as profile_form:
+            profile_form.employee_id = employee
+            profile_form.tax_year = 2026
+            profile_form.tax_subject_start_date = date(2026, 1, 1)
+            profile_form.tax_subject_end_date = date(2026, 12, 31)
+            profile_form.employee_category = "permanent"
+            profile_form.recipient_category_source = (
+                "Employment classification review, 2026"
+            )
+            profile_form.residency_scope = "non_resident"
+            profile_form.residency_source = "Tax residence certificate, 2026"
+            profile_form.residency_country_id = self.env.ref("base.us")
+            profile_form.tax_id_state = "no_valid_tax_id"
+            profile_form.pph26_treatment = treatment
+            if treatment == "treaty":
+                profile_form.pph26_treaty_article = "Article 7"
+                profile_form.pph26_treaty_rate_percent = 5.0
+                profile_form.pph26_treaty_document_type = "form_dgt"
+                profile_form.pph26_treaty_document_reference = "Form DGT 2026-001"
+                profile_form.pph26_treaty_valid_from = (
+                    treaty_valid_from or date(2026, 1, 1)
+                )
+                profile_form.pph26_treaty_valid_to = (
+                    treaty_valid_to or date(2026, 12, 31)
+                )
+                profile_form.pph26_treaty_eligibility_reviewed = True
+        profile = profile_form.save()
+
+        employer = self.env["l10n.id.payroll.pph21.employer"].create(
+            {
+                "name": "PPh 26 Employer",
+                "npwp": "123456789012345",
+                "user_ids": [Command.set(self.env.user.ids)],
+            }
+        )
+        self.env["l10n.id.payroll.pph21.employer.mapping"].create(
+            {
+                "employer_id": employer.id,
+                "company_id": company.id,
+                "nitku": "1234567890123456789012",
+                "date_start": date(2026, 1, 1),
+                "date_end": date(2026, 12, 31),
+            }
+        )
+        income_category = self.env["payroll.salary.rule.category"].create(
+            {"name": "PPh 26 Gross Pay", "code": "PPH26_GROSS"}
+        )
+        income_rule = self.env["payroll.salary.rule"].create(
+            {
+                "name": "PPh 26 Gross Pay",
+                "code": "PPH26_GROSS_PAY",
+                "sequence": 10,
+                "category_id": income_category.id,
+                "condition_select": "none",
+                "amount_select": "code",
+                "amount_python_compute": "result = 5000000",
+                "l10n_id_pph21_classification": "taxable_income",
+            }
+        )
+        rule_ids = [income_rule.id]
+        if include_unsupported_income:
+            unsupported_category = self.env[
+                "payroll.salary.rule.category"
+            ].create({"name": "PPh 26 Unsupported Pay", "code": "PPH26_OTHER"})
+            unsupported_rule = self.env["payroll.salary.rule"].create(
+                {
+                    "name": "PPh 26 Unsupported Pay",
+                    "code": "PPH26_UNSUPPORTED",
+                    "sequence": 20,
+                    "category_id": unsupported_category.id,
+                    "condition_select": "none",
+                    "amount_select": "code",
+                    "amount_python_compute": "result = 100000",
+                    "l10n_id_pph21_classification": "outside_pph21",
+                }
+            )
+            rule_ids.append(unsupported_rule.id)
+        withholding_rule = self.env.ref(
+            "l10n_id_payroll.salary_rule_pph26_withholding"
+        )
+        structure = self.env["payroll.structure"].create(
+            {
+                "name": "PPh 26 Monthly Workflow Structure",
+                "rule_ids": [Command.set(rule_ids + [withholding_rule.id])],
+            }
+        )
+        payslip_model = self.env["payroll.payslip"].with_company(company).with_context(
+            default_employee_id=employee.id,
+            default_contract_id=employee.version_id.id,
+            default_struct_id=structure.id,
+            default_date_from=date(2026, 1, 1),
+            default_date_to=date(2026, 1, 31),
+        )
+        with Form(payslip_model) as payslip_form:
+            payslip_form.l10n_id_pph21_payment_date = date(2026, 1, 31)
+            payslip_form.l10n_id_pph21_payment_method = "monthly"
+            payslip_form.l10n_id_pph21_payment_method_source = (
+                "January payroll schedule"
+            )
+        return payslip_form.save(), profile
+
+    def test_nonresident_monthly_payslip_uses_pph26_gross_route(self):
+        payslip, _profile = self._make_nonresident_pph26_payslip()
+        payslip.action_payslip_done()
+
+        withholding_line = payslip.line_ids.filtered(
+            lambda line: line.l10n_id_pph26_result_kind == "withholding"
+        )
+        snapshot = payslip.l10n_id_pph26_snapshot_ids
+        self.assertEqual(payslip.state, "done")
+        self.assertEqual(len(withholding_line), 1)
+        self.assertEqual(withholding_line.total, -1_000_000)
+        self.assertFalse(payslip.l10n_id_pph21_snapshot_ids)
+        self.assertEqual(len(snapshot), 1)
+        self.assertEqual(snapshot.calculation_method, "pph26")
+        self.assertEqual(snapshot.residency_scope, "non_resident")
+        self.assertEqual(
+            snapshot.payment_method_source, "January payroll schedule"
+        )
+        self.assertEqual(snapshot.residency_country_id, self.env.ref("base.us"))
+        self.assertEqual(snapshot.taxable_gross, 5_000_000)
+        self.assertEqual(snapshot.pph26_treatment, "domestic_law")
+        self.assertEqual(snapshot.pph26_rate_percent, 20.0)
+        self.assertEqual(
+            snapshot.residency_source, "Tax residence certificate, 2026"
+        )
+        self.assertEqual(len(snapshot.source_line_ids), 1)
+        self.assertEqual(snapshot.source_line_ids.rule_code, "PPH26_GROSS_PAY")
+
+    def test_nonresident_treaty_rate_requires_reviewed_evidence(self):
+        payslip, _profile = self._make_nonresident_pph26_payslip(
+            treatment="treaty"
+        )
+        payslip.action_payslip_done()
+
+        snapshot = payslip.l10n_id_pph26_snapshot_ids
+        withholding_line = payslip.line_ids.filtered(
+            lambda line: line.l10n_id_pph26_result_kind == "withholding"
+        )
+        self.assertEqual(withholding_line.total, -250_000)
+        self.assertEqual(snapshot.pph26_treatment, "treaty")
+        self.assertEqual(snapshot.pph26_rate_percent, 5.0)
+        self.assertEqual(snapshot.pph26_treaty_article, "Article 7")
+        self.assertEqual(
+            snapshot.pph26_treaty_document_type, "form_dgt"
+        )
+        self.assertEqual(
+            snapshot.pph26_treaty_document_reference, "Form DGT 2026-001"
+        )
+        self.assertTrue(snapshot.pph26_treaty_eligibility_reviewed)
+
+    def test_nonresident_treaty_rate_blocks_expired_evidence(self):
+        payslip, _profile = self._make_nonresident_pph26_payslip(
+            treatment="treaty",
+            treaty_valid_from=date(2025, 1, 1),
+            treaty_valid_to=date(2025, 12, 31),
+        )
+        with self.assertRaisesRegex(UserError, "valid on the PPh 26 payment date"):
+            payslip.action_payslip_done()
+
+    def test_nonresident_treaty_selection_rejects_missing_evidence(self):
+        _payslip, profile = self._make_nonresident_pph26_payslip()
+        with self.assertRaises(ValidationError):
+            profile.write({"pph26_treatment": "treaty"})
+
+    def test_nonresident_pph26_blocks_unsupported_positive_gross_lines(self):
+        payslip, _profile = self._make_nonresident_pph26_payslip(
+            include_unsupported_income=True
+        )
+        with self.assertRaisesRegex(UserError, "every positive payroll line"):
+            payslip.action_payslip_done()
 
     def test_non_employee_recipient_classification_has_no_supported_method(self):
         partner = self.env["res.partner"].create(

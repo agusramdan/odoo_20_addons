@@ -69,6 +69,7 @@ from . import l10n_id_payroll_pph21_employer
 from . import l10n_id_payroll_pph21_employer_mapping
 from . import pph21_calculation_snapshot
 from . import pph21_calculation_snapshot_line
+from . import pph26_calculation_snapshot
 from . import pph21_calculation_snapshot_certificate
 from . import pph21_calculation_snapshot_weekly
 from . import res_company
