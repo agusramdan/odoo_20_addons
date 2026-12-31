@@ -47,6 +47,14 @@
                             <field name="employee_id" readonly="id"
                                    invisible="operation_type in (False, 'employer_registration', 'employer_update')"
                                    required="operation_type not in (False, 'employer_registration', 'employer_update')"/>
+                            <field name="participant_field"
+                                   invisible="operation_type != 'participant_change'"
+                                   required="operation_type == 'participant_change' and state == 'preparation'"
+                                   readonly="state != 'preparation'"/>
+                            <field name="participant_value"
+                                   invisible="operation_type != 'participant_change'"
+                                   required="operation_type == 'participant_change' and state == 'preparation'"
+                                   readonly="state != 'preparation'"/>
                             <field name="wage" invisible="operation_type != 'wage_change'"
                                    readonly="state != 'preparation'"/>
                             <field name="effective_date" readonly="state != 'preparation'"/>
@@ -77,6 +85,8 @@
                             <field name="create_uid" string="Recorded By"/>
                             <field name="state"/>
                             <field name="user_id"/>
+                            <field name="participant_field"/>
+                            <field name="participant_value" optional="hide"/>
                             <field name="npp"/>
                             <field name="division"/>
                             <field name="effective_date" optional="hide"/>

@@ -33,6 +33,23 @@ class BpjsKesOperation(models.Model):
             elif operation.wage:
                 raise ValidationError(self.env._("Enter wages only for wage changes."))
 
+    @api.constrains(
+        "state", "operation_type", "participant_field", "participant_value",
+    )
+    def _check_participant_change(self):
+        for operation in self:
+            has_field = bool((operation.participant_field or "").strip())
+            has_value = bool((operation.participant_value or "").strip())
+            if operation.operation_type == "participant_change":
+                if not (has_field and has_value):
+                    raise ValidationError(self.env._(
+                        "Enter the participant field and its new value."
+                    ))
+            elif has_field or has_value:
+                raise ValidationError(self.env._(
+                    "Enter participant values only for participant data changes."
+                ))
+
     @api.constrains("description", "source_evidence")
     def _check_source(self):
         for operation in self:
@@ -89,7 +106,8 @@ class BpjsKesOperation(models.Model):
                 editable.update(
                     {
                         "user_id", "wage", "effective_date", "description",
-                        "source_evidence", "agency_reference",
+                        "source_evidence", "agency_reference", "participant_field",
+                        "participant_value",
                     }
                 )
             else:
@@ -117,7 +135,8 @@ class BpjsKesOperation(models.Model):
             [
                 "company_id", "user_id", "employee_id", "operation_type", "wage",
                 "effective_date", "description", "source_evidence", "deadline",
-                "agency_reference", "portal_evidence", "state",
+                "participant_field", "participant_value", "agency_reference",
+                "portal_evidence", "state",
             ],
             load=None,
         )

@@ -61,6 +61,7 @@ from . import l10n_id_bpjs_ket_bill_reconciliation_line
 from . import bpjs_ket_group_report_line
 from . import bpjs_ket_group_report
 
+from . import l10n_id_payroll_pph21_recipient_classification
 from . import l10n_id_payroll_pph21_employee_profile
 from . import l10n_id_payroll_pph21_prior_employer_certificate
 from . import pph21_calculation_context

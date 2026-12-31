@@ -1034,6 +1034,17 @@ class PayrollPayslip(models.Model):
             ),
             "employee_category": values["employee_category"],
             "payment_method": values["payment_method"],
+            "recipient_category": (
+                "permanent_employee"
+                if values["employee_category"] == "permanent"
+                else "non_permanent_employee"
+            ),
+            "residency_scope": values["profile"].residency_scope,
+            "residency_source": values["profile"].residency_source,
+            "recipient_category_source": (
+                values["profile"].recipient_category_source
+            ),
+            "payment_method_source": self.l10n_id_pph21_payment_method_source,
             "ptkp_code": values["ptkp_code"],
             "ptkp_amount": values["ptkp_amount"],
             "tax_id_state": values["tax_id_state"],
