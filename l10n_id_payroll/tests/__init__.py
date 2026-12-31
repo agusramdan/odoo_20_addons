@@ -42,3 +42,4 @@ from . import test_thr_payslip
 from . import test_thr_group_report
 
 from . import test_overtime_evidence
+from . import test_daily_wage_basis

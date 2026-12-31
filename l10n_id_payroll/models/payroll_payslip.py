@@ -25,6 +25,14 @@ _REFUND_CLAIM_WORKFLOW_CONTEXT_TOKEN = object()
 class HrPayslip(models.Model):
     _inherit = "payroll.payslip"
 
+    l10n_id_wage_basis = fields.Selection(
+        related="contract_id.l10n_id_wage_basis",
+        string="Wage Basis",
+        readonly=True,
+        copy=False,
+        groups="payroll.group_payroll_user",
+    )
+
     l10n_id_bpjs_kes_reporting_month = fields.Date(
         string="BPJS Reporting Month",
         index=True,
