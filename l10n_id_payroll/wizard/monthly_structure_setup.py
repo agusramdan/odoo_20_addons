@@ -63,6 +63,46 @@ class L10nIdPayrollMonthlyStructureSetup(models.TransientModel):
                     "rule_ids": [Command.link(rule.id)],
                 }
             )
+
+        allowance_category_model = (
+            self.env["payroll.salary.rule.category"].with_company(company)
+        )
+        allowance_category = allowance_category_model.search(
+            [("company_id", "=", company.id), ("code", "=", "ALW")], limit=1
+        )
+        if not allowance_category:
+            allowance_category = allowance_category_model.create(
+                {
+                    "name": "Fixed Allowances",
+                    "code": "ALW",
+                    "company_id": company.id,
+                }
+            )
+
+        allowance_rule_model = self.env["payroll.salary.rule"].with_company(company)
+        allowance_rule = allowance_rule_model.search(
+            [("company_id", "=", company.id), ("code", "=", "FIXED_ALLOWANCES")],
+            limit=1,
+        )
+        if not allowance_rule:
+            allowance_rule = allowance_rule_model.create(
+                {
+                    "name": "Fixed Allowance Entitlements",
+                    "code": "FIXED_ALLOWANCES",
+                    "sequence": 20,
+                    "category_id": allowance_category.id,
+                    "company_id": company.id,
+                    "condition_select": "none",
+                    "amount_select": "code",
+                    "amount_python_compute": "result = 1",
+                    "l10n_id_fixed_allowance_results": True,
+                }
+            )
+        elif not allowance_rule.l10n_id_fixed_allowance_results:
+            allowance_rule.l10n_id_fixed_allowance_results = True
+
+        if allowance_rule not in structure.rule_ids:
+            structure.write({"rule_ids": [Command.link(allowance_rule.id)]})
         return {
             "type": "ir.actions.act_window",
             "name": self.env._("Monthly Salary Structure"),
