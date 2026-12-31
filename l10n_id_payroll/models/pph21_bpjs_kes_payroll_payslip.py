@@ -44,6 +44,11 @@ class PayrollPayslip(models.Model):
                         "line."
                     )
                 )
+            if (
+                not payslip._l10n_id_pph21_result_rules()
+                or not payslip.l10n_id_pph21_payment_date
+            ):
+                continue
             line["l10n_id_pph21_classification"] = (
                 payslip._l10n_id_pph21_bpjs_kes_classification(
                     rule.l10n_id_bpjs_kes_result_kind
@@ -120,7 +125,10 @@ class PayrollPayslip(models.Model):
             remaining_source_lines.remove(source_line)
             source_line.update(
                 {
-                    "classification": self._l10n_id_pph21_bpjs_kes_classification(
+                    "classification": values.get(
+                        "l10n_id_pph21_classification"
+                    )
+                    or self._l10n_id_pph21_bpjs_kes_classification(
                         bpjs_result_kind
                     ),
                     "bpjs_result_kind": bpjs_result_kind,

@@ -158,13 +158,25 @@ class TestPph21Bridges(BaseCommon):
             participation_form.status = "applicable"
             participation_form.date_start = date(2026, 12, 1)
             participation_form.date_end = date(2026, 12, 31)
-        with Form(
-            self.env["l10n.id.bpjs.kes.floor.policy"].with_company(self.company)
-        ) as policy_form:
-            policy_form.company_id = self.company
-            policy_form.floor_type = "regional"
-            policy_form.date_start = date(2026, 12, 1)
-            policy_form.date_end = date(2026, 12, 31)
+        floor_policy_model = self.env[
+            "l10n.id.bpjs.kes.floor.policy"
+        ].with_company(self.company)
+        floor_policy = floor_policy_model.search(
+            [
+                ("company_id", "=", self.company.id),
+                ("date_start", "<=", date(2026, 12, 31)),
+                "|",
+                ("date_end", "=", False),
+                ("date_end", ">=", date(2026, 12, 1)),
+            ],
+            limit=1,
+        )
+        if not floor_policy:
+            with Form(floor_policy_model) as policy_form:
+                policy_form.company_id = self.company
+                policy_form.floor_type = "regional"
+                policy_form.date_start = date(2026, 12, 1)
+                policy_form.date_end = date(2026, 12, 31)
 
         self._make_pph_context(employee, 2027)
         income_rule = self._make_taxable_rule("BRIDGE_KES_INCOME")

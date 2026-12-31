@@ -962,9 +962,46 @@ class PayrollPayslip(models.Model):
             )
             if not result_lines:
                 continue
-            values = payslip._l10n_id_pph21_withholding_values(
-                payslip.get_lines_dict()
-            )
+            # Rebuilding lines here would recalculate bridge mappings and can
+            # mutate payroll state after confirmation. Snapshot the semantic
+            # values stored on the confirmed payslip lines instead.
+            lines_dict = {
+                line.id: {
+                    "employee_id": line.employee_id.id,
+                    "contract_id": line.contract_id.id,
+                    "salary_rule_id": line.salary_rule_id.id,
+                    "total": line.total,
+                    "l10n_id_pph21_classification": (
+                        line.l10n_id_pph21_classification
+                    ),
+                    "l10n_id_pph21_result_kind": line.l10n_id_pph21_result_kind,
+                    "l10n_id_bpjs_kes_result_kind": (
+                        line.l10n_id_bpjs_kes_result_kind
+                    ),
+                    "l10n_id_bpjs_kes_company_id": (
+                        line.l10n_id_bpjs_kes_company_id.id
+                    ),
+                    "l10n_id_bpjs_kes_contribution_month": (
+                        line.l10n_id_bpjs_kes_contribution_month
+                    ),
+                    "l10n_id_bpjs_ket_result_kind": (
+                        line.l10n_id_bpjs_ket_result_kind
+                    ),
+                    "l10n_id_bpjs_ket_program": line.l10n_id_bpjs_ket_program,
+                    "l10n_id_bpjs_ket_share": line.l10n_id_bpjs_ket_share,
+                    "l10n_id_bpjs_ket_company_id": (
+                        line.l10n_id_bpjs_ket_company_id.id
+                    ),
+                    "l10n_id_bpjs_ket_contribution_month": (
+                        line.l10n_id_bpjs_ket_contribution_month
+                    ),
+                    "l10n_id_bpjs_ket_adjustment_ids": [
+                        Command.set(line.l10n_id_bpjs_ket_adjustment_ids.ids)
+                    ],
+                }
+                for line in payslip.line_ids
+            }
+            values = payslip._l10n_id_pph21_withholding_values(lines_dict)
             snapshot_model = payslip.env[
                 "l10n.id.payroll.pph21.calculation.snapshot"
             ].with_context(

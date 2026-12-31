@@ -223,9 +223,6 @@ class PayrollPayslip(models.Model):
             "l10n.id.payroll.pph21.employee.profile"
         ]._get_for_employee(self.employee_id, payment_date.year)
         mapping = self._l10n_id_pph21_thr_period_mapping(payment_date)
-        classification = self._l10n_id_pph21_thr_classification_for(
-            profile, mapping.employer_id, payment_date
-        )
         snapshot = self.l10n_id_thr_snapshot_ids[:1]
         event = self.l10n_id_thr_event_id
         if not event:
@@ -241,13 +238,21 @@ class PayrollPayslip(models.Model):
                 self.env._("The confirmed THR source does not match this payslip.")
             )
 
-        thr_rule_ids = {rule.id for _line, rule in thr_lines}
+        thr_lines_by_rule_id = {
+            rule.id: values for values, rule in thr_lines
+        }
         for line in source_lines:
-            if line["salary_rule_id"] not in thr_rule_ids:
+            values = thr_lines_by_rule_id.get(line["salary_rule_id"])
+            if not values:
                 continue
             line.update(
                 {
-                    "classification": classification,
+                    "classification": values.get(
+                        "l10n_id_pph21_classification"
+                    )
+                    or self._l10n_id_pph21_thr_classification_for(
+                        profile, mapping.employer_id, payment_date
+                    ),
                     "source_kind": "thr_result",
                     "thr_result_kind": "thr_amount",
                     "thr_source_company_id": self.company_id.id,
