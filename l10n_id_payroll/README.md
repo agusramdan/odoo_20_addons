@@ -65,10 +65,14 @@ in the separate accounting addon.
    Configuration > Regional Minimum Wages**.
 2. Create a company policy under **Payroll > Configuration > BPJS Kesehatan
    Wage Floor Policies**. Select the regional floor, or enter and confirm a
-   micro or small employer floor when that policy applies.
+   micro or small employer floor only after checking its applicable official
+   basis. Without a configured company-month floor policy, payroll blocks the
+   contribution.
 3. Review the effective-dated employee rate, employer rate, additional-family
    rate, and wage ceiling under **Payroll > Configuration > BPJS Kesehatan
    Statutory Parameters**. Parameter changes require a reason and are logged.
+   The 2027 row is sourced to Perpres 117/2026, Articles 117, 122, and 123
+   ([official Setneg copy](https://jdih.setneg.go.id/api/hukumproduk/pdf?f=Salinan+Perpres+Nomor+117+Tahun+2026.pdf&fl=P20672&l=uploads)); it applies 1 January through 31 December 2027. Review the applicable floor separately. Micro and small employer floor settings remain blocked until their applicable official basis is established.
 4. On the contract version covering the contribution month, enter monthly basic
    wage and full fixed-allowance entitlements. For daily or hourly workers,
    enter and confirm a reviewed monthly basic wage. Confirm **BPJS Wage and
@@ -169,6 +173,11 @@ history, hourly-rate monthly equivalents, and documented HR exceptions follow
 their existing THR validation rules. A company policy can raise the statutory
 minimum. Missing or ambiguous reviewed inputs stop confirmation.
 
+Reviewing a holiday occurrence for 2027 or later also requires the current
+annual THR guidance reference and an HTTPS URL on an official Kemnaker host.
+As of 31 December 2026, the official JDIH listing available for annual THR
+guidance is the 2026 circular ([Kemnaker JDIH](https://jdih.kemnaker.go.id/peraturan/detail/2983/surat-edaran-menteri-nomor-m-3-hk-04-00-iii-2026)); do not use it as 2027 guidance. Updating the source resets occurrence review.
+
 Add the **THR Keagamaan** salary rule to a dedicated THR salary structure and
 confirm one payslip per worker and holiday occurrence through the normal Payroll
 flow. The generic monthly salary template remains separate. Confirmation saves
@@ -196,6 +205,9 @@ parameters. HR reviews each employee's monthly basic wage and full fixed
 allowances for the contribution month. JKP evidence is maintained independently
 in this employee section, including actual JKP registration date and same-
 employer JKN PPU enrollment; it does not depend on BPJS Kesehatan.
+
+The verified JP ceiling is Rp11,086,300 from March through December 2026 per
+BPJS Ketenagakerjaan notice B/1226/022026 ([official notice](https://494075.fs1.hubspotusercontent-na1.net/hubfs/494075/compliance-portal/notification-number-b1226022026.pdf)). No 2027 parameter is loaded until BPJS publishes and the addon reviews the applicable official value, so a 2027 contribution stops instead of reusing the 2026 ceiling.
 
 Add the BPJS Ketenagakerjaan salary rules to a company payroll structure and
 compute the payslip through Odoo Payroll. The result keeps employee JHT/JP

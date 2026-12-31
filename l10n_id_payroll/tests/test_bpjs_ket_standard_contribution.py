@@ -704,3 +704,13 @@ class TestStandardContribution(BaseCommon):
                     {"state": "cancel"}
                 )
                 cleanup_cr.commit()
+
+    def test_2027_period_is_blocked_until_an_official_jp_ceiling_is_reviewed(self):
+        parameter_model = self.env["l10n.id.bpjs.ket.parameter"]
+        march_2026 = parameter_model._get_for_period(
+            date(2026, 3, 1), date(2026, 3, 31)
+        )
+        self.assertEqual(march_2026.jp_wage_ceiling, 11_086_300)
+
+        with self.assertRaisesRegex(UserError, "contribution month"):
+            parameter_model._get_for_period(date(2027, 1, 1), date(2027, 1, 31))

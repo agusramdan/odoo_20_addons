@@ -112,9 +112,9 @@ or review payroll.
 27. As a payroll administrator, I want the localized addon names to retain the
     `l10n_id_` prefix, so that they follow the repository's OCA localization
     naming convention.
-28. As an existing customer, I want the move from the current localized addon
-    set to the two-addon package to preserve payroll history and configuration,
-    so that consolidation does not lose business records.
+28. As a release owner, I want this package supported for new databases only,
+    with no compatibility promise for former localized addon identities, so
+    that the supported release boundary matches the approved scope.
 29. As a payroll administrator, I want the existing BPJS, PPh 21, THR,
     reporting, reconciliation, operations, and export capabilities to remain
     available in the combined payroll addon, so that consolidation does not
@@ -122,6 +122,27 @@ or review payroll.
 30. As a payroll manager, I want statutory rules to remain distinct from the
     generic salary template, so that I can configure statutory features
     separately from company wage and deduction policy.
+31. As a tax administrator, I want ordinary monthly PPh 21 snapshots for
+    permanent employees available for BPMP export, so that I can prepare the
+    corresponding Coretax document.
+32. As a tax administrator, I want supported permanent-employee final-period
+    snapshots available for BPA1 export, so that final-period withholding can
+    be prepared in Coretax.
+33. As a tax administrator, I want supported non-permanent PPh 21 snapshots
+    available for BP21 export, so that supported payment patterns can use the
+    corresponding Coretax document.
+34. As a tax administrator, I want each export artifact's current official
+    DJP template, converter, and Odoo field mappings validated separately,
+    so that generation is enabled only for verified formats.
+35. As a tax administrator, I want each export batch tied immutably to its
+    exact confirmed PPh snapshots and file checksum, so that later payroll
+    corrections cannot rewrite a previous export.
+36. As a tax administrator, I want to record Coretax import, issuance,
+    rejection, correction, and cancellation outcomes and references manually,
+    so that Odoo retains evidence without claiming portal synchronization.
+37. As a payroll manager, I want current official BPJS parameter values and
+    applicable annual THR guidance reviewed before 2027 coverage is advertised,
+    so that the system does not silently reuse prior-year rules.
 
 ## Implementation Decisions
 
@@ -131,6 +152,17 @@ or review payroll.
   require accounting, including the monthly salary-configuration templates and
   the existing BPJS, PPh 21, THR, reporting, operations, reconciliation, export,
   and bridge capabilities.
+- The first Coretax XML tranche includes BPMP for ordinary permanent-employee
+  monthly periods, BPA1 for permanent-employee final periods, and BP21 for
+  supported non-permanent periods. Enable each artifact's production
+  generation only after its current official DJP template/converter pair and
+  Odoo field mappings have been independently validated. Synthetic fixtures
+  do not establish DJP compatibility. Coretax import, issuance, correction,
+  and cancellation remain manual actions recorded in Odoo.
+- Each Coretax artifact has its own validation state and production-generation
+  gate. A verified BPMP pair does not enable BPA1 or BP21; an unverified or
+  changed artifact remains blocked until its source, checksum, mapping, and
+  XML validation are reviewed.
 - `l10n_id_payroll_account` owns Indonesian payroll accounting integrations
   and depends on the localized payroll addon and OCA Payroll accounting.
 - The OCA `payroll` and `payroll_account` modules remain the underlying payroll
@@ -157,6 +189,14 @@ or review payroll.
 - Upgrading databases that installed former localized addon identities is
   outside this new-install-only release. Any future data-retention request
   requires a separately scoped migration project.
+- Support for a 2027 BPJS period requires current official-source review and
+  reviewed effective-dated BPJS parameter values. Support for 2027 THR
+  requires review of applicable annual guidance. Do not use a prior-year
+  statutory value as a fallback when the current period has not passed its
+  release gate.
+- PPh 26/non-residents, other PPh recipient populations, DTP/special
+  facilities, and termination severance/compensation remain later roadmap
+  candidates and are not included in this specification.
 
 ## Testing Decisions
 
@@ -178,6 +218,13 @@ or review payroll.
 - Run the existing localized payroll regression suites after module
   consolidation so the existing BPJS, PPh 21, THR, reporting, operations,
   reconciliation, export, and accounting behavior remains available.
+- Validate BPMP, BPA1, and BP21 separately against their reviewed official
+  artifacts and field mappings; verify generation stays blocked for any
+  artifact whose current layout has not passed that review.
+- Through public payroll/setup flows, verify effective-dated 2027 BPJS
+  parameter selection and that unsupported periods do not fall back to prior
+  year values. Verify that 2027 THR support remains gated until applicable
+  annual guidance has been reviewed.
 - Prior art is the existing `TestFixedAllowance` flow, which creates a
   contract version, salary rule, salary structure, and payslip before computing
   and asserting the payslip line; `TestWorkplaceMinimumWage` also uses Odoo's
@@ -198,12 +245,18 @@ or review payroll.
 - Bank transfers, payment orders, or making payroll accounting mandatory.
 - A technical migration or compatibility shim for databases using the
   former localized addon identities.
+- PPh 26/non-resident tax, additional PPh recipient categories, DTP/special
+  facilities, and termination severance/compensation. These remain later
+  roadmap candidates for separate specifications.
+- Direct Coretax/PJAP submission, SPT filing, automatic portal actions, and
+  bank transfer. BPJS file exchange remains deferred until a current
+  employer-specific template and its validation path are verified.
 
 ## Further Notes
 
-- ADR-0010's independently installable business-addon decision is superseded
-  by the user's two-addon decision. ADR-0011's addon list must be updated;
-  its `l10n_id_` country-prefix rationale remains applicable.
+- ADR-0010 and ADR-0011 now state the two-addon boundary and the
+  new-install-only release scope. ADR-0011's `l10n_id_` country-prefix
+  rationale remains applicable.
 - The user confirmed that no database or release using the former addon
   identities needs to be retained. This release is for new databases only;
   migration of any former installation is outside scope.
@@ -212,3 +265,8 @@ or review payroll.
   one statutory or national default.
 - The two-addon package boundary is technical. Companies configure only the
   payroll capabilities they use.
+- The user confirmed that BPMP, BPA1, and BP21 remain in the target package,
+  with independent official-artifact validation before generation.
+- The user confirmed an explicit 2027 release gate for BPJS source/value review
+  and THR annual guidance. Exact official values and applicable guidance must
+  be reviewed before those periods are claimed as supported.

@@ -2,10 +2,20 @@
 <odoo noupdate="1">
     <record id="bpjs_parameters_2026_12" model="l10n.id.bpjs.kes.parameter">
         <field name="date_start">2026-12-01</field>
+        <field name="date_end">2026-12-31</field>
         <field name="employee_rate">1.0</field>
         <field name="employer_rate">4.0</field>
         <field name="additional_family_rate">1.0</field>
         <field name="wage_ceiling">12000000</field>
-        <field name="change_reason">Initial BPJS Kesehatan statutory values effective from 1 December 2026.</field>
+        <field name="change_reason">Perpres 117/2026, Articles 117, 122, and 123; official Setneg copy https://jdih.setneg.go.id/api/hukumproduk/pdf?f=Salinan+Perpres+Nomor+117+Tahun+2026.pdf&amp;fl=P20672&amp;l=uploads; reviewed 31 December 2026; effective 1 December 2026.</field>
+    </record>
+    <record id="bpjs_parameters_2027" model="l10n.id.bpjs.kes.parameter">
+        <field name="date_start">2027-01-01</field>
+        <field name="date_end">2027-12-31</field>
+        <field name="employee_rate">1.0</field>
+        <field name="employer_rate">4.0</field>
+        <field name="additional_family_rate">1.0</field>
+        <field name="wage_ceiling">12000000</field>
+        <field name="change_reason">Perpres 117/2026, Articles 117, 122, and 123; official Setneg copy https://jdih.setneg.go.id/api/hukumproduk/pdf?f=Salinan+Perpres+Nomor+117+Tahun+2026.pdf&amp;fl=P20672&amp;l=uploads; reviewed 31 December 2026; 5% PPU rate and Rp12,000,000 wage ceiling effective from 1 December 2026 through 31 December 2027 pending a later applicable instrument.</field>
     </record>
 </odoo>

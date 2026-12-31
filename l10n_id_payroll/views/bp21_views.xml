@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="bp21_template_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.bp21.template.list</field>
+        <field name="model">l10n.id.bp21.template</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="create_date"/>
+                <field name="template_date"/>
+                <field name="converter_date"/>
+                <field name="checksum"/>
+                <field name="converter_checksum"/>
+                <field name="state"/>
+                <field name="reviewed_by_id"/>
+                <field name="officially_verified"/>
+            </list>
+        </field>
+    </record>
+    <record id="bp21_template_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bp21.template.form</field>
+        <field name="model">l10n.id.bp21.template</field>
+        <field name="arch" type="xml">
+            <form duplicate="0" delete="0">
+                <header>
+                    <button name="action_review" type="object" string="Record Official Layout Review"
+                            invisible="not id or state != 'draft'" groups="base.group_system"
+                            confirm="Did you independently check both official files, the source dates, checksums and converter field map?"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning" role="alert">
+                        Production export is enabled only for the exact DJP file pair
+                        independently reviewed by this release. An uploaded or synthetic
+                        pair does not enable compatibility.
+                    </div>
+                    <group>
+                        <field name="catalog_url" widget="url"/>
+                        <field name="template_date"/>
+                        <field name="converter_date"/>
+                        <field name="template_file" readonly="id"/>
+                        <field name="checksum" readonly="1"/>
+                        <field name="converter_file" string="BP21 Converter Workbook" readonly="id"/>
+                        <field name="converter_checksum" readonly="1"/>
+                        <field name="reviewed_by_id"/>
+                        <field name="reviewed_at"/>
+                        <field name="officially_verified" readonly="1"/>
+                    </group>
+                    <p>
+                        Mapped fields: period, recipient tax ID and reviewed NITKU, PTKP,
+                        gross, deemed percentage, rate, source document, payer NITKU,
+                        and withholding date. TaxCertificate is N/A. DTP and other special
+                        facilities are outside this release and are preflight blocked.
+                    </p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="bp21_export_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bp21.export.form</field>
+        <field name="model">l10n.id.bp21.export</field>
+        <field name="arch" type="xml">
+            <form>
+                <div class="alert alert-warning" role="alert" invisible="verified">
+                    Export is blocked until this release has a reviewed pair of official
+                    BP21 files whose layout and converter schema match the pinned DJP sources.
+                    Snapshot eligibility can still be reviewed.
+                </div>
+                <group>
+                    <field name="employer_id" options="{'no_create': True}"/>
+                    <field name="company_id" options="{'no_create': True}"/>
+                    <field name="tax_period" string="First Day of Tax Month"/>
+                    <field name="verified" invisible="1"/>
+                    <field name="ready_count"/>
+                    <field name="blocked_rows" invisible="not blocked_rows"/>
+                    <field name="allow_partial" invisible="not blocked_rows or not ready_count"/>
+                </group>
+                <p>
+                    BP21 supports confirmed non-permanent domestic resident IDR snapshots:
+                    monthly, daily, weekly, by unit and by job completion. Monthly maps to
+                    21-100-35; non-monthly maps to 21-100-24 when daily gross is at most
+                    IDR 2,500,000, otherwise 21-100-30. Article 17 half-base results use
+                    Deemed 50. Recipient NITKU must be entered and reviewed from recipient
+                    tax records. No NITKU is inferred. DTP and other special facilities are
+                    excluded.
+                </p>
+                <separator string="Source Document for Each Included Snapshot"/>
+                <field name="line_ids">
+                    <list editable="bottom" create="0" delete="0">
+                        <field name="snapshot_id"/>
+                        <field name="employee_id"/>
+                        <field name="payment_method"/>
+                        <field name="payment_date"/>
+                        <field name="document_type"/>
+                        <field name="document_number"/>
+                        <field name="document_date"/>
+                    </list>
+                </field>
+                <footer>
+                    <button type="object" name="action_generate" string="Generate BP21 XML"
+                            class="btn-primary" invisible="not verified or not ready_count"/>
+                    <button string="Close" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="bp21_batch_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.bp21.batch.list</field>
+        <field name="model">l10n.id.bp21.batch</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-warning="is_partial">
+                <field name="filename"/>
+                <field name="tax_period"/>
+                <field name="company_id"/>
+                <field name="employer_id"/>
+                <field name="is_partial"/>
+                <field name="generated_by_id"/>
+                <field name="generated_at"/>
+            </list>
+        </field>
+    </record>
+    <record id="bp21_batch_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bp21.batch.form</field>
+        <field name="model">l10n.id.bp21.batch</field>
+        <field name="arch" type="xml">
+            <form edit="0" create="0" duplicate="0" delete="0">
+                <header>
+                    <button name="action_record_outcome" type="object"
+                            string="Record Manual Coretax Outcome" class="btn-primary"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning" role="alert" invisible="not is_partial">
+                        Partial batch. Blocked snapshots and their reasons are retained below.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="employer_id"/>
+                            <field name="company_id"/>
+                            <field name="tax_period"/>
+                            <field name="is_partial"/>
+                            <field name="blocked_rows" invisible="not is_partial"/>
+                        </group>
+                        <group>
+                            <field name="filename" invisible="1"/>
+                            <field name="xml_file" filename="filename"/>
+                            <field name="file_checksum"/>
+                            <field name="template_identity"/>
+                            <field name="template_checksum"/>
+                            <field name="converter_checksum"/>
+                            <field name="generated_by_id"/>
+                            <field name="generated_at"/>
+                        </group>
+                    </group>
+                    <separator string="Confirmed PPh 21 Snapshots"/>
+                    <field name="snapshot_ids">
+                        <list>
+                            <field name="id"/>
+                            <field name="employee_id"/>
+                            <field name="payment_method"/>
+                            <field name="paying_company_id"/>
+                            <field name="nitku"/>
+                            <field name="bp21_recipient_nitku"/>
+                            <field name="bp21_recipient_nitku_source"/>
+                            <field name="payment_date"/>
+                            <field name="taxable_gross"/>
+                            <field name="withholding_amount"/>
+                        </list>
+                    </field>
+                    <separator string="Manual Coretax History"/>
+                    <field name="outcome_ids">
+                        <list>
+                            <field name="create_date"/>
+                            <field name="create_uid"/>
+                            <field name="snapshot_id"/>
+                            <field name="state"/>
+                            <field name="document_reference"/>
+                            <field name="action_reference"/>
+                            <field name="details"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="bp21_outcome_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.bp21.outcome.form</field>
+        <field name="model">l10n.id.bp21.outcome</field>
+        <field name="arch" type="xml">
+            <form duplicate="0">
+                <p>Record outcomes already entered in Coretax. Odoo does not submit BP21 records.</p>
+                <group>
+                    <field name="batch_id" readonly="1" force_save="1"/>
+                    <field name="state"/>
+                    <field name="snapshot_id" domain="[('id','in',eligible_snapshot_ids)]"
+                           options="{'no_create': True}" required="state in ('issued','corrected','cancelled')"/>
+                    <field name="eligible_snapshot_ids" invisible="1"/>
+                    <field name="document_reference" required="state in ('issued','corrected','cancelled')"/>
+                    <field name="action_reference" required="state in ('corrected','cancelled')"/>
+                    <field name="details"/>
+                </group>
+            </form>
+        </field>
+    </record>
+    <record id="bp21_export_action" model="ir.actions.act_window">
+        <field name="name">Prepare BP21</field>
+        <field name="res_model">l10n.id.bp21.export</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="bp21_batch_action" model="ir.actions.act_window">
+        <field name="name">BP21 Company Batches</field>
+        <field name="res_model">l10n.id.bp21.batch</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="bp21_template_action" model="ir.actions.act_window">
+        <field name="name">BP21 Template Reviews</field>
+        <field name="res_model">l10n.id.bp21.template</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="bp21_export_menu" parent="pph21_menu_root"
+              action="bp21_export_action" sequence="22"/>
+    <menuitem id="bp21_batch_menu" parent="pph21_menu_root"
+              action="bp21_batch_action" sequence="23"/>
+    <menuitem id="bp21_template_menu" parent="base.menu_administration"
+              action="bp21_template_action" groups="base.group_system" sequence="86"/>
+</odoo>

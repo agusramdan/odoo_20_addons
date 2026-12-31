@@ -1039,6 +1039,13 @@ class PayrollPayslip(models.Model):
             "tax_id_state": values["tax_id_state"],
             "tax_id_type": values["tax_id_type"],
             "tax_id_number": values["tax_id_number"],
+            "bp21_recipient_nitku": values["profile"].bp21_recipient_nitku,
+            "bp21_recipient_nitku_source": (
+                values["profile"].bp21_recipient_nitku_source
+            ),
+            "bp21_recipient_nitku_reviewed": (
+                values["profile"].bp21_recipient_nitku_reviewed
+            ),
             "statutory_version_id": values["version"].id,
             "statutory_version_code": values["version"].code,
             "ter_category": values["ter_category"],

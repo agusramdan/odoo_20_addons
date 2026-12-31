@@ -7,45 +7,37 @@ from lxml import etree
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import Form
+from odoo.tools import file_open
 from odoo.tools.binary import BinaryBytes
 
 from odoo.addons.base.tests.common import new_test_user
-from odoo.addons.l10n_id_payroll.models import l10n_id_bpmp_template
 from odoo.addons.l10n_id_payroll.tests.test_permanent_monthly_ter import (
     TestPph21PermanentMonthlyTer,
 )
 
 
-# Synthetic XML names exercise offline matching without implying DJP compatibility.
-SAMPLE = b"""<TestBPMP><Payer>0012345678910000</Payer><Rows><Row>
-<Month>3</Month><Year>2025</Year><Status>Resident</Status>
-<Recipient>3217122601770007</Recipient><Passport/><PTKP>TK/0</PTKP>
-<Position>Staf</Position><Facility>N/A</Facility><Code>21-100-01</Code>
-<Gross>10000000</Gross><Rate>2</Rate><Branch>0012345678910000000000</Branch>
-<Date>2025-03-16</Date></Row></Rows></TestBPMP>"""
-TEMPLATE = SAMPLE.replace(b"Staf", b"Example")
-
-
-
-fixture_layout = patch.dict(l10n_id_bpmp_template.VERIFIED_LAYOUTS, {
-    (hashlib.sha256(TEMPLATE).hexdigest(), hashlib.sha256(SAMPLE).hexdigest()): (
-        "month", "year", "status", "recipient", "passport", "ptkp", "position",
-        "facility", "code", "gross", "rate", "nitku", "date",
-    ),
-})
-
-
 class TestBpmp(TestPph21PermanentMonthlyTer):
-    def _release(self, template=TEMPLATE, sample=SAMPLE):
-        release = self._register(template, sample)
+    def _official_artifacts(self):
+        with file_open(
+            "l10n_id_payroll/tests/data/djp_bpmp_template_2024-11-07.zip", "rb"
+        ) as template_file, file_open(
+            "l10n_id_payroll/tests/data/djp_bpmp_converter_2025-04-17.xlsx", "rb"
+        ) as converter_file:
+            return template_file.read(), converter_file.read()
+
+    def _release(self, template=None, converter=None):
+        release = self._register(template, converter)
         release.action_review()
         return release
 
-    def _register(self, template=TEMPLATE, sample=SAMPLE):
+    def _register(self, template=None, converter=None):
+        official_template, official_converter = self._official_artifacts()
+        template = official_template if template is None else template
+        converter = official_converter if converter is None else converter
         return self.env["l10n.id.bpmp.template"].create({
             "template_file": BinaryBytes(template),
-            "checksum": hashlib.sha256(TEMPLATE).hexdigest(),
-            "converter_file": BinaryBytes(sample),
+            "checksum": hashlib.sha256(template).hexdigest(),
+            "converter_file": BinaryBytes(converter),
         })
 
     def _confirm(self):
@@ -65,9 +57,49 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
             "tax_period": date(2026, 2, 1),
         })
 
-    @fixture_layout
+    def test_official_pair_reviews_and_exports_through_payroll_form(self):
+        template, converter = self._official_artifacts()
+        with Form(self.env["l10n.id.bpmp.template"]) as form:
+            form.template_file = BinaryBytes(template)
+            form.checksum = hashlib.sha256(template).hexdigest()
+            form.converter_file = BinaryBytes(converter)
+        release = form.record
+        release.action_review()
+        self.assertTrue(release.officially_verified)
+
+        slip = self._confirm()
+        source = slip.l10n_id_pph21_snapshot_ids
+        self.employer = source.employer_id
+        with Form(self.env["l10n.id.bpmp.export"]) as form:
+            form.employer_id = self.employer
+            form.tax_period = date(2026, 2, 1)
+            self.assertTrue(form.verified)
+        action = form.record.action_generate()
+
+        batch = self.env["l10n.id.bpmp.batch"].browse(action["res_id"])
+        root = etree.fromstring(batch.xml_file.content)
+        row = root.find("ListOfMmPayroll/MmPayroll")
+        self.assertEqual(root.tag, "MmPayrollBulk")
+        self.assertEqual(root.findtext("TIN"), source.employer_npwp)
+        self.assertEqual([node.tag for node in row], [
+            "TaxPeriodMonth", "TaxPeriodYear", "CounterpartOpt", "CounterpartPassport",
+            "CounterpartTin", "StatusTaxExemption", "Position", "TaxCertificate",
+            "TaxObjectCode", "Gross", "Rate", "IDPlaceOfBusinessActivity",
+            "WithholdingDate",
+        ])
+        self.assertEqual([node.text for node in row], [
+            "2", "2026", "Resident", None, "3171011506900001", "TK/0", "Sales & IT",
+            "N/A", "21-100-01", "10000000", "2", "0123456789012345000001",
+            "2026-02-05",
+        ])
+        self.assertEqual(batch.snapshot_ids, source)
+        self.assertEqual(batch.template_checksum, hashlib.sha256(template).hexdigest())
+        self.assertEqual(batch.converter_checksum, hashlib.sha256(converter).hexdigest())
+        self.assertEqual(batch.file_checksum, hashlib.sha256(batch.xml_file.content).hexdigest())
+
     def test_monthly_file_uses_confirmed_values_and_reviewed_layout(self):
         release = self._release()
+        template, _converter = self._official_artifacts()
         slip = self._confirm()
         source = slip.l10n_id_pph21_snapshot_ids
         self.employer = source.employer_id
@@ -78,30 +110,33 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
         batch = self.env["l10n.id.bpmp.batch"].browse(action["res_id"])
         xml = batch.xml_file.content
         root = etree.fromstring(xml)
-        self.assertEqual(root.tag, "TestBPMP")
-        self.assertEqual(root.findtext("Payer"), "0123456789012345")
-        self.assertEqual([node.text for node in root.find("Rows/Row")], [
-            "2", "2026", "Resident", "3171011506900001", None, "TK/0",
+        row = root.find("ListOfMmPayroll/MmPayroll")
+        self.assertEqual(root.tag, "MmPayrollBulk")
+        self.assertEqual(root.findtext("TIN"), "0123456789012345")
+        self.assertEqual([node.text for node in row], [
+            "2", "2026", "Resident", None, "3171011506900001", "TK/0",
             "Sales & IT", "N/A", "21-100-01", "10000000", "2",
             "0123456789012345000001", "2026-02-05",
         ])
+        self.assertTrue(release._layout()[1].validate(etree.ElementTree(root)))
         self.assertEqual(batch.snapshot_ids, source)
         self.assertEqual(batch.file_checksum, hashlib.sha256(xml).hexdigest())
         self.assertEqual(batch.template_id, release)
-        self.assertEqual(batch.template_checksum, hashlib.sha256(TEMPLATE).hexdigest())
+        self.assertEqual(batch.template_checksum, hashlib.sha256(template).hexdigest())
+        self.assertEqual(batch.converter_checksum, release.converter_checksum)
         self.assertIn("2024-11-07", batch.template_identity)
         self.assertEqual(batch.create_uid, self.env.user)
         self.assertTrue(batch.create_date)
 
     def test_only_reviewed_template_and_matching_control_row_are_accepted(self):
-        for template, sample in [
-            (TEMPLATE + b" ", SAMPLE),
-            (TEMPLATE, SAMPLE.replace(b"21-100-01", b"21-100-02")),
-            (TEMPLATE, SAMPLE.replace(b"Resident", b"Foreign")),
-            (TEMPLATE, SAMPLE.replace(b"Rate", b"Value")),
+        template, converter = self._official_artifacts()
+        changed_converter = converter[:-1] + bytes((converter[-1] ^ 1,))
+        for changed_template, changed_converter_file in [
+            (template + b" ", converter),
+            (template, changed_converter),
         ]:
             with self.assertRaises(ValidationError):
-                self._release(template, sample)
+                self._release(changed_template, changed_converter_file)
         self.employer = self._confirm().l10n_id_pph21_snapshot_ids.employer_id
         with self.assertRaisesRegex(UserError, "template"):
             self._prepare().action_generate()
@@ -114,19 +149,23 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
         self.assertEqual(release.reviewed_by_id, self.env.user)
         self.assertTrue(release.reviewed_at)
         self.assertIn("pajak.go.id", release.catalog_url)
+        self.assertEqual(release.checksum, hashlib.sha256(template).hexdigest())
+        self.assertEqual(release.converter_checksum, hashlib.sha256(converter).hexdigest())
         self.assertEqual(release.template_date, date(2024, 11, 7))
         self.assertEqual(release.converter_date, date(2025, 4, 17))
         with self.assertRaises(UserError):
             release.write({"checksum": "invalid"})
 
-    def test_review_alone_cannot_enable_an_unverified_layout(self):
-        release = self._release()
+    def test_artifact_mismatch_cannot_be_reviewed_or_enable_export(self):
+        _template, converter = self._official_artifacts()
+        altered = self._register(converter=converter[:-1] + bytes((converter[-1] ^ 1,)))
         self.employer = self._confirm().l10n_id_pph21_snapshot_ids.employer_id
-        with self.assertRaisesRegex(UserError, "official"):
+        with self.assertRaises(ValidationError):
+            altered.action_review()
+        with self.assertRaisesRegex(UserError, "reviewed"):
             self._prepare().action_generate()
-        self.assertFalse(release.officially_verified)
+        self.assertFalse(altered.officially_verified)
 
-    @fixture_layout
     def test_partial_export_requires_acknowledgement_and_keeps_blockers(self):
         self._release()
         slip = self._confirm()
@@ -164,7 +203,6 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
         self.assertEqual(batch.snapshot_ids, source)
         self.assertEqual(len(etree.fromstring(batch.xml_file.content)[1]), 1)
 
-    @fixture_layout
     def test_invalid_and_empty_periods_cannot_generate_a_batch(self):
         self._release()
         slip = self._confirm()
@@ -181,7 +219,6 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
         with self.assertRaisesRegex(UserError, "21-100-01"):
             wizard.action_generate()
 
-    @fixture_layout
     def test_manual_history_survives_refund_and_replacement(self):
         self._release()
         slip = self._confirm()
@@ -225,7 +262,6 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
         with self.assertRaises(ValidationError):
             original.outcome_ids[0].copy({"batch_id": new.id, "state": "issued"})
 
-    @fixture_layout
     def test_only_assigned_tax_users_can_export_and_append_history(self):
         release = self._release()
         slip = self._confirm()
@@ -277,7 +313,7 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
             entry.read(["action_reference"])
 
     def test_preparation_form_warns_when_no_verified_template(self):
-        self._release()
+        self._register()
         self.employer = self._confirm().l10n_id_pph21_snapshot_ids.employer_id
         with Form(self.env["l10n.id.bpmp.export"]) as form:
             form.employer_id = self.employer
@@ -294,7 +330,6 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
         self.assertIn("first day", wizard.blocked_rows)
         self.assertEqual(wizard.ready_count, 0)
 
-    @fixture_layout
     def test_all_blocked_cannot_be_exported_even_as_partial(self):
         self._release()
         case = self._make_case()
@@ -311,7 +346,6 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
         with self.assertRaisesRegex(UserError, "No eligible"):
             wizard.action_generate()
 
-    @fixture_layout
     def test_other_tax_methods_are_outside_bpmp(self):
         self._release()
         case = self._make_case(employee_category="non_permanent", tax_id_state="valid")
@@ -324,7 +358,6 @@ class TestBpmp(TestPph21PermanentMonthlyTer):
         with self.assertRaisesRegex(UserError, "No eligible"):
             wizard.action_generate()
 
-    @fixture_layout
     def test_history_is_immutable_even_during_privileged_maintenance(self):
         self._release()
         self.employer = self._confirm().l10n_id_pph21_snapshot_ids.employer_id

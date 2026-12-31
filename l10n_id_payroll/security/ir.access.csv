@@ -87,6 +87,16 @@ bpmp_batch_user,BPMP batch,l10n.id.bpmp.batch,l10n_id_payroll.group_pph21_user,r
 bpmp_batch_scope,BPMP batch scope,l10n.id.bpmp.batch,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
 bpmp_outcome_user,BPMP manual history,l10n.id.bpmp.outcome,l10n_id_payroll.group_pph21_user,cr,
 bpmp_outcome_scope,BPMP history scope,l10n.id.bpmp.outcome,,crud,"[('batch_id.company_id','in',company_ids),('batch_id.employer_id.user_ids','in',[user.id])]"
+bp21_template_admin,BP21 template review,l10n.id.bp21.template,base.group_system,cru,
+bp21_template_read,BP21 template,l10n.id.bp21.template,l10n_id_payroll.group_pph21_user,r,
+bp21_export_user,BP21 preparation,l10n.id.bp21.export,l10n_id_payroll.group_pph21_user,crud,
+bp21_export_scope,BP21 preparation scope,l10n.id.bp21.export,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
+bp21_export_line_user,BP21 reference document,l10n.id.bp21.export.line,l10n_id_payroll.group_pph21_user,crud,
+bp21_export_line_scope,BP21 reference document scope,l10n.id.bp21.export.line,,crud,"[('wizard_id.company_id','in',company_ids),('wizard_id.employer_id.user_ids','in',[user.id])]"
+bp21_batch_user,BP21 batch,l10n.id.bp21.batch,l10n_id_payroll.group_pph21_user,r,
+bp21_batch_scope,BP21 batch scope,l10n.id.bp21.batch,,crud,"[('company_id','in',company_ids),('employer_id.user_ids','in',[user.id])]"
+bp21_outcome_user,BP21 manual history,l10n.id.bp21.outcome,l10n_id_payroll.group_pph21_user,cr,
+bp21_outcome_scope,BP21 history scope,l10n.id.bp21.outcome,,crud,"[('batch_id.company_id','in',company_ids),('batch_id.employer_id.user_ids','in',[user.id])]"
 access_thr_event_payroll_user,THR event: payroll user,l10n.id.payroll.thr.event,payroll.group_payroll_user,crud,
 access_thr_event_payroll_manager,THR event: payroll manager,l10n.id.payroll.thr.event,payroll.group_payroll_manager,crud,
 access_thr_event_hr_manager,THR event: HR manager,l10n.id.payroll.thr.event,hr.group_hr_manager,crud,
@@ -164,3 +174,12 @@ access_pph21_bpjs_kes_classification_manager,PPh BPJS Kesehatan classification: 
 access_pph21_bpjs_ket_mapping_payroll_reader,PPh BPJS Ketenagakerjaan mappings: payroll reader,l10n.id.payroll.pph21.bpjs.ket.mapping,payroll.group_payroll_user,r,
 access_pph21_bpjs_ket_mapping_pph_officer,PPh BPJS Ketenagakerjaan mappings: PPh officer,l10n.id.payroll.pph21.bpjs.ket.mapping,l10n_id_payroll.group_pph21_user,crud,
 access_pph21_thr_classification_user,PPh 21 THR classification: assigned officer,l10n.id.payroll.pph21.thr.classification,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
+access_bpa1_template_system,BPA1 official template pair review,l10n.id.bpa1.template,base.group_system,crud,
+access_bpa1_template_officer,BPA1 official pair: PPh officer read,l10n.id.bpa1.template,l10n_id_payroll.group_pph21_user,r,
+access_bpa1_mapping_officer,BPA1 payroll rule mapping: PPh officer,l10n.id.bpa1.rule.mapping,l10n_id_payroll.group_pph21_user,crud,
+access_bpa1_batch_officer,BPA1 generated batch: PPh officer,l10n.id.bpa1.batch,l10n_id_payroll.group_pph21_user,r,
+access_bpa1_batch_row_officer,BPA1 batch recipient rows: PPh officer,l10n.id.bpa1.batch.row,l10n_id_payroll.group_pph21_user,r,
+access_bpa1_batch_line_officer,BPA1 frozen source lines: PPh officer,l10n.id.bpa1.batch.line,l10n_id_payroll.group_pph21_user,r,
+access_bpa1_outcome_officer,BPA1 manual outcomes: PPh officer,l10n.id.bpa1.outcome,l10n_id_payroll.group_pph21_user,cr,
+access_bpa1_export_officer,BPA1 export wizard: PPh officer,l10n.id.bpa1.export,l10n_id_payroll.group_pph21_user,crud,
+access_bpa1_export_line_officer,BPA1 export wizard rows: PPh officer,l10n.id.bpa1.export.line,l10n_id_payroll.group_pph21_user,crud,

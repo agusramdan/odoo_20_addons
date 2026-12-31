@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo noupdate="1">
+    <record id="rule_bpa1_mapping_employer" model="ir.access">
+        <field name="name">BPA1 mappings: assigned withholding employer</field>
+        <field name="model_id" ref="model_l10n_id_bpa1_rule_mapping"/>
+        <field name="operation">crud</field>
+        <field name="domain">[('employer_id.user_ids', 'in', [user.id])]</field>
+    </record>
+    <record id="rule_bpa1_batch_employer" model="ir.access">
+        <field name="name">BPA1 batches: assigned withholding employer</field>
+        <field name="model_id" ref="model_l10n_id_bpa1_batch"/>
+        <field name="operation">crud</field>
+        <field name="domain">[('employer_id.user_ids', 'in', [user.id])]</field>
+    </record>
+    <record id="rule_bpa1_batch_row_employer" model="ir.access">
+        <field name="name">BPA1 batch rows: assigned withholding employer</field>
+        <field name="model_id" ref="model_l10n_id_bpa1_batch_row"/>
+        <field name="operation">crud</field>
+        <field name="domain">[('batch_id.employer_id.user_ids', 'in', [user.id])]</field>
+    </record>
+    <record id="rule_bpa1_batch_line_employer" model="ir.access">
+        <field name="name">BPA1 source lines: assigned withholding employer</field>
+        <field name="model_id" ref="model_l10n_id_bpa1_batch_line"/>
+        <field name="operation">crud</field>
+        <field name="domain">[('batch_id.employer_id.user_ids', 'in', [user.id])]</field>
+    </record>
+    <record id="rule_bpa1_outcome_employer" model="ir.access">
+        <field name="name">BPA1 outcomes: assigned withholding employer</field>
+        <field name="model_id" ref="model_l10n_id_bpa1_outcome"/>
+        <field name="operation">crud</field>
+        <field name="domain">[('batch_id.employer_id.user_ids', 'in', [user.id])]</field>
+    </record>
+    <record id="rule_bpa1_export_employer" model="ir.access">
+        <field name="name">BPA1 export wizard: assigned withholding employer</field>
+        <field name="model_id" ref="model_l10n_id_bpa1_export"/>
+        <field name="operation">crud</field>
+        <field name="domain">[('employer_id.user_ids', 'in', [user.id])]</field>
+    </record>
+    <record id="rule_bpa1_export_line_employer" model="ir.access">
+        <field name="name">BPA1 export rows: assigned withholding employer</field>
+        <field name="model_id" ref="model_l10n_id_bpa1_export_line"/>
+        <field name="operation">crud</field>
+        <field name="domain">[('export_id.employer_id.user_ids', 'in', [user.id])]</field>
+    </record>
+</odoo>

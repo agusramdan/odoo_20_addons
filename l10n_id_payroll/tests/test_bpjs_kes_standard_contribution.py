@@ -1381,3 +1381,26 @@ class TestStandardContribution(BaseCommon):
                 case = self._make_case(name, 10_000_000, **options)
                 with self.assertRaisesRegex(UserError, message), self.cr.savepoint():
                     case["payslip"].compute_sheet()
+
+    def test_2027_selects_the_new_bpjs_kesehatan_parameter_period(self):
+        december_2026 = self.env["l10n.id.bpjs.kes.parameter"]._get_for_period(
+            date(2026, 12, 1), date(2026, 12, 31)
+        )
+        self.assertEqual(december_2026.employee_rate, 1.0)
+        self.assertEqual(december_2026.employer_rate, 4.0)
+        self.assertEqual(december_2026.wage_ceiling, 12_000_000)
+
+        parameter = self.env["l10n.id.bpjs.kes.parameter"]._get_for_period(
+            date(2027, 1, 1), date(2027, 1, 31)
+        )
+
+        self.assertEqual(parameter.employee_rate, 1.0)
+        self.assertEqual(parameter.employer_rate, 4.0)
+        self.assertEqual(parameter.additional_family_rate, 1.0)
+        self.assertEqual(parameter.wage_ceiling, 12_000_000)
+        self.assertIn("Perpres 117/2026", parameter.change_reason)
+
+        with self.assertRaisesRegex(UserError, "Configure BPJS Kesehatan rates"):
+            self.env["l10n.id.bpjs.kes.parameter"]._get_for_period(
+                date(2028, 1, 1), date(2028, 1, 31)
+            )

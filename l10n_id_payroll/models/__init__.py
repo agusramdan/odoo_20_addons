@@ -84,7 +84,17 @@ from . import l10n_id_bpmp_history
 from . import l10n_id_bpmp_batch
 from . import l10n_id_bpmp_outcome
 from . import l10n_id_bpmp_template
+from . import l10n_id_bpa1_history
+from . import l10n_id_bpa1_batch
+from . import l10n_id_bpa1_outcome
+from . import l10n_id_bpa1_rule_mapping
+from . import l10n_id_bpa1_template
+from . import l10n_id_bp21_history
+from . import l10n_id_bp21_batch
+from . import l10n_id_bp21_outcome
+from . import l10n_id_bp21_template
 from . import l10n_id_payroll_pph21_calculation_snapshot
+from . import l10n_id_payroll_pph21_calculation_snapshot_bp21
 from . import l10n_id_payroll_thr_employer_policy
 from . import l10n_id_payroll_thr_calculation_snapshot
 from . import l10n_id_payroll_thr_correction

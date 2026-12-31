@@ -2181,3 +2181,43 @@ class TestThrPayslip(BaseCommon):
         self.assertFalse(policy_model.search([("id", "=", other_policy.id)]))
         with self.assertRaises(AccessError):
             policy_model.browse(other_policy.id).read(["monthly_thr_amount"])
+
+    def test_2027_occurrence_requires_reviewed_annual_kemnaker_guidance(self):
+        event = self.env["l10n.id.payroll.thr.event"].create(
+            {
+                "name": "THR 2027 Guidance Gate",
+                "holiday_year": 2027,
+                "event_date": date(2027, 3, 31),
+            }
+        )
+        event.write({"review_evidence": "Reviewed occurrence date and payment plan."})
+
+        with self.assertRaisesRegex(ValidationError, "current annual THR guidance"):
+            event.action_review()
+
+        event.write(
+            {
+                "annual_guidance_reference": "Unverified example circular",
+                "annual_guidance_url": "https://example.com/thr-2027",
+                "review_evidence": "Reviewed occurrence date and payment plan.",
+            }
+        )
+        with self.assertRaisesRegex(ValidationError, "current annual THR guidance"):
+            event.action_review()
+
+        event.write(
+            {
+                "annual_guidance_reference": "Synthetic Kemnaker 2027 circular fixture",
+                "annual_guidance_url": (
+                    "https://jdih.kemnaker.go.id/peraturan/detail/2027-thr-guidance"
+                ),
+                "review_evidence": "Synthetic fixture for host validation.",
+            }
+        )
+        event.action_review()
+        self.assertEqual(event.state, "reviewed")
+
+        revision = event.revision
+        event.write({"annual_guidance_reference": "Updated synthetic fixture"})
+        self.assertEqual(event.state, "draft")
+        self.assertEqual(event.revision, revision + 1)

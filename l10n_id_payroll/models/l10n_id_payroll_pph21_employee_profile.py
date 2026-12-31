@@ -1,3 +1,4 @@
+import re
 from datetime import date
 
 from odoo import api, fields, models
@@ -77,6 +78,24 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
         string="Tax ID Type",
     )
     tax_id_number = fields.Char(string="NIK/NPWP")
+    bp21_recipient_nitku = fields.Char(
+        string="BP21 Recipient NITKU",
+        groups="l10n_id_payroll.group_pph21_user",
+        help="Enter the recipient's NITKU from reviewed tax records. BP21 exports "
+        "do not derive it from the NIK/NPWP.",
+    )
+    bp21_recipient_nitku_source = fields.Char(
+        string="BP21 Recipient NITKU Source Record",
+        groups="l10n_id_payroll.group_pph21_user",
+        help="Record the document or registry reference used to verify the "
+        "recipient NITKU.",
+    )
+    bp21_recipient_nitku_reviewed = fields.Boolean(
+        string="BP21 Recipient NITKU Reviewed",
+        groups="l10n_id_payroll.group_pph21_user",
+        help="Confirm that the recipient NITKU was checked against the recipient's "
+        "tax records.",
+    )
     review_state = fields.Selection(
         [("needs_review", "Needs Review"), ("reviewed", "Reviewed")],
         compute="_compute_review_state",
@@ -220,6 +239,47 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
                     )
                 )
 
+    @api.constrains(
+        "tax_id_state",
+        "tax_id_number",
+        "bp21_recipient_nitku",
+        "bp21_recipient_nitku_source",
+        "bp21_recipient_nitku_reviewed",
+    )
+    def _check_bp21_recipient_nitku(self):
+        for profile in self:
+            nitku = (profile.bp21_recipient_nitku or "").strip()
+            if not nitku:
+                if profile.bp21_recipient_nitku_reviewed:
+                    raise ValidationError(
+                        self.env._("Enter a recipient NITKU before marking it reviewed.")
+                    )
+                continue
+            if profile.bp21_recipient_nitku_reviewed and not (
+                profile.bp21_recipient_nitku_source or ""
+            ).strip():
+                raise ValidationError(
+                    self.env._(
+                        "Enter the tax record reference used to review the BP21 "
+                        "recipient NITKU."
+                    )
+                )
+            if not re.fullmatch(r"[0-9]{22}", nitku):
+                raise ValidationError(
+                    self.env._("The BP21 recipient NITKU must contain 22 digits.")
+                )
+            if (
+                profile.tax_id_state != "valid"
+                or not re.fullmatch(r"[0-9]{16}", profile.tax_id_number or "")
+                or not nitku.startswith(profile.tax_id_number)
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "The BP21 recipient NITKU must match the reviewed recipient "
+                        "NIK/NPWP."
+                    )
+                )
+
     def _prepare_create_values(self, vals_list):
         vals_list = super()._prepare_create_values(vals_list)
         for vals in vals_list:
@@ -233,6 +293,14 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
                 vals["ptkp_code"] = str(vals["ptkp_code"]).strip()
             if vals.get("tax_id_number"):
                 vals["tax_id_number"] = str(vals["tax_id_number"]).strip()
+            if vals.get("bp21_recipient_nitku"):
+                vals["bp21_recipient_nitku"] = str(
+                    vals["bp21_recipient_nitku"]
+                ).strip()
+            if vals.get("bp21_recipient_nitku_source"):
+                vals["bp21_recipient_nitku_source"] = str(
+                    vals["bp21_recipient_nitku_source"]
+                ).strip()
         return vals_list
 
     def _l10n_id_pph21_has_valid_tax_subject_period(self):
@@ -248,12 +316,25 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
         )
 
     def write(self, vals):
-        if "ptkp_code" in vals or "tax_id_number" in vals:
+        if (
+            "ptkp_code" in vals
+            or "tax_id_number" in vals
+            or "bp21_recipient_nitku" in vals
+            or "bp21_recipient_nitku_source" in vals
+        ):
             vals = dict(vals)
             if vals.get("ptkp_code"):
                 vals["ptkp_code"] = str(vals["ptkp_code"]).strip()
             if vals.get("tax_id_number"):
                 vals["tax_id_number"] = str(vals["tax_id_number"]).strip()
+            if vals.get("bp21_recipient_nitku"):
+                vals["bp21_recipient_nitku"] = str(
+                    vals["bp21_recipient_nitku"]
+                ).strip()
+            if vals.get("bp21_recipient_nitku_source"):
+                vals["bp21_recipient_nitku_source"] = str(
+                    vals["bp21_recipient_nitku_source"]
+                ).strip()
         if "ptkp_code" in vals and "ptkp_review_state" not in vals:
             vals = dict(vals, ptkp_review_state="not_reviewed")
         if {
@@ -261,6 +342,26 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
             "tax_id_number",
         } & vals.keys() and "tax_id_state" not in vals:
             vals = dict(vals, tax_id_state="not_reviewed")
+        if {"tax_id_type", "tax_id_number"} & vals.keys():
+            vals = dict(vals)
+            if "bp21_recipient_nitku" not in vals:
+                vals["bp21_recipient_nitku"] = False
+            if "bp21_recipient_nitku_source" not in vals:
+                vals["bp21_recipient_nitku_source"] = False
+            if "bp21_recipient_nitku_reviewed" not in vals:
+                vals["bp21_recipient_nitku_reviewed"] = False
+        elif vals.get("tax_id_state") not in (None, "valid"):
+            vals = dict(
+                vals,
+                bp21_recipient_nitku=False,
+                bp21_recipient_nitku_source=False,
+                bp21_recipient_nitku_reviewed=False,
+            )
+        elif (
+            {"bp21_recipient_nitku", "bp21_recipient_nitku_source"} & vals.keys()
+            and "bp21_recipient_nitku_reviewed" not in vals
+        ):
+            vals = dict(vals, bp21_recipient_nitku_reviewed=False)
         return super().write(vals)
 
     def _check_calculation_ready(self):

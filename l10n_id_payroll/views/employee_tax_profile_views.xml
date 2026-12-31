@@ -23,6 +23,9 @@
                             <field name="tax_id_state"/>
                             <field name="tax_id_type"/>
                             <field name="tax_id_number"/>
+                            <field name="bp21_recipient_nitku"/>
+                            <field name="bp21_recipient_nitku_source"/>
+                            <field name="bp21_recipient_nitku_reviewed"/>
                             <field name="review_state" readonly="1"/>
                             <field name="calculation_status" readonly="1"/>
                             <field name="company_id" column_invisible="True"/>
@@ -44,6 +47,9 @@
                                         <field name="tax_id_state"/>
                                         <field name="tax_id_type"/>
                                         <field name="tax_id_number"/>
+                                        <field name="bp21_recipient_nitku"/>
+                                        <field name="bp21_recipient_nitku_source"/>
+                                        <field name="bp21_recipient_nitku_reviewed"/>
                                         <field name="review_state" readonly="1"/>
                                         <field name="calculation_status" readonly="1"/>
                                     </group>

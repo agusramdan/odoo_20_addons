@@ -1,4 +1,5 @@
 from datetime import timedelta
+from urllib.parse import urlparse
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -24,6 +25,8 @@ class L10nIdPayrollThrEvent(models.Model):
         copy=False,
     )
     review_evidence = fields.Text(copy=False)
+    annual_guidance_reference = fields.Char(copy=False)
+    annual_guidance_url = fields.Char(copy=False)
     reviewed_by_id = fields.Many2one("res.users", readonly=True, copy=False)
     reviewed_at = fields.Datetime(readonly=True, copy=False)
     revision = fields.Integer(required=True, default=1, readonly=True, copy=False)
@@ -158,6 +161,8 @@ class L10nIdPayrollThrEvent(models.Model):
             "event_date",
             "payment_deadline",
             "company_id",
+            "annual_guidance_reference",
+            "annual_guidance_url",
         }
         data_changed = bool(data_fields.intersection(values))
         review_changed = "review_evidence" in values
@@ -207,6 +212,36 @@ class L10nIdPayrollThrEvent(models.Model):
                 raise ValidationError(
                     self.env._("Enter evidence for the holiday occurrence review.")
                 )
+            if event.holiday_year >= 2027:
+                guidance_url = (event.annual_guidance_url or "").strip()
+                try:
+                    parsed_url = urlparse(guidance_url)
+                    host = (parsed_url.hostname or "").lower().rstrip(".")
+                    port = parsed_url.port
+                except ValueError:
+                    parsed_url = None
+                    host = ""
+                    port = None
+                official_hosts = {
+                    "kemnaker.go.id",
+                    "www.kemnaker.go.id",
+                    "jdih.kemnaker.go.id",
+                }
+                if not (
+                    (event.annual_guidance_reference or "").strip()
+                    and parsed_url
+                    and parsed_url.scheme == "https"
+                    and host in official_hosts
+                    and port in (None, 443)
+                    and not parsed_url.username
+                    and not parsed_url.password
+                ):
+                    raise ValidationError(
+                        self.env._(
+                            "For 2027 and later, cite the current annual THR guidance "
+                            "from an official Kemnaker website before review."
+                        )
+                    )
             event.with_context(
                 _l10n_id_thr_event_review_write_token=_EVENT_REVIEW_WRITE_TOKEN
             ).write(

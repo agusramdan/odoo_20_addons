@@ -62,6 +62,18 @@ class L10nIdPayrollPph21CalculationSnapshot(models.Model):
         groups="l10n_id_payroll.group_pph21_user",
     )
     tax_id_number = fields.Char(groups="l10n_id_payroll.group_pph21_user")
+    bp21_recipient_nitku = fields.Char(
+        string="BP21 Recipient NITKU",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    bp21_recipient_nitku_source = fields.Char(
+        string="BP21 Recipient NITKU Source Record",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    bp21_recipient_nitku_reviewed = fields.Boolean(
+        string="BP21 Recipient NITKU Reviewed",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
     statutory_version_id = fields.Many2one(
         "l10n.id.payroll.pph21.statutory.version", required=True, ondelete="restrict"
     )
