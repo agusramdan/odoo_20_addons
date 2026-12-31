@@ -11,5 +11,6 @@
         "security/ir.access.csv",
         "views/hr_employee_views.xml",
         "views/l10n_id_payroll_minimum_wage_views.xml",
+        "views/l10n_id_payroll_monthly_structure_setup_views.xml",
     ],
 }

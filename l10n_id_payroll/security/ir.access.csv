@@ -5,3 +5,5 @@ restriction_fixed_allowance_change,Fixed allowance: editable contract and access
 access_minimum_wage_user,Regional minimum wage: payroll officer,l10n.id.payroll.minimum.wage,payroll.group_payroll_user,r,
 access_minimum_wage_manager,Regional minimum wage: payroll manager,l10n.id.payroll.minimum.wage,payroll.group_payroll_manager,crud,
 restriction_minimum_wage_company,Regional minimum wage: company,l10n.id.payroll.minimum.wage,,crud,"[('company_id', 'in', company_ids)]"
+access_monthly_structure_setup_manager,Monthly salary structure setup: payroll manager,l10n.id.payroll.monthly.structure.setup,payroll.group_payroll_manager,crud,
+restriction_monthly_structure_setup_company,Monthly salary structure setup: company,l10n.id.payroll.monthly.structure.setup,,crud,"[('company_id', 'in', company_ids)]"

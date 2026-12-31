@@ -1,10 +1,14 @@
 # Indonesian Payroll Foundation
 
 `l10n_id_payroll` supplies reusable Indonesian payroll data for Odoo HR and
-Payroll. It does not install a complete salary structure, payroll accounting,
-or rules for paying basic wages and allowances. Configure each company's wage
-payment, allowance payment, proration, and net-pay rules in its own salary
-structure. Payroll accounting is optional.
+Payroll. A payroll manager can open **Payroll > Configuration > Indonesian
+Monthly Salary Structure** to create an editable structure owned by the selected
+company. Its `BASIC_WAGE` rule pays the contract's `Wage`; assign the structure
+to a monthly contract to show basic wage as a separate payslip result.
+
+The starter contains no allowance, deduction, tax, contribution, proration, or
+net-pay rules. Configure those features in each company's salary structure.
+Payroll accounting is optional.
 
 ## Fixed monthly allowances
 

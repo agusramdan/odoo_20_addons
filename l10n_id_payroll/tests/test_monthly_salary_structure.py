@@ -1,0 +1,197 @@
+from odoo import Command
+from odoo.exceptions import AccessError
+from odoo.tests import Form
+from odoo.tests.common import new_test_user
+
+from odoo.addons.base.tests.common import BaseCommon
+
+
+class TestMonthlySalaryStructure(BaseCommon):
+    _test_user_groups = (
+        "base.group_user",
+        "base.group_system",
+        "hr.group_hr_manager",
+        "payroll.group_payroll_manager",
+    )
+
+    def test_company_creates_and_assigns_monthly_basic_wage_structure(self):
+        company = self.env.company
+        employee = self.env["hr.employee"].with_company(company).create(
+            {
+                "name": "Monthly Structure Employee",
+                "company_id": company.id,
+            }
+        )
+        version = employee.version_id
+        version.write(
+            {
+                "contract_date_start": "2026-01-01",
+                "wage": 8_000_000,
+                "payroll_schedule_pay": "monthly",
+            }
+        )
+
+        wizard = self.env["l10n.id.payroll.monthly.structure.setup"].create(
+            {"company_id": company.id}
+        )
+        action = wizard.action_create_structure()
+        structure = self.env["payroll.structure"].browse(action["res_id"])
+        rule = structure.rule_ids
+
+        self.assertEqual(structure.company_id, company)
+        self.assertEqual(rule.company_id, company)
+        self.assertEqual(rule.code, "BASIC_WAGE")
+        self.assertEqual(rule.amount_python_compute, "result = contract.wage")
+
+        rule.name = "Company Basic Wage"
+        with Form(
+            employee.with_context(version_id=version.id), view="hr.view_employee_form"
+        ) as employee_form:
+            employee_form.payroll_struct_id = structure
+
+        payslip = self.env["payroll.payslip"].with_company(company).create(
+            {
+                "employee_id": employee.id,
+                "contract_id": version.id,
+                "struct_id": structure.id,
+                "company_id": company.id,
+                "date_from": "2026-01-01",
+                "date_to": "2026-01-31",
+            }
+        )
+        payslip.action_payslip_done()
+
+        basic_wage = payslip.line_ids.filtered(lambda line: line.code == "BASIC_WAGE")
+        self.assertEqual(basic_wage.name, "Company Basic Wage")
+        self.assertEqual(basic_wage.total, 8_000_000)
+        self.assertEqual(payslip.state, "done")
+
+    def test_company_structure_and_payroll_results_are_isolated(self):
+        company = self.env.company
+        other_company = self.env["res.company"].sudo().create(
+            {"name": "Other Monthly Structure Company"}
+        )
+        Setup = self.env["l10n.id.payroll.monthly.structure.setup"]
+        own_action = Setup.create({"company_id": company.id}).action_create_structure()
+        other_action = (
+            Setup.sudo()
+            .with_company(other_company)
+            .create({"company_id": other_company.id})
+            .action_create_structure()
+        )
+        own_structure = self.env["payroll.structure"].browse(own_action["res_id"])
+        other_structure = self.env["payroll.structure"].sudo().browse(
+            other_action["res_id"]
+        )
+        own_rule = own_structure.rule_ids
+        other_rule = other_structure.rule_ids
+
+        self.assertNotEqual(own_rule.id, other_rule.id)
+        self.assertEqual(own_rule.company_id.id, company.id)
+        self.assertEqual(other_rule.company_id.id, other_company.id)
+        own_rule.name = "Company Basic Wage"
+        self.assertEqual(other_rule.name, "Basic Wage")
+
+        Employee = self.env["hr.employee"].sudo()
+        own_employee = Employee.with_company(company).create(
+            {"name": "Own Structure Employee", "company_id": company.id}
+        )
+        other_employee = Employee.with_company(other_company).create(
+            {
+                "name": "Other Structure Employee",
+                "company_id": other_company.id,
+            }
+        )
+        own_version = own_employee.version_id
+        other_version = other_employee.version_id
+        own_version.write(
+            {
+                "contract_date_start": "2026-01-01",
+                "wage": 8_000_000,
+                "payroll_struct_id": own_structure.id,
+            }
+        )
+        other_version.write(
+            {
+                "contract_date_start": "2026-01-01",
+                "wage": 8_000_000,
+                "payroll_struct_id": other_structure.id,
+            }
+        )
+        Payslip = self.env["payroll.payslip"].sudo()
+        own_payslip = Payslip.with_company(company).create(
+            {
+                "employee_id": own_employee.id,
+                "contract_id": own_version.id,
+                "struct_id": own_structure.id,
+                "company_id": company.id,
+                "date_from": "2026-01-01",
+                "date_to": "2026-01-31",
+            }
+        )
+        other_payslip = Payslip.with_company(other_company).create(
+            {
+                "employee_id": other_employee.id,
+                "contract_id": other_version.id,
+                "struct_id": other_structure.id,
+                "company_id": other_company.id,
+                "date_from": "2026-01-01",
+                "date_to": "2026-01-31",
+            }
+        )
+        own_payslip.action_payslip_done()
+        other_payslip.action_payslip_done()
+        own_line = own_payslip.line_ids.filtered(
+            lambda line: line.code == "BASIC_WAGE"
+        )
+        other_line = other_payslip.line_ids.filtered(
+            lambda line: line.code == "BASIC_WAGE"
+        )
+        self.assertEqual(own_line.name, "Company Basic Wage")
+        self.assertEqual(other_line.name, "Basic Wage")
+        self.assertEqual(own_line.total, 8_000_000)
+        self.assertEqual(other_line.total, 8_000_000)
+
+        payroll_user = new_test_user(
+            self.env,
+            login="monthly_structure_company_user",
+            groups="payroll.group_payroll_manager",
+            company_id=company.id,
+            company_ids=[Command.set([company.id])],
+        )
+        self.env.invalidate_all()
+        restricted_structures = self.env["payroll.structure"].with_user(
+            payroll_user
+        ).with_context(allowed_company_ids=[company.id])
+        self.assertEqual(
+            restricted_structures.search(
+                [("id", "in", [own_structure.id, other_structure.id])]
+            ).ids,
+            [own_structure.id],
+        )
+        with self.assertRaises(AccessError):
+            restricted_structures.browse(other_structure.id).read(["name"])
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            restricted_structures.browse(other_structure.id).write(
+                {"name": "Unauthorized Structure Edit"}
+            )
+
+        restricted_rules = self.env["payroll.salary.rule"].with_user(
+            payroll_user
+        ).with_context(allowed_company_ids=[company.id])
+        self.assertEqual(
+            restricted_rules.search(
+                [("id", "in", [own_rule.id, other_rule.id])]
+            ).ids,
+            [own_rule.id],
+        )
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            restricted_rules.browse(other_rule.id).write(
+                {"name": "Unauthorized Rule Edit"}
+            )
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            self.env["l10n.id.payroll.monthly.structure.setup"].with_user(
+                payroll_user
+            ).with_context(allowed_company_ids=[company.id]).create(
+                {"company_id": other_company.id}
+            )
