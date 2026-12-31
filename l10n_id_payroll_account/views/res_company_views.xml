@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_company_view_form_bpjs_accounting" model="ir.ui.view">
+        <field name="name">res.company.form.bpjs.accounting</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <field name="currency_id" position="after">
+                <field name="l10n_id_bpjs_kes_accounting_mode" groups="account.group_account_manager"/>
+                <field
+                    name="l10n_id_bpjs_kes_account_mapping_ids"
+                    groups="account.group_account_manager"
+                    invisible="l10n_id_bpjs_kes_accounting_mode != 'enabled'"
+                >
+                    <list editable="bottom">
+                        <field name="company_id" column_invisible="True"/>
+                        <field
+                            name="salary_rule_id"
+                            domain="[('l10n_id_bpjs_kes_result_kind', '!=', False)]"
+                        />
+                        <field name="debit_account_id" domain="[('company_ids', 'parent_of', parent.id)]"/>
+                        <field name="credit_account_id" domain="[('company_ids', 'parent_of', parent.id)]"/>
+                    </list>
+                </field>
+            </field>
+        </field>
+    </record>
+
+    <record id="payroll_payslip_view_form_bpjs_accounting" model="ir.ui.view">
+        <field name="name">payroll.payslip.form.bpjs.accounting</field>
+        <field name="model">payroll.payslip</field>
+        <field name="inherit_id" ref="payroll_account.hr_payslip_view_form"/>
+        <field name="arch" type="xml">
+            <field name="move_id" position="after">
+                <field name="l10n_id_bpjs_kes_account_move_ids" readonly="1" groups="account.group_account_user">
+                    <list>
+                        <field name="name"/>
+                        <field name="date"/>
+                        <field name="state"/>
+                        <field name="l10n_id_bpjs_kes_is_specific_move"/>
+                        <field name="l10n_id_bpjs_kes_reversal_of_id"/>
+                    </list>
+                </field>
+            </field>
+        </field>
+    </record>
+</odoo>
