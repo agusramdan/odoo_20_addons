@@ -427,6 +427,72 @@ class PayrollPayslip(models.Model):
             self.employee_id,
             payment_date.year,
         )
+        classifications = self.env[
+            "l10n.id.payroll.pph21.recipient.classification"
+        ].search(
+            [
+                ("partner_id", "=", self.employee_id.work_contact_id.id),
+                ("company_id", "=", self.company_id.id),
+                ("tax_year", "=", payment_date.year),
+            ]
+        )
+        if classifications:
+            employer_mapping = self.env[
+                "l10n.id.payroll.pph21.employer.mapping"
+            ]._resolve_for_period(
+                self.company_id,
+                payment_date,
+                payment_date,
+            )
+            classification = classifications.filtered(
+                lambda item: item.employer_id == employer_mapping.employer_id
+            )
+            if not classification and classifications.filtered(
+                lambda item: (
+                    item.recipient_category == "commissioner_supervisor"
+                    or item.payment_pattern == "irregular"
+                )
+            ):
+                raise UserError(
+                    self.env._(
+                        "The commissioner classification does not match the active "
+                        "PPh 21 employer for this payment."
+                    )
+                )
+            if classification and (
+                classification.recipient_category == "commissioner_supervisor"
+                or classification.payment_pattern == "irregular"
+            ):
+                classification.ensure_one()
+                if classification.route_state != "commissioner_monthly_ter":
+                    raise UserError(classification.block_reason)
+                if not (self.l10n_id_pph21_payment_method_source or "").strip():
+                    raise UserError(
+                        self.env._(
+                            "Record the source supporting the monthly PPh 21 method "
+                            "before calculating irregular commissioner withholding."
+                        )
+                    )
+                values = self._l10n_id_pph21_calculate_monthly_ter_values(
+                    lines_dict,
+                    profile,
+                    check_permanent_final_period=False,
+                )
+                values.update(
+                    {
+                        "recipient_category": classification.recipient_category,
+                        "residency_scope": classification.residency_scope,
+                        "residency_source": classification.residency_source,
+                        "recipient_category_source": (
+                            classification.recipient_category_source
+                        ),
+                        "payment_pattern": classification.payment_pattern,
+                        "payment_pattern_source": (
+                            classification.payment_pattern_source
+                        ),
+                    }
+                )
+                return values
         if profile.employee_category == "permanent":
             return self._l10n_id_pph21_permanent_monthly_ter_values(lines_dict, profile)
         if profile.employee_category == "non_permanent":
@@ -1300,16 +1366,24 @@ class PayrollPayslip(models.Model):
             ),
             "employee_category": values["employee_category"],
             "payment_method": values["payment_method"],
-            "recipient_category": (
+            "recipient_category": values.get(
+                "recipient_category",
                 "permanent_employee"
                 if values["employee_category"] == "permanent"
-                else "non_permanent_employee"
+                else "non_permanent_employee",
             ),
-            "residency_scope": values["profile"].residency_scope,
-            "residency_source": values["profile"].residency_source,
-            "recipient_category_source": (
-                values["profile"].recipient_category_source
+            "residency_scope": values.get(
+                "residency_scope", values["profile"].residency_scope
             ),
+            "residency_source": values.get(
+                "residency_source", values["profile"].residency_source
+            ),
+            "recipient_category_source": values.get(
+                "recipient_category_source",
+                values["profile"].recipient_category_source,
+            ),
+            "payment_pattern": values.get("payment_pattern", False),
+            "payment_pattern_source": values.get("payment_pattern_source", False),
             "payment_method_source": self.l10n_id_pph21_payment_method_source,
             "ptkp_code": values["ptkp_code"],
             "ptkp_amount": values["ptkp_amount"],

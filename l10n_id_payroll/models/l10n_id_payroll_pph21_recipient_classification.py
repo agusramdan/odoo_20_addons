@@ -89,6 +89,7 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
         [
             ("needs_review", "Needs Review"),
             ("employee_profile", "Use Employee PPh 21 Profile"),
+            ("commissioner_monthly_ter", "Commissioner Monthly TER"),
             ("unsupported", "Unsupported Route"),
         ],
         compute="_compute_route_state",
@@ -154,6 +155,20 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
                 classification.route_state = "unsupported"
                 classification.block_reason = (
                     "Non-resident withholding is not supported by this payroll route."
+                )
+            elif (
+                classification.recipient_category == "commissioner_supervisor"
+                and classification.payment_pattern == "irregular"
+            ):
+                classification.route_state = "commissioner_monthly_ter"
+                classification.block_reason = (
+                    "Use monthly TER for irregular commissioner or supervisor income."
+                )
+            elif classification.recipient_category == "commissioner_supervisor":
+                classification.route_state = "unsupported"
+                classification.block_reason = (
+                    "Commissioner or supervisor income is supported only for an "
+                    "irregular payment pattern."
                 )
             elif classification.recipient_category not in employee_categories:
                 classification.route_state = "unsupported"
