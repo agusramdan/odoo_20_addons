@@ -79,6 +79,32 @@ access_statutory_employer_scope_manager,statutory reporting scope manager,l10n.i
 access_statutory_employer_scope_user,statutory reporting scope user,l10n.id.statutory.employer.scope,group_statutory_reporting_user,r,"[('verification_state', '=', 'verified'), ('assignment_ids', 'any', [('active', '=', True), ('user_id', '=', user.id)])]"
 access_statutory_employer_assignment_manager,statutory reporting assignment manager,l10n.id.statutory.employer.assignment,group_statutory_reporting_manager,crud,
 access_statutory_employer_assignment_user,statutory reporting assignment user,l10n.id.statutory.employer.assignment,group_statutory_reporting_user,r,"[('active', '=', True), ('user_id', '=', user.id), ('scope_id.verification_state', '=', 'verified')]"
+access_thr_event_payroll_user,THR event: payroll user,l10n.id.payroll.thr.event,payroll.group_payroll_user,crud,
+access_thr_event_payroll_manager,THR event: payroll manager,l10n.id.payroll.thr.event,payroll.group_payroll_manager,crud,
+access_thr_event_hr_manager,THR event: HR manager,l10n.id.payroll.thr.event,hr.group_hr_manager,crud,
+restriction_thr_event_company,THR event: allowed company,l10n.id.payroll.thr.event,,crud,"[('company_id', 'in', company_ids)]"
+access_thr_assignment_payroll_user,THR assignment: payroll user,l10n.id.payroll.thr.assignment,payroll.group_payroll_user,crud,
+access_thr_assignment_payroll_manager,THR assignment: payroll manager,l10n.id.payroll.thr.assignment,payroll.group_payroll_manager,crud,
+access_thr_assignment_hr_manager,THR assignment: HR manager,l10n.id.payroll.thr.assignment,hr.group_hr_manager,crud,
+restriction_thr_assignment_scope,THR assignment: allowed worker and company,l10n.id.payroll.thr.assignment,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('event_id', 'access', 'read')]"
+access_thr_wage_review_payroll_user,THR wage review: payroll user,l10n.id.payroll.thr.wage.review,payroll.group_payroll_user,crud,
+access_thr_wage_review_payroll_manager,THR wage review: payroll manager,l10n.id.payroll.thr.wage.review,payroll.group_payroll_manager,crud,
+access_thr_wage_review_hr_manager,THR wage review: HR manager,l10n.id.payroll.thr.wage.review,hr.group_hr_manager,crud,
+restriction_thr_wage_review_employee,THR wage review: accessible employee and company,l10n.id.payroll.thr.wage.review,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('contract_id', 'access', 'read')]"
+access_thr_policy_payroll_user,THR employer policy: payroll user,l10n.id.payroll.thr.employer.policy,payroll.group_payroll_user,crud,
+access_thr_policy_payroll_manager,THR employer policy: payroll manager,l10n.id.payroll.thr.employer.policy,payroll.group_payroll_manager,crud,
+access_thr_policy_hr_manager,THR employer policy: HR manager,l10n.id.payroll.thr.employer.policy,hr.group_hr_manager,crud,
+restriction_thr_policy_company,THR employer policy: allowed company and contract,l10n.id.payroll.thr.employer.policy,,crud,"[('company_id', 'in', company_ids), '|', ('contract_id', '=', False), ('contract_id', 'access', 'read')]"
+access_thr_snapshot_payroll_user,THR snapshot: payroll user,l10n.id.payroll.thr.calculation.snapshot,payroll.group_payroll_user,cr,
+access_thr_snapshot_payroll_manager,THR snapshot: payroll manager,l10n.id.payroll.thr.calculation.snapshot,payroll.group_payroll_manager,cr,
+access_thr_snapshot_hr_manager,THR snapshot: HR manager,l10n.id.payroll.thr.calculation.snapshot,hr.group_hr_manager,cr,
+restriction_thr_snapshot_payslip,THR snapshot: accessible payslip and company,l10n.id.payroll.thr.calculation.snapshot,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('payslip_id', 'access', 'read')]"
+access_thr_correction_payroll_user,THR correction: payroll user,l10n.id.payroll.thr.correction,payroll.group_payroll_user,cr,
+access_thr_correction_payroll_manager,THR correction: payroll manager,l10n.id.payroll.thr.correction,payroll.group_payroll_manager,cr,
+access_thr_correction_hr_manager,THR correction: HR manager,l10n.id.payroll.thr.correction,hr.group_hr_manager,cr,
+restriction_thr_correction_source,THR correction: accessible source and company,l10n.id.payroll.thr.correction,,cr,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('source_payslip_id', 'access', 'read')]"
+access_thr_group_report,THR group report,l10n.id.thr.group.report,l10n_id_payroll.group_statutory_reporting_user,crud,"[('create_uid', '=', user.id), ('scope_id.program', '=', 'thr'), ('scope_id.verification_state', '=', 'verified'), ('scope_id.assignment_ids', 'any', [('active', '=', True), ('user_id', '=', user.id)])]"
+access_thr_group_report_line,THR group report line,l10n.id.thr.group.report.line,l10n_id_payroll.group_statutory_reporting_user,r,"[('wizard_id.create_uid', '=', user.id), ('wizard_id.scope_id.program', '=', 'thr'), ('wizard_id.scope_id.verification_state', '=', 'verified'), ('wizard_id.scope_id.assignment_ids', 'any', [('active', '=', True), ('user_id', '=', user.id)])]"
 access_bpjs_ket_employer_size_payroll_user,BPJS employer size: payroll user,l10n.id.bpjs.ket.employer.size,payroll.group_payroll_user,r,
 access_bpjs_ket_employer_size_payroll_manager,BPJS employer size: payroll manager,l10n.id.bpjs.ket.employer.size,payroll.group_payroll_manager,crud,
 restriction_bpjs_ket_employer_size_company,BPJS employer size: allowed company,l10n.id.bpjs.ket.employer.size,,crud,"[('company_id', 'in', company_ids)]"

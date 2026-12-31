@@ -12,15 +12,14 @@
 ## Ticket frontier
 
 - [04: Configure employee deductions and calculate net pay](./issues/04-company-deductions-and-net-pay.md) — can start immediately.
-- [08: Keep THR Keagamaan workflows in the payroll addon](./issues/08-consolidate-thr-keagamaan.md) — active.
 - [10: Keep the manual Coretax export workflow available](./issues/10-consolidate-coretax-workflow.md) — can start immediately.
+- [11: Keep PPh 21 bridges with BPJS and THR](./issues/11-consolidate-cross-program-bridges.md) — can start immediately.
 - [12: Keep Indonesian payroll accounting optional](./issues/12-optional-payroll-accounting.md) — can start immediately.
 
 ## Later tickets
 
 - [05: Apply the company-selected proration rule](./issues/05-configured-proration.md) — blocked by 04.
-- [11: Keep PPh 21 bridges with BPJS and THR](./issues/11-consolidate-cross-program-bridges.md) — blocked by 08.
-- [13: Verify the upgrade path and two-addon release](./issues/13-verify-upgrade-and-two-addon-release.md) — blocked by 04, 05, 08, 10, 11, and 12.
+- [13: Verify the upgrade path and two-addon release](./issues/13-verify-upgrade-and-two-addon-release.md) — blocked by 04, 05, 10, 11, and 12.
 
 ## Planning history
 
@@ -33,6 +32,7 @@ The prior Wayfinder questions and answers are preserved in [planning/](./plannin
 - Ticket 03 resolved fixed allowance results on monthly payslips: [answer](./issues/03-fixed-allowances-on-monthly-payslips.md#answer). Integration is at `c9ece70`; the combined fixed-allowance and monthly-structure selector passed 11 tests on Odoo 20/PostgreSQL 16 with 0 failures or errors.
 - Ticket 06 consolidated BPJS Kesehatan into `l10n_id_payroll`: [answer](./issues/06-consolidate-bpjs-kesehatan.md#answer). The integration is at `6d7573d`; Odoo 20/PostgreSQL 16 verification passed with 142 addon tests and 6 web tests.
 - Ticket 07 consolidated BPJS Ketenagakerjaan into `l10n_id_payroll`: [answer](./issues/07-consolidate-bpjs-ketenagakerjaan.md#answer). Merged at `bf06f66`; the full Odoo 20/PostgreSQL 16 suite passed 261 tests without failures or errors.
+- Ticket 08 consolidated THR Keagamaan workflows into `l10n_id_payroll`: [answer](./issues/08-consolidate-thr-keagamaan.md#answer). Merged at `d5733c7`; the full Odoo 20/PostgreSQL 16 suite passed 336 tests without failures or errors. This unblocks ticket 11's PPh 21 bridge work.
 - Ticket 09 consolidated PPh 21 workflows into `l10n_id_payroll`: [answer](./issues/09-consolidate-pph21.md#answer). Integration is at `b7b3477`; the supplied suite reports 228 core tests and 6 web tests without failures or errors, and the legacy PPh addon shim install passed. Preserved-database upgrade verification remains in ticket 13.
 
 ## Release gate
