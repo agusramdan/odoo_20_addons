@@ -43,6 +43,9 @@ class TestBpjsKetOperation(BaseCommon):
                 form.source_evidence = "HR file 2026/55"
                 if kind != "employer_update":
                     form.employee_id = employee
+                if kind == "participant_change":
+                    form.participant_field = "Residential address"
+                    form.participant_value = "Jl. Melati 23, Bandung"
                 if kind == "wage_change":
                     form.wage = 8_000_000
             operation = form.record
@@ -226,6 +229,8 @@ class TestBpjsKetOperation(BaseCommon):
             "effective_date": "2026-12-01",
             "npp": "123",
             "division": "001",
+            "participant_field": "Residential address",
+            "participant_value": "Jl. Melati 47, Bandung",
             "description": "Address change",
             "source_evidence": "Worker notice 47",
         }
@@ -237,6 +242,47 @@ class TestBpjsKetOperation(BaseCommon):
             Operation.sudo().create(
                 dict(values, company_id=other.id, employee_id=employee.id)
             )
+        with self.assertRaises(ValidationError):
+            Operation.create(dict(
+                values,
+                employee_id=employee.id,
+                participant_field=False,
+                participant_value=False,
+            ))
         operation = Operation.create(dict(values, employee_id=employee.id))
         self.assertEqual(operation.history_ids.employee_id, employee)
+        self.assertEqual(
+            operation.history_ids.participant_field, "Residential address"
+        )
+        self.assertEqual(
+            operation.history_ids.participant_value, "Jl. Melati 47, Bandung"
+        )
         self.assertFalse(operation.deadline)
+
+    def test_participant_change_form_keeps_new_value_after_submission(self):
+        employee = self.env["hr.employee"].create({"name": "Rina"})
+        with Form(self.env["l10n.id.bpjs.ket.operation"]) as form:
+            form.operation_type = "participant_change"
+            form.employee_id = employee
+            form.npp = "00AB123"
+            form.division = "003"
+            form.effective_date = date(2026, 12, 1)
+            form.participant_field = "Residential address"
+            form.participant_value = "Jl. Melati 48, Bandung"
+            form.description = "Address change"
+            form.source_evidence = "Worker notice 48"
+        operation = form.record
+        self.assertEqual(
+            operation.history_ids[-1].participant_value,
+            "Jl. Melati 48, Bandung",
+        )
+        with Form(operation) as form:
+            form.agency_reference = "SIPP-048"
+            form.portal_evidence = "Receipt 48"
+        operation.action_record_submission()
+        with self.assertRaises(ValidationError):
+            operation.write({"participant_value": "Changed after submission"})
+        self.assertEqual(
+            operation.history_ids[-1].participant_value,
+            "Jl. Melati 48, Bandung",
+        )

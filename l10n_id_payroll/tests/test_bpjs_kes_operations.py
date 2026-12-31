@@ -16,6 +16,8 @@ class TestBpjsKesOperation(BaseCommon):
             {
                 "operation_type": "participant_change",
                 "employee_id": employee.id,
+                "participant_field": "Residential address",
+                "participant_value": "Jl. Melati 17, Jakarta",
                 "effective_date": date(2026, 12, 23),
                 "description": "Participant address change",
                 "source_evidence": "Worker notice 17",
@@ -24,6 +26,40 @@ class TestBpjsKesOperation(BaseCommon):
         self.assertEqual(operation.deadline, date(2026, 12, 30))
         self.assertEqual(operation.state, "preparation")
         self.assertEqual(operation.history_ids.state, "preparation")
+        self.assertEqual(
+            operation.history_ids.participant_field, "Residential address"
+        )
+        self.assertEqual(
+            operation.history_ids.participant_value, "Jl. Melati 17, Jakarta"
+        )
+
+    def test_participant_change_form_requires_and_keeps_the_new_value(self):
+        Operation = self.env["l10n.id.bpjs.kes.operation"]
+        employee = self.env["hr.employee"].sudo().create({"name": "Sari"})
+        values = {
+            "operation_type": "participant_change",
+            "employee_id": employee.id,
+            "effective_date": date(2026, 12, 23),
+            "description": "Participant address change",
+            "source_evidence": "Worker notice 18",
+        }
+        with self.assertRaises(ValidationError):
+            Operation.create(values)
+        with Form(Operation) as form:
+            form.operation_type = "participant_change"
+            form.employee_id = employee
+            form.effective_date = date(2026, 12, 23)
+            form.description = "Participant address change"
+            form.source_evidence = "Worker notice 18"
+            form.participant_field = "Residential address"
+            form.participant_value = "Jl. Melati 18, Jakarta"
+            self.assertEqual(form.deadline, date(2026, 12, 30))
+        self.assertEqual(form.record.participant_field, "Residential address")
+        self.assertEqual(form.record.participant_value, "Jl. Melati 18, Jakarta")
+        self.assertEqual(
+            form.record.history_ids[-1].participant_value,
+            "Jl. Melati 18, Jakarta",
+        )
 
     def test_manual_portal_outcomes_append_history(self):
         employee = self.env["hr.employee"].sudo().create({"name": "Rina"})
@@ -31,6 +67,8 @@ class TestBpjsKesOperation(BaseCommon):
             {
                 "operation_type": "participant_change",
                 "employee_id": employee.id,
+                "participant_field": "Residential address",
+                "participant_value": "Jl. Melati 18, Jakarta",
                 "effective_date": date(2026, 12, 23),
                 "description": "Participant address change",
                 "source_evidence": "Worker notice 18",
@@ -39,6 +77,8 @@ class TestBpjsKesOperation(BaseCommon):
             }
         )
         operation.action_record_submission()
+        with self.assertRaises(ValidationError):
+            operation.write({"participant_value": "Changed after submission"})
         operation.write({"portal_evidence": "Validation receipt 18"})
         operation.action_record_validation()
         operation.action_record_finalization()
