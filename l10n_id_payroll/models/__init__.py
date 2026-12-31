@@ -17,6 +17,9 @@ from . import l10n_id_bpjs_kes_parameter_review
 from . import l10n_id_bpjs_kes_participation
 from . import l10n_id_bpjs_kes_refund_claim
 from . import bpjs_fixed_allowance
+from . import payroll_payslip
+from . import payroll_payslip_line
+from . import payroll_salary_rule
 from . import l10n_id_statutory_employer
 from . import l10n_id_statutory_employer_company
 from . import l10n_id_statutory_employer_scope
@@ -68,9 +71,6 @@ from . import pph21_calculation_snapshot_weekly
 from . import res_company
 from . import statutory_tables
 
-from . import payroll_payslip
-from . import payroll_payslip_line
-from . import payroll_salary_rule
 from . import pph21_payroll_payslip
 from . import payroll_payslip_nonpermanent_daily
 from . import payroll_payslip_weekly
