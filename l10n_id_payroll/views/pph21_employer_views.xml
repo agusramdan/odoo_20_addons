@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<odoo>
+<odoo noupdate="1">
     <record id="pph21_employer_view_list" model="ir.ui.view">
         <field name="name">l10n.id.payroll.pph21.employer.list</field>
         <field name="model">l10n.id.payroll.pph21.employer</field>
@@ -52,14 +52,14 @@
         id="pph21_menu_root"
         name="PPh 21"
         sequence="70"
-        groups="l10n_id_payroll_pph21.group_pph21_user"
+        groups="l10n_id_payroll.group_pph21_user"
     />
     <menuitem
         id="pph21_employer_menu"
         name="Withholding Employers"
-        parent="l10n_id_payroll_pph21.pph21_menu_root"
-        action="l10n_id_payroll_pph21.pph21_employer_action"
+        parent="pph21_menu_root"
+        action="pph21_employer_action"
         sequence="10"
-        groups="l10n_id_payroll_pph21.group_pph21_user"
+        groups="l10n_id_payroll.group_pph21_user"
     />
 </odoo>

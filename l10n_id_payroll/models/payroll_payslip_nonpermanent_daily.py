@@ -1,7 +1,7 @@
 from odoo import fields, models
 from odoo.exceptions import UserError
 
-from .payroll_payslip import _PTKP_STATUTORY_CODES
+from .pph21_payroll_payslip import _PTKP_STATUTORY_CODES
 
 
 class PayrollPayslip(models.Model):

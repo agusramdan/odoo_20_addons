@@ -154,6 +154,16 @@ and receipt, then choose **Record Manual Payment**. This stores the operator's
 evidence and adds an actor-and-time history entry. It does not submit a payment,
 create an accounting entry, or connect to BPJS or a bank.
 
+## PPh 21
+
+`l10n_id_payroll` provides PPh 21 employer and employee profiles, statutory
+tables, salary-rule classification, supported payment-period withholding, tax
+snapshots, and final-period reconciliation. Use the
+[Indonesian PPh 21 payroll guide](../l10n_id_payroll_pph21/README.md) for
+configuration and review steps. The separate PPh 21 to BPJS and THR bridge
+addons retain their identities pending ticket 11 and their respective
+consolidation tickets.
+
 ### Existing installations
 
 The former feature-specific addon names and their records remain in the source

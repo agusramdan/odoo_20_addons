@@ -793,6 +793,10 @@ class PayrollPayslip(models.Model):
                 )
             )
         result_rules = self._l10n_id_pph21_result_rules()
+        if not result_rules and not self.env.user.has_group(
+            "l10n_id_payroll.group_pph21_user"
+        ):
+            return False
         profile_exists = self.env[
             "l10n.id.payroll.pph21.employee.profile"
         ].search_count(
@@ -822,6 +826,13 @@ class PayrollPayslip(models.Model):
 
     def _l10n_id_pph21_check_result_classifications(self):
         for payslip in self:
+            if (
+                not payslip._l10n_id_pph21_result_rules()
+                and not payslip.env.user.has_group(
+                    "l10n_id_payroll.group_pph21_user"
+                )
+            ):
+                continue
             currency = payslip.company_id.currency_id
             unclassified_lines = payslip.line_ids.filtered(
                 lambda line, currency=currency: (
@@ -841,6 +852,18 @@ class PayrollPayslip(models.Model):
 
     def compute_sheet(self):
         for payslip in self:
+            pph_result_rules = payslip._l10n_id_pph21_result_rules()
+            has_pph_context = bool(
+                pph_result_rules
+                or payslip.l10n_id_pph21_snapshot_ids
+                or payslip.l10n_id_pph21_reversal_snapshot_id
+                or payslip.l10n_id_pph21_recalculation_of_snapshot_id
+                or payslip.l10n_id_pph21_payment_date
+                or payslip.l10n_id_pph21_payment_method
+                or payslip.env.user.has_group("l10n_id_payroll.group_pph21_user")
+            )
+            if not has_pph_context:
+                continue
             if payslip.l10n_id_pph21_snapshot_ids:
                 raise UserError(
                     self.env._(

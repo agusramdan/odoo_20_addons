@@ -2,7 +2,7 @@
 
 **What to build:** Payroll administrators can prepare auditable Coretax export batches and record manual outcomes from the consolidated payroll addon, while production generation remains guarded until the official layout is verified.
 
-**Blocked by:** 09: Keep PPh 21 workflows in the payroll addon
+**Blocked by:** None
 
 **Status:** ready-for-agent
 

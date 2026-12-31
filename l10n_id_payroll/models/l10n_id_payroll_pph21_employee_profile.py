@@ -21,7 +21,7 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
         "l10n.id.payroll.pph21.prior.employer.certificate",
         "employee_profile_id",
         string="Prior-Employer Certificates",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     company_id = fields.Many2one(
         "res.company",
@@ -312,5 +312,5 @@ class HrEmployee(models.Model):
         "l10n.id.payroll.pph21.employee.profile",
         "employee_id",
         string="PPh 21 Tax Profiles",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )

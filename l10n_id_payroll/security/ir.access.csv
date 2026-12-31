@@ -5,6 +5,28 @@ restriction_fixed_allowance_change,Fixed allowance: editable contract and access
 access_minimum_wage_user,Regional minimum wage: payroll officer,l10n.id.payroll.minimum.wage,payroll.group_payroll_user,r,
 access_minimum_wage_manager,Regional minimum wage: payroll manager,l10n.id.payroll.minimum.wage,payroll.group_payroll_manager,crud,
 restriction_minimum_wage_company,Regional minimum wage: company,l10n.id.payroll.minimum.wage,,crud,"[('company_id', 'in', company_ids)]"
+access_pph21_employer_user,PPh 21 employer: assigned user,l10n.id.payroll.pph21.employer,l10n_id_payroll.group_pph21_user,crud,"[('user_ids', 'in', [user.id])]"
+access_pph21_employer_mapping_user,PPh 21 employer mapping: assigned user,l10n.id.payroll.pph21.employer.mapping,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
+access_pph21_company_linked_read,PPh company context: assigned employer,res.company,l10n_id_payroll.group_pph21_user,r,"[('l10n_id_payroll_pph21_employer_mapping_ids.employer_id.user_ids', 'in', [user.id])]"
+access_pph21_employee_profile_user,PPh 21 employee profile: payroll role,l10n.id.payroll.pph21.employee.profile,l10n_id_payroll.group_pph21_user,crud,
+restriction_pph21_employee_profile_company,PPh 21 employee profile: accessible employee,l10n.id.payroll.pph21.employee.profile,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read')]"
+access_pph21_prior_certificate_user,PPh 21 prior-employer certificate: payroll role,l10n.id.payroll.pph21.prior.employer.certificate,l10n_id_payroll.group_pph21_user,crud,
+restriction_pph21_prior_certificate_company,PPh 21 prior-employer certificate: accessible employee,l10n.id.payroll.pph21.prior.employer.certificate,,crud,"[('company_id', 'in', company_ids), ('employee_profile_id.employee_id', 'access', 'read')]"
+access_pph21_statutory_year_payroll_user,PPh 21 statutory year: payroll user,l10n.id.payroll.pph21.statutory.year,payroll.group_payroll_user,r,
+access_pph21_statutory_year_pph_user,PPh 21 statutory year: PPh officer,l10n.id.payroll.pph21.statutory.year,l10n_id_payroll.group_pph21_user,crud,
+access_pph21_statutory_version_payroll_user,PPh 21 statutory version: payroll user,l10n.id.payroll.pph21.statutory.version,payroll.group_payroll_user,r,
+access_pph21_statutory_version_pph_user,PPh 21 statutory version: PPh officer,l10n.id.payroll.pph21.statutory.version,l10n_id_payroll.group_pph21_user,crud,
+access_pph21_statutory_ter_payroll_user,PPh 21 TER: payroll user,l10n.id.payroll.pph21.statutory.ter.line,payroll.group_payroll_user,r,
+access_pph21_statutory_ter_pph_user,PPh 21 TER: PPh officer,l10n.id.payroll.pph21.statutory.ter.line,l10n_id_payroll.group_pph21_user,crud,
+access_pph21_statutory_ptkp_payroll_user,PPh 21 PTKP: payroll user,l10n.id.payroll.pph21.statutory.ptkp.line,payroll.group_payroll_user,r,
+access_pph21_statutory_ptkp_pph_user,PPh 21 PTKP: PPh officer,l10n.id.payroll.pph21.statutory.ptkp.line,l10n_id_payroll.group_pph21_user,crud,
+access_pph21_statutory_article17_payroll_user,PPh 21 Article 17: payroll user,l10n.id.payroll.pph21.statutory.article17.line,payroll.group_payroll_user,r,
+access_pph21_statutory_article17_pph_user,PPh 21 Article 17: PPh officer,l10n.id.payroll.pph21.statutory.article17.line,l10n_id_payroll.group_pph21_user,crud,
+access_pph21_snapshot_payroll_reader,PPh 21 snapshot: payroll reader,l10n.id.payroll.pph21.calculation.snapshot,payroll.group_payroll_user,cr,
+access_pph21_snapshot_pph_officer,PPh 21 snapshot: PPh officer,l10n.id.payroll.pph21.calculation.snapshot,l10n_id_payroll.group_pph21_user,cr,
+access_pph21_snapshot_line_payroll_reader,PPh 21 snapshot source: payroll reader,l10n.id.payroll.pph21.calculation.snapshot.line,payroll.group_payroll_user,cr,
+access_pph21_snapshot_line_pph_officer,PPh 21 snapshot source: PPh officer,l10n.id.payroll.pph21.calculation.snapshot.line,l10n_id_payroll.group_pph21_user,cr,
+access_pph21_snapshot_certificate_pph_officer,PPh 21 snapshot certificate: PPh officer,l10n.id.payroll.pph21.calculation.snapshot.certificate,l10n_id_payroll.group_pph21_user,cr,
 access_monthly_structure_setup_manager,Monthly salary structure setup: payroll manager,l10n.id.payroll.monthly.structure.setup,payroll.group_payroll_manager,crud,
 restriction_monthly_structure_setup_company,Monthly salary structure setup: company,l10n.id.payroll.monthly.structure.setup,,crud,"[('company_id', 'in', company_ids)]"
 access_bpjs_participation_payroll_user,BPJS participation: payroll user,l10n.id.bpjs.kes.participation,payroll.group_payroll_user,r,

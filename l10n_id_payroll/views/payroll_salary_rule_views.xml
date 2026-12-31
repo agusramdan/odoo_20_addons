@@ -1,16 +1,16 @@
-<?xml version="1.0" encoding="UTF-8" ?>
-<odoo>
-    <record id="payroll_salary_rule_view_form_fixed_allowance" model="ir.ui.view">
-        <field name="name">payroll.salary.rule.form.inherit.fixed.allowance</field>
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="payroll_salary_rule_view_form_pph21" model="ir.ui.view">
+        <field name="name">payroll.salary.rule.form.pph21</field>
         <field name="model">payroll.salary.rule</field>
-        <field name="inherit_id" ref="payroll.hr_salary_rule_view_form" />
+        <field name="inherit_id" ref="payroll.hr_salary_rule_view_form"/>
         <field name="arch" type="xml">
-            <xpath
-                expr="//group[@name='computation']/field[@name='amount_select']"
-                position="after"
-            >
-                <field name="l10n_id_fixed_allowance_results" />
-            </xpath>
+            <field name="code" position="after">
+                <field
+                    name="l10n_id_pph21_classification"
+                    groups="payroll.group_payroll_manager,l10n_id_payroll.group_pph21_user"
+                />
+            </field>
         </field>
     </record>
 </odoo>

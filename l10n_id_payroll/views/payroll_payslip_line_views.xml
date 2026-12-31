@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<odoo>
+<odoo noupdate="1">
     <record id="payroll_payslip_line_tree_pph21" model="ir.ui.view">
         <field name="name">payroll.payslip.line.tree.pph21</field>
         <field name="model">payroll.payslip.line</field>
@@ -9,12 +9,12 @@
                 <field
                     name="l10n_id_pph21_classification"
                     optional="show"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 />
                 <field
                     name="l10n_id_pph21_result_kind"
                     optional="show"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 />
             </xpath>
         </field>
