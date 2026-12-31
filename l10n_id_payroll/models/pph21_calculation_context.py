@@ -32,3 +32,10 @@ class PayrollPayslip(models.Model):
         help="The explicit payment method used for PPh 21. It is not derived from "
         "payroll period dates.",
     )
+
+    l10n_id_pph21_payment_method_source = fields.Char(
+        string="Payment Pattern Evidence",
+        copy=False,
+        groups="l10n_id_payroll.group_pph21_user",
+        help="Document the payroll schedule or agreement supporting this payment pattern.",
+    )

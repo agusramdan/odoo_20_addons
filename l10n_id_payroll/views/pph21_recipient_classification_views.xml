@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_partner_form_pph21_recipient_classification" model="ir.ui.view">
+        <field name="name">res.partner.form.pph21.recipient.classification</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page
+                    name="pph21_recipient_classification"
+                    string="PPh 21 Classification"
+                    groups="l10n_id_payroll.group_pph21_user"
+                >
+                    <field name="l10n_id_pph21_recipient_classification_ids">
+                        <list editable="bottom">
+                            <field name="company_id"/>
+                            <field name="employer_id"/>
+                            <field name="tax_year"/>
+                            <field name="residency_scope"/>
+                            <field name="recipient_category"/>
+                            <field name="payment_pattern"/>
+                            <field name="review_state" readonly="1"/>
+                            <field name="route_state" readonly="1"/>
+                            <field name="block_reason" readonly="1"/>
+                        </list>
+                        <form>
+                            <sheet>
+                                <group>
+                                    <field name="partner_id" invisible="1"/>
+                                    <field name="company_id"/>
+                                    <field name="employer_id"/>
+                                    <field name="tax_year"/>
+                                    <field name="residency_scope"/>
+                                    <field name="residency_source"/>
+                                    <field name="recipient_category"/>
+                                    <field name="recipient_category_source"/>
+                                    <field name="payment_pattern"/>
+                                    <field name="payment_pattern_source"/>
+                                    <field name="review_state" readonly="1"/>
+                                    <field name="route_state" readonly="1"/>
+                                    <field name="block_reason" readonly="1"/>
+                                </group>
+                            </sheet>
+                        </form>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

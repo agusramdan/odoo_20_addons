@@ -50,6 +50,36 @@ class L10nIdPayrollPph21CalculationSnapshot(models.Model):
             ("job_completion", "By Job Completion"),
         ],
     )
+    recipient_category = fields.Selection(
+        [
+            ("permanent_employee", "Permanent Employee"),
+            ("non_permanent_employee", "Non-Permanent Employee"),
+            ("commissioner_supervisor", "Commissioner or Supervisor"),
+            ("bukan_pegawai", "Bukan Pegawai"),
+            ("activity_participant", "Activity Participant"),
+            ("ongoing_pension_income", "Ongoing Pension Income"),
+            (
+                "pension_benefit_withdrawal_during_employment",
+                "Pension Benefit Withdrawal During Employment",
+            ),
+            ("former_employee", "Former Employee"),
+        ],
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    residency_scope = fields.Selection(
+        [
+            ("domestic_resident", "Domestic Resident Individual"),
+            ("non_resident", "Non-Resident Individual"),
+        ],
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    residency_source = fields.Char(groups="l10n_id_payroll.group_pph21_user")
+    recipient_category_source = fields.Char(
+        groups="l10n_id_payroll.group_pph21_user"
+    )
+    payment_method_source = fields.Char(
+        groups="l10n_id_payroll.group_pph21_user"
+    )
     ptkp_code = fields.Char(required=True)
     ptkp_amount = fields.Monetary(required=True, currency_field="currency_id")
     tax_id_state = fields.Selection(
@@ -164,13 +194,15 @@ class L10nIdPayrollPph21CalculationSnapshot(models.Model):
     def _prepare_create_values(self, vals_list):
         vals_list = super()._prepare_create_values(vals_list)
         if any(
-            not values.get("employee_category") or not values.get("payment_method")
+            not values.get("employee_category")
+            or not values.get("payment_method")
+            or not values.get("recipient_category")
+            or not values.get("residency_scope")
             for values in vals_list
         ):
             raise UserError(
                 self.env._(
-                    "A new PPh 21 calculation snapshot must include the employee "
-                    "category and payment method."
+                    "A new PPh 21 snapshot must include the recipient classification, residency, and payment method."
                 )
             )
         payslip_ids = {
