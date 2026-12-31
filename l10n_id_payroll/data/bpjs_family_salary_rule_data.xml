@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="salary_category_bpjs_additional_family" model="payroll.salary.rule.category">
+        <field name="name">BPJS Additional Family Contribution</field>
+        <field name="code">BPJS_ADDITIONAL_FAMILY</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="salary_rule_additional_family_employee" model="payroll.salary.rule">
+        <field name="name">BPJS Kesehatan Additional Family Employee Contribution</field>
+        <field name="code">BPJS_ADDITIONAL_FAMILY</field>
+        <field name="sequence">192</field>
+        <field name="category_id" ref="salary_category_bpjs_additional_family"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_participation_applicable and payroll.bpjs_standard_contract_id == contract.id and payroll.bpjs_additional_family_count &gt; 0</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_additional_family_employee_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_kes_result_kind">additional_family_employee</field>
+        <field name="note">Employee deduction. Add this category to the company's net-pay formula.</field>
+    </record>
+</odoo>

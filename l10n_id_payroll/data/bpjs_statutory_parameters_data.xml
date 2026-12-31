@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="bpjs_parameters_2026_12" model="l10n.id.bpjs.kes.parameter">
+        <field name="date_start">2026-12-01</field>
+        <field name="employee_rate">1.0</field>
+        <field name="employer_rate">4.0</field>
+        <field name="additional_family_rate">1.0</field>
+        <field name="wage_ceiling">12000000</field>
+        <field name="change_reason">Initial BPJS Kesehatan statutory values effective from 1 December 2026.</field>
+    </record>
+</odoo>

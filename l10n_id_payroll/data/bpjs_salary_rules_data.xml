@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="salary_category_bpjs_employee" model="payroll.salary.rule.category">
+        <field name="name">BPJS Employee Contribution</field>
+        <field name="code">BPJS_EMPLOYEE</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="salary_category_bpjs_employer" model="payroll.salary.rule.category">
+        <field name="name">BPJS Employer Contribution</field>
+        <field name="code">BPJS_EMPLOYER</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="salary_rule_standard_employee" model="payroll.salary.rule">
+        <field name="name">BPJS Kesehatan Standard Employee Contribution</field>
+        <field name="code">BPJS_STANDARD_EMPLOYEE</field>
+        <field name="sequence">190</field>
+        <field name="category_id" ref="salary_category_bpjs_employee"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_participation_applicable and payroll.bpjs_standard_contract_id == contract.id</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_standard_employee_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_kes_result_kind">standard_employee</field>
+        <field name="note">Employee deduction. Add this category to the company's net-pay formula.</field>
+    </record>
+    <record id="salary_rule_standard_employer" model="payroll.salary.rule">
+        <field name="name">BPJS Kesehatan Standard Employer Contribution</field>
+        <field name="code">BPJS_STANDARD_EMPLOYER</field>
+        <field name="sequence">191</field>
+        <field name="category_id" ref="salary_category_bpjs_employer"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_participation_applicable and payroll.bpjs_standard_contract_id == contract.id</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_standard_employer_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_kes_result_kind">standard_employer</field>
+        <field name="note">Employer cost. Keep this category outside the employee net-pay formula.</field>
+    </record>
+</odoo>

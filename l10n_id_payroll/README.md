@@ -1,28 +1,32 @@
-# Indonesian Payroll Foundation
+# Indonesian Payroll
 
-`l10n_id_payroll` supplies reusable Indonesian payroll data for Odoo HR and
-Payroll. A payroll manager can open **Payroll > Configuration > Indonesian
-Monthly Salary Structure** to create an editable structure owned by the selected
+`l10n_id_payroll` supplies the shared Indonesian payroll foundation and the
+non-accounting BPJS Kesehatan workflows. It also contains reviewed statutory
+employer mappings, employer and participant operations, manual bill
+reconciliation, and cross-company BPJS Kesehatan reporting. Companies configure
+the business features they use; installation does not attach every statutory
+rule to each salary structure.
+
+A payroll manager can open **Payroll > Configuration > Indonesian Monthly
+Salary Structure** to create an editable structure owned by the selected
 company. Its `BASIC_WAGE` rule pays the contract's `Wage`; assign the structure
-to a monthly contract to show basic wage as a separate payslip result.
-
-The starter contains no allowance, deduction, tax, contribution, proration, or
-net-pay rules. Configure those features in each company's salary structure.
-Payroll accounting is optional.
+to a monthly contract to show basic wage as a separate payslip result. The
+starter has no allowance, deduction, tax, proration, or net-pay rules. Configure
+those features in each company's salary structure.
 
 ## Fixed monthly allowances
 
-On the employee's Payroll information, select a contract version and enter
-its named full monthly entitlements under **Full Monthly Fixed Allowances**.
-Each entitlement can be a fixed amount or a percentage of basic wage. For
-Indonesian BPJS payroll, use the contract **Wage** as monthly basic wage and
-keep those allowances separate. For hourly or daily workers, the BPJS addon
-uses **Reviewed Monthly Basic Wage** as the percentage-allowance basis. A
-later contract version copies its entitlements so you can update the new
-version without changing earlier records.
+On the employee's Payroll information, select a contract version and enter its
+named full monthly entitlements under **Full Monthly Fixed Allowances**. Each
+entitlement can be a fixed amount or a percentage of basic wage. For Indonesian
+BPJS payroll, use the contract **Wage** as monthly basic wage and keep those
+allowances separate. For hourly or daily workers, BPJS Kesehatan uses
+**Reviewed Monthly Basic Wage** as the percentage-allowance basis. A later
+contract version copies its entitlements so you can update the new version
+without changing earlier records.
 
-A company salary rule can read the total full-month amount before the
-company's proration rules:
+A company salary rule can read the total full-month amount before the company's
+proration rules:
 
 ```python
 result = contract.l10n_id_fixed_allowance_total
@@ -35,14 +39,127 @@ company payroll components.
 
 ## Regional minimum-wage references
 
-Open **Payroll > Configuration > Regional Minimum Wages** to maintain a
-company and workplace reference. Choose **UMP** or **UMK**, enter its IDR
-amount, and set its effective dates. Keep each workplace's history
-non-overlapping. The foundation does not provide a national wage dataset or
-automatically convert the IDR amount to another company currency.
+Open **Payroll > Configuration > Regional Minimum Wages** to maintain a company
+and workplace reference. Choose **UMP** or **UMK**, enter its IDR amount, and set
+its effective dates. Keep each workplace's history non-overlapping. The
+foundation does not provide a national wage dataset or automatically convert
+the IDR amount to another company currency.
 
 ## BPJS Kesehatan
 
-For BPJS Kesehatan configuration, employee reviews, contributions, adjustments,
-reconciliation, and the optional accounting bridge, see the
-[BPJS Kesehatan payroll guide](../l10n_id_payroll_bpjs_kes/README.md).
+Install `l10n_id_payroll` for contribution calculations, employee and parameter
+reviews, adjustments, refunds, reconciliation reports, statutory employer
+mapping, operations, bill reconciliation, and cross-company reporting. These
+features use Odoo Payroll's existing salary structure and payslip flow. The
+payroll company must use IDR and each BPJS Kesehatan calculation must cover a
+calendar month. The BPJS salary rules are examples; add the applicable rules to
+each company's own salary structure and configure its net-pay formula.
+
+`l10n_id_payroll` does not depend on `payroll_account` and does not post
+accounting entries. Indonesian payroll accounting remains optional and belongs
+in the separate accounting addon.
+
+### Configure the contribution
+
+1. Maintain the applicable effective-dated UMP or UMK in **Payroll >
+   Configuration > Regional Minimum Wages**.
+2. Create a company policy under **Payroll > Configuration > BPJS Kesehatan
+   Wage Floor Policies**. Select the regional floor, or enter and confirm a
+   micro or small employer floor when that policy applies.
+3. Review the effective-dated employee rate, employer rate, additional-family
+   rate, and wage ceiling under **Payroll > Configuration > BPJS Kesehatan
+   Statutory Parameters**. Parameter changes require a reason and are logged.
+4. On the contract version covering the contribution month, enter monthly basic
+   wage and full fixed-allowance entitlements. For daily or hourly workers,
+   enter and confirm a reviewed monthly basic wage. Confirm **BPJS Wage and
+   Fixed Allowances Reviewed** after checking the source amounts.
+5. Record the employee's effective-dated participation status under **Payroll >
+   Configuration > BPJS Kesehatan Participation**. Participation is explicit;
+   the addon does not infer it from hiring dates or decide eligibility across
+   multiple employers.
+6. If the employee has additional family members, record the effective-dated
+   count and written deduction authorization under **Payroll > Configuration >
+   BPJS Kesehatan Additional Family**.
+7. Add the supplied employee, employer, family, and adjustment rules to the
+   company's salary structure when they apply. Keep employer costs outside the
+   employee net-pay formula.
+
+Compute the payslip through the normal Payroll workflow. Review the separate
+employee deduction, employer cost, and additional-family deduction before
+confirming it. Missing or ambiguous company, wage, participation, floor,
+parameter, or authorization data stops the calculation. A finalized payslip
+keeps its calculation snapshot after later setup changes.
+
+For wage or workplace changes within a contribution month, HR records a **BPJS
+Month Review**. Payroll Managers record a **BPJS Review** when statutory
+parameters or floors change within the month. The selected sources, reason,
+reviewer, and review time remain recorded.
+
+### Adjustments, reversals, and monthly reconciliation
+
+Enter signed employee, employer, or additional-family corrections on a later
+regular payslip under **BPJS Adjustments**. Each adjustment retains its original
+contribution month and reason. Use the normal Payroll refund workflow to reverse
+a finalized contribution; reversals use the original amounts and cannot be
+confirmed twice. Replacement contributions remain traceable to their corrected
+period.
+
+Open **Payroll > BPJS Kesehatan Reconciliation**, choose the company and
+reporting month, and print the summary. It reports employee, employer, and
+additional-family amounts due, adjustments, reversals, reasons, and original
+contribution months. It includes confirmed payroll results only. A backdated
+correction can use the payslip's **BPJS Reporting Month** while retaining the
+original contribution month. A report is marked partial when the user's
+employee access covers only part of the company.
+
+### Employer and participant operations
+
+Open **Payroll > BPJS Kesehatan Operations** to record employer registration or
+participant changes, the effective date, responsible user, source evidence,
+and agency portal reference. Participant-data and wage changes receive the
+seven-day reporting deadline calculated from the effective date. Submit the
+change in the agency portal yourself, then record submission, validation, and
+finalization in Odoo. Each saved outcome adds a history entry. The operations
+role does not grant payroll access, and Odoo does not connect to BPJS or submit
+changes for you.
+
+### Reviewed employer mapping and cross-company reports
+
+A **Statutory Reporting Manager** reviews the legal employer, each company or
+branch, and the BPJS reporting scope. Confirm a legal relationship using
+controlled evidence; a shared NPWP, parent company, brand, or payroll service
+alone does not establish a shared BPJS scope. Verify the employer and mappings,
+then verify the BPJS Kesehatan account and assign a **Statutory Reporting User**.
+Changing identity, company mappings, or evidence makes the scope unverified and
+closes its active assignments until reviewed again.
+
+An assigned user opens **Payroll > Cross-company BPJS Kesehatan Report** and
+selects the verified scope and reporting month. The report reads finalized
+payslips for mapped companies, retains the source company and branch reference,
+and keeps standard contributions, adjustments, and reversals separate. It
+warns when the scope is partial or mapped companies use different currencies.
+The assignment does not grant access to source payslips or change ordinary
+company-scoped payroll access.
+
+### Bill reconciliation and manual payment evidence
+
+A **BPJS Kesehatan Bill Reconciliation User** opens **Payroll > BPJS Kesehatan
+Bill Reconciliation**, verifies the agency account and covered Odoo companies,
+and enters the monthly bill reference, date, and amount. Employee, employer,
+family, adjustment, and reversal results remain separate. Record a reason for a
+difference and track its review without changing source payslips.
+
+After a payment has been made outside Odoo, enter its date, channel, reference,
+and receipt, then choose **Record Manual Payment**. This stores the operator's
+evidence and adds an actor-and-time history entry. It does not submit a payment,
+create an accounting entry, or connect to BPJS or a bank.
+
+### Existing installations
+
+The former feature-specific addon names and their records remain in the source
+tree for supported installations while the in-place upgrade path is validated.
+Do not uninstall those modules and reinstall the consolidated addon to migrate
+a database with payroll history or company setup. Ticket 13 is the release gate
+for testing a data-preserving upgrade before legacy addon identities are
+removed. New databases use `l10n_id_payroll` for these non-accounting
+capabilities.
