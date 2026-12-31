@@ -1,7 +1,7 @@
 from odoo import Command, fields, models
 from odoo.exceptions import AccessError
 
-_BASIC_WAGE_COMPUTATION = (
+_DAILY_BASIC_WAGE_COMPUTATION = (
     "if contract.l10n_id_wage_basis == 'daily':\n"
     "    result = contract.l10n_id_daily_wage\n"
     "    result_qty = worked_days.WORK100 and "
@@ -10,6 +10,24 @@ _BASIC_WAGE_COMPUTATION = (
     "    result = contract.wage\n"
     "    result_rate = PRORATION"
 )
+_BASIC_WAGE_COMPUTATION = (
+    "if contract.l10n_id_wage_basis == 'daily':\n"
+    "    result = contract.l10n_id_daily_wage\n"
+    "    result_qty = worked_days.WORK100 and "
+    "worked_days.WORK100.number_of_days or 0\n"
+    "elif contract.l10n_id_wage_basis == 'hourly':\n"
+    "    result = contract.l10n_id_hourly_wage\n"
+    "    result_qty = worked_days.WORK100 and "
+    "worked_days.WORK100.number_of_hours or 0\n"
+    "else:\n"
+    "    result = contract.wage\n"
+    "    result_rate = PRORATION"
+)
+_PREVIOUS_BASIC_WAGE_COMPUTATIONS = {
+    "result = contract.wage",
+    "result = contract.wage\nresult_rate = PRORATION",
+    _DAILY_BASIC_WAGE_COMPUTATION,
+}
 
 
 class L10nIdPayrollMonthlyStructureSetup(models.TransientModel):
@@ -116,10 +134,7 @@ class L10nIdPayrollMonthlyStructureSetup(models.TransientModel):
             [("company_id", "=", company.id), ("code", "=", "BASIC_WAGE")],
             limit=1,
         )
-        if basic_rule.amount_python_compute in (
-            "result = contract.wage",
-            "result = contract.wage\nresult_rate = PRORATION",
-        ):
+        if basic_rule.amount_python_compute in _PREVIOUS_BASIC_WAGE_COMPUTATIONS:
             basic_rule.amount_python_compute = _BASIC_WAGE_COMPUTATION
 
         allowance_category_model = (
