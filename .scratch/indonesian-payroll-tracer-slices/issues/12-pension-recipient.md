@@ -12,6 +12,8 @@
 - [ ] Regular pension income follows its applicable recurring-period and final-period treatment; partial withdrawals by a current employee use the separately applicable method and gross basis.
 - [ ] For regular pension, nonfinal periods use monthly TER on gross; the final period uses year or partial-year pension income, permitted pension cost (5% capped at Rp200,000 per month or Rp2,400,000 per year), PTKP, and prior withholding.
 - [ ] A mandatory zakat or religious contribution reduces the final-period base only when it was paid through the periodic pension payer and the required payment and eligible-recipient evidence is retained; otherwise it is not deducted.
+- [ ] A deductible mandatory contribution also has valid payment proof, an authorized recipient with NPWP, does not exceed the religious obligation, and does not create a fiscal loss; otherwise it is not deducted.
+- [ ] A payee-level pension tax profile records reviewed PTKP and tax-ID evidence plus payer/provider and pension periods, so a pensioner does not need an employee profile.
 - [ ] Required recipient, payment-period, and source evidence are retained for the selected subtype.
 - [ ] Unsupported payment types or incomplete evidence block calculation with a clear reason.
 - [ ] The confirmed result retains the payment classification and source inputs for audit.
