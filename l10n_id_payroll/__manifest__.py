@@ -33,6 +33,7 @@
         "views/pph26_snapshot_views.xml",
         "views/pph21_recipient_classification_views.xml",
         "views/pph21_bukan_pegawai_payment_views.xml",
+        "views/pph21_activity_participant_payment_views.xml",
         "views/pph21_employer_views.xml",
         "views/payroll_salary_rule_views.xml",
         "views/payroll_salary_rule_fixed_allowance_views.xml",

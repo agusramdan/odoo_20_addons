@@ -194,3 +194,5 @@ access_pph26_snapshot_user,PPh 26 snapshot: payroll role,l10n.id.payroll.pph26.c
 access_pph26_snapshot_line_user,PPh 26 snapshot source line: payroll role,l10n.id.payroll.pph26.calculation.snapshot.line,l10n_id_payroll.group_pph21_user,crud,
 access_pph21_bukan_pegawai_payment_user,Bukan Pegawai payment: assigned employer,l10n.id.payroll.pph21.bukan.pegawai.payment,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
 restriction_pph21_bukan_pegawai_payment_scope,Bukan Pegawai payment: accessible company and employer,l10n.id.payroll.pph21.bukan.pegawai.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
+access_pph21_activity_participant_payment_user,Activity participant payment: assigned employer,l10n.id.payroll.pph21.activity.participant.payment,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
+restriction_pph21_activity_participant_payment_scope,Activity participant payment: accessible company and employer,l10n.id.payroll.pph21.activity.participant.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"

@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pph21_activity_participant_payment_list" model="ir.ui.view">
+        <field name="name">pph21.activity.participant.payment.list</field>
+        <field name="model">l10n.id.payroll.pph21.activity.participant.payment</field>
+        <field name="arch" type="xml">
+            <list decoration-success="state == 'confirmed'" decoration-warning="state == 'draft'">
+                <field name="payment_reference" />
+                <field name="payment_date" />
+                <field name="recipient_partner_snapshot_id" string="Recipient" invisible="state == 'draft'" />
+                <field name="partner_id" invisible="state != 'draft'" />
+                <field name="activity_title" />
+                <field name="company_id" />
+                <field name="taxable_gross" />
+                <field name="withholding_amount" />
+                <field name="state" />
+            </list>
+        </field>
+    </record>
+
+    <record id="pph21_activity_participant_payment_form" model="ir.ui.view">
+        <field name="name">pph21.activity.participant.payment.form</field>
+        <field name="model">l10n.id.payroll.pph21.activity.participant.payment</field>
+        <field name="arch" type="xml">
+            <form string="Activity Participant PPh 21 Payment">
+                <header>
+                    <button
+                        name="action_calculate"
+                        type="object"
+                        string="Calculate"
+                        class="oe_highlight"
+                        invisible="state == 'confirmed'"
+                        groups="l10n_id_payroll.group_pph21_user"
+                    />
+                    <button
+                        name="action_confirm"
+                        type="object"
+                        string="Confirm"
+                        class="oe_highlight"
+                        invisible="state != 'calculated'"
+                        groups="l10n_id_payroll.group_pph21_user"
+                    />
+                    <field name="state" widget="statusbar" statusbar_visible="draft,calculated,confirmed" />
+                </header>
+                <sheet>
+                    <group>
+                        <group string="Payment">
+                            <field name="payment_reference" readonly="state == 'confirmed'" />
+                            <field
+                                name="classification_id"
+                                domain="[('route_state', '=', 'activity_participant'), ('company_id', '=', company_id), ('tax_year', '=', tax_year)]"
+                                options="{'no_create': True}"
+                                readonly="state == 'confirmed'"
+                            />
+                            <field name="partner_id" readonly="1" invisible="state != 'draft'" />
+                            <field name="company_id" readonly="state == 'confirmed'" />
+                            <field name="payment_date" readonly="state == 'confirmed'" />
+                            <field name="tax_period" readonly="1" />
+                            <field name="gross_amount" readonly="state == 'confirmed'" />
+                        </group>
+                        <group string="Activity">
+                            <field name="activity_title" readonly="state == 'confirmed'" />
+                            <field name="activity_date" readonly="state == 'confirmed'" />
+                            <field name="activity_source" readonly="state == 'confirmed'" />
+                            <field name="participant_role" readonly="state == 'confirmed'" />
+                            <field name="participant_role_source" readonly="state == 'confirmed'" />
+                            <field name="payment_claim" readonly="state == 'confirmed'" />
+                            <field name="payment_claim_source" readonly="state == 'confirmed'" />
+                        </group>
+                    </group>
+                    <group string="Withholding Result" invisible="state == 'draft'">
+                        <group>
+                            <field name="taxable_gross" readonly="1" />
+                            <field name="taxable_base" readonly="1" />
+                            <field name="calculation_method" readonly="1" />
+                            <field name="tax_id_multiplier" readonly="1" />
+                            <field name="tax_amount_before_multiplier" readonly="1" />
+                            <field name="withholding_amount" readonly="1" />
+                            <field name="result_amount" readonly="1" />
+                            <field name="legal_basis_snapshot" readonly="1" />
+                            <field name="statutory_version_id" readonly="1" />
+                            <field name="statutory_version_code" readonly="1" />
+                        </group>
+                        <group>
+                            <field name="recipient_partner_snapshot_id" readonly="1" />
+                            <field name="classification_employer_snapshot_id" readonly="1" />
+                            <field name="classification_tax_year_snapshot" readonly="1" />
+                            <field name="employer_mapping_id" readonly="1" />
+                            <field name="employer_npwp_snapshot" readonly="1" />
+                            <field name="nitku_snapshot" readonly="1" />
+                            <field name="calculated_by_id" readonly="1" />
+                            <field name="calculated_at" readonly="1" />
+                            <field name="confirmed_by_id" readonly="1" />
+                            <field name="confirmed_at" readonly="1" />
+                        </group>
+                    </group>
+                    <group string="Classification and Tax ID at Calculation" invisible="state == 'draft'">
+                        <group>
+                            <field name="recipient_category_snapshot" readonly="1" />
+                            <field name="residency_scope_snapshot" readonly="1" />
+                            <field name="payment_pattern_snapshot" readonly="1" />
+                            <field name="tax_id_state_snapshot" readonly="1" />
+                            <field name="tax_id_type_snapshot" readonly="1" />
+                            <field name="tax_id_number_snapshot" readonly="1" />
+                        </group>
+                        <group>
+                            <field name="residency_source_snapshot" readonly="1" />
+                            <field name="recipient_category_source_snapshot" readonly="1" />
+                            <field name="payment_pattern_source_snapshot" readonly="1" />
+                            <field name="tax_id_source_snapshot" readonly="1" />
+                        </group>
+                    </group>
+                    <group string="Confirmed Activity and Payment Evidence" invisible="state == 'draft'">
+                        <group>
+                            <field name="payment_reference_snapshot" readonly="1" />
+                            <field name="payment_date_snapshot" readonly="1" />
+                            <field name="gross_amount_snapshot" readonly="1" />
+                            <field name="activity_title_snapshot" readonly="1" />
+                            <field name="activity_date_snapshot" readonly="1" />
+                            <field name="activity_source_snapshot" readonly="1" />
+                        </group>
+                        <group>
+                            <field name="participant_role_snapshot" readonly="1" />
+                            <field name="participant_role_source_snapshot" readonly="1" />
+                            <field name="payment_claim_snapshot" readonly="1" />
+                            <field name="payment_claim_source_snapshot" readonly="1" />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="pph21_activity_participant_payment_action" model="ir.actions.act_window">
+        <field name="name">Activity Participant Payments</field>
+        <field name="res_model">l10n.id.payroll.pph21.activity.participant.payment</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem
+        id="pph21_activity_participant_payment_menu"
+        name="Activity Participant Payments"
+        parent="payroll.payroll_menu_root"
+        action="pph21_activity_participant_payment_action"
+        groups="l10n_id_payroll.group_pph21_user"
+        sequence="66"
+    />
+</odoo>
