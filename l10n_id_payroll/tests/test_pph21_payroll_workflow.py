@@ -1,6 +1,7 @@
 from datetime import date
 
 from odoo import Command
+from odoo.exceptions import UserError
 from odoo.tests import Form, tagged
 
 from odoo.addons.base.tests.common import BaseCommon
@@ -41,7 +42,6 @@ class TestPph21PayrollWorkflow(BaseCommon):
             profile_form.employee_category = "permanent"
             profile_form.ptkp_code = "TK/0"
             profile_form.ptkp_review_state = "reviewed"
-            profile_form.residency_scope = "domestic_resident"
             profile_form.tax_id_state = "no_valid_tax_id"
         profile = profile_form.save()
 
@@ -95,8 +95,29 @@ class TestPph21PayrollWorkflow(BaseCommon):
         with Form(payslip_model) as payslip_form:
             payslip_form.l10n_id_pph21_payment_date = date(2026, 1, 31)
             payslip_form.l10n_id_pph21_payment_method = "monthly"
+            payslip_form.l10n_id_pph21_payment_method_source = (
+                "January payroll schedule"
+            )
         payslip = payslip_form.save()
 
+        with self.assertRaisesRegex(UserError, "tax residency"):
+            payslip.action_payslip_done()
+
+        self.assertNotEqual(payslip.state, "done")
+        self.assertFalse(payslip.l10n_id_pph21_snapshot_ids)
+        self.assertFalse(
+            payslip.line_ids.filtered(
+                lambda line: line.l10n_id_pph21_result_kind == "withholding"
+            )
+        )
+
+        profile.write(
+            {
+                "residency_scope": "domestic_resident",
+                "residency_source": "Tax residence declaration, 2026",
+                "recipient_category_source": "Employment classification review, 2026",
+            }
+        )
         payslip.action_payslip_done()
 
         withholding_line = payslip.line_ids.filtered(
@@ -114,4 +135,63 @@ class TestPph21PayrollWorkflow(BaseCommon):
         self.assertEqual(withholding_line.total, -240_000)
         self.assertEqual(len(snapshot), 1)
         self.assertEqual(snapshot.taxable_gross, 10_000_000)
+        self.assertEqual(snapshot.residency_scope, "domestic_resident")
+        self.assertEqual(snapshot.recipient_category, "permanent_employee")
+        self.assertEqual(snapshot.residency_source, "Tax residence declaration, 2026")
+        self.assertEqual(
+            snapshot.recipient_category_source,
+            "Employment classification review, 2026",
+        )
+        self.assertEqual(snapshot.payment_method_source, "January payroll schedule")
         self.assertEqual(snapshot.withholding_amount, 240_000)
+
+
+    def test_non_employee_recipient_classification_has_no_supported_method(self):
+        partner = self.env["res.partner"].create(
+            {"name": "PPh 21 Commission Recipient"}
+        )
+        employer = self.env["l10n.id.payroll.pph21.employer"].create(
+            {
+                "name": "PPh 21 Classification Employer",
+                "npwp": "234567890123456",
+                "user_ids": [Command.set(self.env.user.ids)],
+            }
+        )
+        incomplete_partner = self.env["res.partner"].create(
+            {"name": "PPh 21 Unclassified Recipient"}
+        )
+        incomplete = self.env[
+            "l10n.id.payroll.pph21.recipient.classification"
+        ].create(
+            {
+                "partner_id": incomplete_partner.id,
+                "company_id": self.env.company.id,
+                "employer_id": employer.id,
+                "tax_year": 2026,
+            }
+        )
+        self.assertEqual(incomplete.route_state, "needs_review")
+        self.assertIn("Record tax residency", incomplete.block_reason)
+
+        classification = self.env[
+            "l10n.id.payroll.pph21.recipient.classification"
+        ].create(
+            {
+                "partner_id": partner.id,
+                "company_id": self.env.company.id,
+                "employer_id": employer.id,
+                "tax_year": 2026,
+                "residency_scope": "domestic_resident",
+                "residency_source": "Tax residence declaration, 2026",
+                "recipient_category": "bukan_pegawai",
+                "recipient_category_source": "Service agreement, 2026",
+                "payment_pattern": "one_time",
+                "payment_pattern_source": "Approved payment schedule, 2026",
+            }
+        )
+
+        self.assertEqual(classification.review_state, "reviewed")
+        self.assertEqual(classification.recipient_category, "bukan_pegawai")
+        self.assertEqual(classification.payment_pattern, "one_time")
+        self.assertEqual(classification.route_state, "unsupported")
+        self.assertIn("not supported", classification.block_reason)

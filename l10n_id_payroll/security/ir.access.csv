@@ -183,3 +183,5 @@ access_bpa1_batch_line_officer,BPA1 frozen source lines: PPh officer,l10n.id.bpa
 access_bpa1_outcome_officer,BPA1 manual outcomes: PPh officer,l10n.id.bpa1.outcome,l10n_id_payroll.group_pph21_user,cr,
 access_bpa1_export_officer,BPA1 export wizard: PPh officer,l10n.id.bpa1.export,l10n_id_payroll.group_pph21_user,crud,
 access_bpa1_export_line_officer,BPA1 export wizard rows: PPh officer,l10n.id.bpa1.export.line,l10n_id_payroll.group_pph21_user,crud,
+access_pph21_recipient_classification_user,PPh 21 recipient classification: payroll role,l10n.id.payroll.pph21.recipient.classification,l10n_id_payroll.group_pph21_user,crud,
+restriction_pph21_recipient_classification_company,PPh 21 recipient classification: allowed company and employer,l10n.id.payroll.pph21.recipient.classification,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
