@@ -2,7 +2,7 @@
 
 **What to build:** Payroll users can continue to calculate, review, and report PPh 21 after the tax capability moves into l10n_id_payroll.
 
-**Blocked by:** 01: Define the supported two-addon migration path
+**Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
 

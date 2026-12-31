@@ -2,7 +2,7 @@
 
 **What to build:** HR and payroll can continue to review eligibility, calculate, pay, and report THR Keagamaan after the feature moves into l10n_id_payroll.
 
-**Blocked by:** 01: Define the supported two-addon migration path; 06: Keep BPJS Kesehatan workflows in the payroll addon
+**Blocked by:** 06: Keep BPJS Kesehatan workflows in the payroll addon
 
 **Status:** ready-for-agent
 

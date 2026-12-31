@@ -2,7 +2,7 @@
 
 **What to build:** A company can continue to configure and run its BPJS Kesehatan payroll, employer reporting, operations, and reconciliation workflows after the non-accounting capabilities move into l10n_id_payroll.
 
-**Blocked by:** 01: Define the supported two-addon migration path
+**Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
 
