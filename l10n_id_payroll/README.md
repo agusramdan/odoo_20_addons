@@ -154,6 +154,39 @@ and receipt, then choose **Record Manual Payment**. This stores the operator's
 evidence and adds an actor-and-time history entry. It does not submit a payment,
 create an accounting entry, or connect to BPJS or a bank.
 
+## THR Keagamaan
+
+`l10n_id_payroll` includes THR Keagamaan occurrence, eligibility, wage review,
+employer policy, calculation, payslip, correction, and payment-status workflows.
+Create a company-owned holiday occurrence, then review one worker assignment
+for each occurrence. Repeated named holidays stay separate. The assignment is
+event-specific, so the addon does not store a permanent religion field on the
+employee.
+
+Review the worker's service history and wage basis before calculation. Monthly
+basic wage, mapped fixed allowances, complete daily-paid history, unit-result
+history, hourly-rate monthly equivalents, and documented HR exceptions follow
+their existing THR validation rules. A company policy can raise the statutory
+minimum. Missing or ambiguous reviewed inputs stop confirmation.
+
+Add the **THR Keagamaan** salary rule to a dedicated THR salary structure and
+confirm one payslip per worker and holiday occurrence through the normal Payroll
+flow. The generic monthly salary template remains separate. Confirmation saves
+the eligibility, reviewed wage and policy sources, formula, and result in a
+calculation snapshot. Later source edits do not rewrite confirmed amounts.
+Record the actual date of full payment on the confirmed payslip. Cancellation,
+refund, and replacement keep their correction trail.
+
+For cross-company THR reporting, a Statutory Reporting Manager reviews the
+legal employer, company or branch mappings, and the THR program scope. An
+assigned Statutory Reporting User can then open **Payroll > Cross-company THR
+Keagamaan Report**. The report includes finalized snapshots from verified,
+mapped companies and keeps each source occurrence and payslip separate. It
+does not grant ordinary access to source-company payroll records.
+
+THR is calculated separately from PPh 21. The optional PPh 21 bridge remains a
+separate integration and does not change the THR calculation.
+
 ## PPh 21
 
 `l10n_id_payroll` provides PPh 21 employer and employee profiles, statutory

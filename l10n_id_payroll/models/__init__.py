@@ -48,3 +48,13 @@ from . import payroll_payslip_nonpermanent_daily
 from . import payroll_payslip_weekly
 from . import pph21_payroll_payslip_line
 from . import pph21_payroll_salary_rule
+from . import l10n_id_payroll_thr_employer_policy
+from . import l10n_id_payroll_thr_calculation_snapshot
+from . import l10n_id_payroll_thr_correction
+from . import l10n_id_payroll_thr_event
+from . import l10n_id_payroll_thr_assignment
+from . import l10n_id_payroll_thr_wage_review
+from . import thr_group_report
+from . import thr_group_report_line
+from . import thr_payroll_payslip
+from . import thr_payroll_salary_rule
