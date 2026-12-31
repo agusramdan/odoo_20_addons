@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="bpjs_ket_parameters_2026_01" model="l10n.id.bpjs.ket.parameter">
+        <field name="date_start">2026-01-01</field>
+        <field name="date_end">2026-02-28</field>
+        <field name="jht_employee_rate">2.0</field>
+        <field name="jht_employer_rate">3.7</field>
+        <field name="jkk_standard_rate_class_1">0.24</field>
+        <field name="jkk_standard_rate_class_2">0.54</field>
+        <field name="jkk_standard_rate_class_3">0.89</field>
+        <field name="jkk_standard_rate_class_4">1.27</field>
+        <field name="jkk_standard_rate_class_5">1.74</field>
+        <field name="jkk_jkp_rate_class_1">0.10</field>
+        <field name="jkk_jkp_rate_class_2">0.40</field>
+        <field name="jkk_jkp_rate_class_3">0.75</field>
+        <field name="jkk_jkp_rate_class_4">1.13</field>
+        <field name="jkk_jkp_rate_class_5">1.60</field>
+        <field name="jkm_standard_rate">0.30</field>
+        <field name="jkm_jkp_rate">0.20</field>
+        <field name="jp_employee_rate">1.0</field>
+        <field name="jp_employer_rate">2.0</field>
+        <field name="jp_wage_ceiling">10547400</field>
+        <field name="change_reason">Initial 2026 statutory setup. The JP wage ceiling of Rp10,547,400 applies through 28 February 2026.</field>
+    </record>
+    <record id="bpjs_ket_parameters_2026_03" model="l10n.id.bpjs.ket.parameter">
+        <field name="date_start">2026-03-01</field>
+        <field name="date_end">2026-12-31</field>
+        <field name="jht_employee_rate">2.0</field>
+        <field name="jht_employer_rate">3.7</field>
+        <field name="jkk_standard_rate_class_1">0.24</field>
+        <field name="jkk_standard_rate_class_2">0.54</field>
+        <field name="jkk_standard_rate_class_3">0.89</field>
+        <field name="jkk_standard_rate_class_4">1.27</field>
+        <field name="jkk_standard_rate_class_5">1.74</field>
+        <field name="jkk_jkp_rate_class_1">0.10</field>
+        <field name="jkk_jkp_rate_class_2">0.40</field>
+        <field name="jkk_jkp_rate_class_3">0.75</field>
+        <field name="jkk_jkp_rate_class_4">1.13</field>
+        <field name="jkk_jkp_rate_class_5">1.60</field>
+        <field name="jkm_standard_rate">0.30</field>
+        <field name="jkm_jkp_rate">0.20</field>
+        <field name="jp_employee_rate">1.0</field>
+        <field name="jp_employer_rate">2.0</field>
+        <field name="jp_wage_ceiling">11086300</field>
+        <field name="change_reason">Updated JP wage ceiling to Rp11,086,300 effective 1 March 2026, per BPJS Ketenagakerjaan letter B/1226/022026 dated 25 February 2026.</field>
+    </record>
+</odoo>
