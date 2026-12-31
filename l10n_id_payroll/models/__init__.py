@@ -70,6 +70,9 @@ from . import pph21_calculation_snapshot_certificate
 from . import pph21_calculation_snapshot_weekly
 from . import res_company
 from . import statutory_tables
+from . import l10n_id_payroll_pph21_bpjs_kes_classification
+from . import l10n_id_payroll_pph21_bpjs_ket_mapping
+from . import l10n_id_payroll_pph21_thr_classification
 
 from . import pph21_payroll_payslip
 from . import payroll_payslip_nonpermanent_daily
@@ -92,3 +95,11 @@ from . import thr_group_report
 from . import thr_group_report_line
 from . import thr_payroll_payslip
 from . import thr_payroll_salary_rule
+
+from . import pph21_bpjs_kes_snapshot_line
+from . import pph21_bpjs_kes_payroll_payslip
+from . import pph21_bpjs_ket_snapshot_line
+from . import pph21_bpjs_ket_payroll_payslip
+from . import pph21_thr_calculation_snapshot
+from . import pph21_thr_calculation_snapshot_line
+from . import pph21_thr_payroll_payslip

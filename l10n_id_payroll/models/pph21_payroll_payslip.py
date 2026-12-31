@@ -963,15 +963,7 @@ class PayrollPayslip(models.Model):
             if not result_lines:
                 continue
             values = payslip._l10n_id_pph21_withholding_values(
-                {
-                    line.id: {
-                        "employee_id": line.employee_id.id,
-                        "contract_id": line.contract_id.id,
-                        "salary_rule_id": line.salary_rule_id.id,
-                        "total": line.total,
-                    }
-                    for line in payslip.line_ids
-                }
+                payslip.get_lines_dict()
             )
             snapshot_model = payslip.env[
                 "l10n.id.payroll.pph21.calculation.snapshot"

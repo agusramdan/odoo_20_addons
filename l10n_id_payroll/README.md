@@ -184,8 +184,10 @@ Keagamaan Report**. The report includes finalized snapshots from verified,
 mapped companies and keeps each source occurrence and payslip separate. It
 does not grant ordinary access to source-company payroll records.
 
-THR is calculated separately from PPh 21. The optional PPh 21 bridge remains a
-separate integration and does not change the THR calculation.
+THR is calculated separately from PPh 21. If the THR structure includes the
+PPh 21 withholding rule, the PPh integration classifies the approved THR result
+and applies its same-period withholding treatment. This does not change the
+THR calculation.
 ## BPJS Ketenagakerjaan
 
 Use **BPJS Ketenagakerjaan** setup to maintain effective-dated JHT, JKK, JKM,
@@ -221,9 +223,21 @@ scope. These assignments do not grant access to source payslips.
 tables, salary-rule classification, supported payment-period withholding, tax
 snapshots, and final-period reconciliation. Use the
 [Indonesian PPh 21 payroll guide](../l10n_id_payroll_pph21/README.md) for
-configuration and review steps. The separate PPh 21 to BPJS and THR bridge
-addons retain their identities pending ticket 11 and their respective
-consolidation tickets.
+configuration and review steps.
+
+PPh 21 recognizes BPJS Kesehatan and BPJS Ketenagakerjaan results from their
+stable result kinds, program, and share. Salary-rule code edits do not change
+their tax treatment. The PPh snapshot retains each source result and its BPJS
+contribution and reporting months while the tax period continues to come from
+the payslip's payment or due date. PPh officers configure supported
+non-permanent treatments in the BPJS Kesehatan PPh Treatment and BPJS
+Ketenagakerjaan Tax Mappings screens.
+
+For a separate THR payslip, add the PPh 21 withholding rule to its structure.
+The bridge includes the approved THR result in same-period withholding for
+permanent employees and monthly-paid non-permanent employees with a reviewed
+tax classification. THR calculation remains owned by its reviewed wage and
+employer policy.
 
 ### Existing installations
 

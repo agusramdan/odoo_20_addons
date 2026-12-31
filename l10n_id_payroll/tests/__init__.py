@@ -23,6 +23,7 @@ from . import test_bpjs_ket_operations
 from . import test_bpjs_ket_bill_reconciliation
 from . import test_bpjs_ket_group_report
 from . import test_pph21_payroll_workflow
+from . import test_pph21_bridges
 
 from . import test_employee_tax_profile
 from . import test_employer_profile

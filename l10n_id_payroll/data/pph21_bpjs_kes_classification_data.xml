@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="classification_permanent_standard_employee" model="l10n.id.payroll.pph21.bpjs.kes.classification">
+        <field name="employee_category">permanent</field>
+        <field name="payment_method">monthly</field>
+        <field name="bpjs_result_kind">standard_employee</field>
+        <field name="classification">outside_pph21</field>
+    </record>
+    <record id="classification_permanent_standard_employer" model="l10n.id.payroll.pph21.bpjs.kes.classification">
+        <field name="employee_category">permanent</field>
+        <field name="payment_method">monthly</field>
+        <field name="bpjs_result_kind">standard_employer</field>
+        <field name="classification">taxable_income</field>
+    </record>
+    <record id="classification_permanent_additional_family_employee" model="l10n.id.payroll.pph21.bpjs.kes.classification">
+        <field name="employee_category">permanent</field>
+        <field name="payment_method">monthly</field>
+        <field name="bpjs_result_kind">additional_family_employee</field>
+        <field name="classification">outside_pph21</field>
+    </record>
+    <record id="classification_permanent_adjustment_employee" model="l10n.id.payroll.pph21.bpjs.kes.classification">
+        <field name="employee_category">permanent</field>
+        <field name="payment_method">monthly</field>
+        <field name="bpjs_result_kind">adjustment_employee</field>
+        <field name="classification">outside_pph21</field>
+    </record>
+    <record id="classification_permanent_adjustment_employer" model="l10n.id.payroll.pph21.bpjs.kes.classification">
+        <field name="employee_category">permanent</field>
+        <field name="payment_method">monthly</field>
+        <field name="bpjs_result_kind">adjustment_employer</field>
+        <field name="classification">taxable_income</field>
+    </record>
+    <record id="classification_permanent_adjustment_additional_family_employee" model="l10n.id.payroll.pph21.bpjs.kes.classification">
+        <field name="employee_category">permanent</field>
+        <field name="payment_method">monthly</field>
+        <field name="bpjs_result_kind">adjustment_additional_family_employee</field>
+        <field name="classification">outside_pph21</field>
+    </record>
+</odoo>

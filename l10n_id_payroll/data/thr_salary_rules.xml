@@ -16,6 +16,7 @@
         <field name="amount_select">code</field>
         <field name="amount_python_compute">result = payslip._l10n_id_thr_result_amount()</field>
         <field name="l10n_id_thr_result_kind">thr_amount</field>
+        <field name="l10n_id_pph21_classification">taxable_income</field>
         <field name="note">Uses the reviewed wage basis, completed-month service ratio, and effective THR employer policy. Include this rule only in a separate THR payslip structure.</field>
     </record>
 </odoo>
