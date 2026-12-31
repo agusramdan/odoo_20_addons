@@ -12,6 +12,11 @@
                     invisible="l10n_id_wage_basis != 'daily'"
                     required="l10n_id_wage_basis == 'daily'"
                 />
+                <field
+                    name="l10n_id_hourly_wage"
+                    invisible="l10n_id_wage_basis != 'hourly'"
+                    required="l10n_id_wage_basis == 'hourly'"
+                />
             </xpath>
             <xpath expr="//page[@name='payroll_information']/group[@name='payroll_group']" position="after">
                 <group string="Full Monthly Fixed Allowances">
