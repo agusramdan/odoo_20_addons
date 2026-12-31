@@ -103,6 +103,87 @@ class L10nIdPayrollMonthlyStructureSetup(models.TransientModel):
 
         if allowance_rule not in structure.rule_ids:
             structure.write({"rule_ids": [Command.link(allowance_rule.id)]})
+
+        additional_categories = {
+            "DED": "Employee Deductions",
+            "COMPANY_COST": "Employer Costs",
+            "NET": "Net Pay",
+        }
+        categories_by_code = {}
+        for code, name in additional_categories.items():
+            category = allowance_category_model.search(
+                [("company_id", "=", company.id), ("code", "=", code)], limit=1
+            )
+            if not category:
+                category = allowance_category_model.create(
+                    {"name": name, "code": code, "company_id": company.id}
+                )
+            categories_by_code[code] = category
+
+        additional_rules = [
+            {
+                "name": "Employee Deduction",
+                "code": "EMPLOYEE_DEDUCTION",
+                "sequence": 30,
+                "category_id": categories_by_code["DED"].id,
+                "amount_python_compute": (
+                    "result = inputs.EMPLOYEE_DEDUCTION and "
+                    "inputs.EMPLOYEE_DEDUCTION.amount"
+                ),
+                "input_name": "Employee Deduction",
+            },
+            {
+                "name": "Employer Cost",
+                "code": "EMPLOYER_COST",
+                "sequence": 40,
+                "category_id": categories_by_code["COMPANY_COST"].id,
+                "amount_python_compute": (
+                    "result = inputs.EMPLOYER_COST and "
+                    "inputs.EMPLOYER_COST.amount"
+                ),
+                "input_name": "Employer Cost",
+            },
+            {
+                "name": "Net Pay",
+                "code": "NET_PAY",
+                "sequence": 50,
+                "category_id": categories_by_code["NET"].id,
+                "amount_python_compute": (
+                    "result = categories.BASIC_WAGE + categories.ALW - "
+                    "categories.DED"
+                ),
+            },
+        ]
+        for rule_values in additional_rules:
+            rule = allowance_rule_model.search(
+                [
+                    ("company_id", "=", company.id),
+                    ("code", "=", rule_values["code"]),
+                ],
+                limit=1,
+            )
+            if not rule:
+                rule_values_to_create = rule_values.copy()
+                input_name = rule_values_to_create.pop("input_name", False)
+                rule_values_to_create.update(
+                    {
+                        "company_id": company.id,
+                        "condition_select": "none",
+                        "amount_select": "code",
+                    }
+                )
+                if input_name:
+                    rule_values_to_create["input_ids"] = [
+                        Command.create(
+                            {
+                                "name": input_name,
+                                "code": rule_values_to_create["code"],
+                            }
+                        )
+                    ]
+                rule = allowance_rule_model.create(rule_values_to_create)
+            if rule not in structure.rule_ids:
+                structure.write({"rule_ids": [Command.link(rule.id)]})
         return {
             "type": "ir.actions.act_window",
             "name": self.env._("Monthly Salary Structure"),

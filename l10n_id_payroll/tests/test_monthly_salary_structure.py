@@ -60,6 +60,9 @@ class TestMonthlySalaryStructure(BaseCommon):
         allowance_rule = structure.rule_ids.filtered(
             lambda salary_rule: salary_rule.code == "FIXED_ALLOWANCES"
         )
+        deduction_rule = structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "EMPLOYEE_DEDUCTION"
+        )
         category = rule.category_id
 
         structure.name = "Company Monthly Pay Structure"
@@ -68,6 +71,10 @@ class TestMonthlySalaryStructure(BaseCommon):
         category.name = "Company Wage Category"
         allowance_rule.name = "Company Allowance Results"
         allowance_rule.amount_python_compute = "result = 1\nresult_rate = 75"
+        deduction_rule.name = "Company Authorized Deduction"
+        deduction_rule.amount_python_compute = (
+            "result = inputs.EMPLOYEE_DEDUCTION.amount * 2"
+        )
 
         second_action = setup.action_create_structure()
 
@@ -89,6 +96,11 @@ class TestMonthlySalaryStructure(BaseCommon):
         self.assertEqual(allowance_rule.name, "Company Allowance Results")
         self.assertEqual(
             allowance_rule.amount_python_compute, "result = 1\nresult_rate = 75"
+        )
+        self.assertEqual(deduction_rule.name, "Company Authorized Deduction")
+        self.assertEqual(
+            deduction_rule.amount_python_compute,
+            "result = inputs.EMPLOYEE_DEDUCTION.amount * 2",
         )
 
     def test_company_creates_and_assigns_monthly_basic_wage_structure(self):
@@ -146,8 +158,127 @@ class TestMonthlySalaryStructure(BaseCommon):
         payslip.action_payslip_done()
 
         basic_wage = payslip.line_ids.filtered(lambda line: line.code == "BASIC_WAGE")
+        employee_deduction = payslip.line_ids.filtered(
+            lambda line: line.code == "EMPLOYEE_DEDUCTION"
+        )
+        employer_cost = payslip.line_ids.filtered(
+            lambda line: line.code == "EMPLOYER_COST"
+        )
+        net_pay = payslip.line_ids.filtered(lambda line: line.code == "NET_PAY")
         self.assertEqual(basic_wage.name, "Company Basic Wage")
         self.assertEqual(basic_wage.total, 8_000_000)
+        self.assertEqual(employee_deduction.total, 0)
+        self.assertEqual(employer_cost.total, 0)
+        self.assertEqual(net_pay.total, 8_000_000)
+        self.assertEqual(payslip.state, "done")
+
+    def test_company_deductions_and_employer_costs_are_separate_from_net_pay(self):
+        company = self.env.company
+        employee = self.env["hr.employee"].with_company(company).create(
+            {
+                "name": "Monthly Deduction Employee",
+                "company_id": company.id,
+            }
+        )
+        version = employee.version_id
+        version.write(
+            {
+                "contract_date_start": "2026-01-01",
+                "wage": 8_000_000,
+                "payroll_schedule_pay": "monthly",
+                "l10n_id_fixed_allowance_ids": [
+                    Command.create(
+                        {
+                            "name": "Housing",
+                            "amount_type": "percentage",
+                            "percentage": 10,
+                        }
+                    ),
+                    Command.create(
+                        {
+                            "name": "Transport",
+                            "amount_type": "fixed",
+                            "amount": 200_000,
+                        }
+                    ),
+                ],
+            }
+        )
+
+        with Form(
+            self.env["l10n.id.payroll.monthly.structure.setup"],
+            view="l10n_id_payroll.l10n_id_payroll_monthly_structure_setup_view_form",
+        ) as setup_form:
+            setup_form.company_id = company
+        structure = self.env["payroll.structure"].browse(
+            setup_form.record.action_create_structure()["res_id"]
+        )
+        rules_by_code = {rule.code: rule for rule in structure.rule_ids}
+
+        self.assertEqual(
+            set(rules_by_code),
+            {
+                "BASIC_WAGE",
+                "FIXED_ALLOWANCES",
+                "EMPLOYEE_DEDUCTION",
+                "EMPLOYER_COST",
+                "NET_PAY",
+            },
+        )
+        self.assertEqual(
+            rules_by_code["EMPLOYEE_DEDUCTION"].input_ids.mapped("code"),
+            ["EMPLOYEE_DEDUCTION"],
+        )
+        self.assertEqual(
+            rules_by_code["EMPLOYER_COST"].input_ids.mapped("code"),
+            ["EMPLOYER_COST"],
+        )
+
+        payslip = self.env["payroll.payslip"].with_company(company).create(
+            {
+                "employee_id": employee.id,
+                "contract_id": version.id,
+                "struct_id": structure.id,
+                "company_id": company.id,
+                "date_from": "2026-01-01",
+                "date_to": "2026-01-31",
+                "input_line_ids": [
+                    Command.create(
+                        {
+                            "name": "Company employee deduction",
+                            "code": "EMPLOYEE_DEDUCTION",
+                            "amount": 200_000,
+                            "contract_id": version.id,
+                        }
+                    ),
+                    Command.create(
+                        {
+                            "name": "Company employer cost",
+                            "code": "EMPLOYER_COST",
+                            "amount": 300_000,
+                            "contract_id": version.id,
+                        }
+                    ),
+                ],
+            }
+        )
+        payslip.action_payslip_done()
+
+        allowance_lines = payslip.line_ids.filtered(
+            lambda line: line.appears_on_payslip
+            and line.salary_rule_id.l10n_id_fixed_allowance_results
+        )
+        lines_by_code = {
+            line.code: line
+            for line in payslip.line_ids
+            if line.appears_on_payslip
+            and not line.salary_rule_id.l10n_id_fixed_allowance_results
+        }
+        self.assertEqual(lines_by_code["BASIC_WAGE"].total, 8_000_000)
+        self.assertEqual(sum(allowance_lines.mapped("total")), 1_000_000)
+        self.assertEqual(lines_by_code["EMPLOYEE_DEDUCTION"].total, 200_000)
+        self.assertEqual(lines_by_code["EMPLOYER_COST"].total, 300_000)
+        self.assertEqual(lines_by_code["NET_PAY"].total, 8_800_000)
         self.assertEqual(payslip.state, "done")
 
     def test_company_structure_and_payroll_results_are_isolated(self):
@@ -179,19 +310,30 @@ class TestMonthlySalaryStructure(BaseCommon):
         other_allowance_rule = other_structure.rule_ids.filtered(
             lambda salary_rule: salary_rule.code == "FIXED_ALLOWANCES"
         )
+        own_deduction_rule = own_structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "EMPLOYEE_DEDUCTION"
+        )
+        other_deduction_rule = other_structure.rule_ids.filtered(
+            lambda salary_rule: salary_rule.code == "EMPLOYEE_DEDUCTION"
+        )
 
         self.assertNotEqual(own_rule.id, other_rule.id)
         self.assertNotEqual(own_allowance_rule.id, other_allowance_rule.id)
+        self.assertNotEqual(own_deduction_rule.id, other_deduction_rule.id)
         self.assertEqual(own_rule.company_id.id, company.id)
         self.assertEqual(other_rule.company_id.id, other_company.id)
         self.assertEqual(own_allowance_rule.company_id.id, company.id)
         self.assertEqual(other_allowance_rule.company_id.id, other_company.id)
+        self.assertEqual(own_deduction_rule.company_id.id, company.id)
+        self.assertEqual(other_deduction_rule.company_id.id, other_company.id)
         self.assertTrue(own_allowance_rule.l10n_id_fixed_allowance_results)
         self.assertTrue(other_allowance_rule.l10n_id_fixed_allowance_results)
         own_rule.name = "Company Basic Wage"
         self.assertEqual(other_rule.name, "Basic Wage")
         own_allowance_rule.name = "Company Allowance Rules"
         self.assertEqual(other_allowance_rule.name, "Fixed Allowance Entitlements")
+        own_deduction_rule.name = "Own Employee Deduction"
+        self.assertEqual(other_deduction_rule.name, "Employee Deduction")
 
         Employee = self.env["hr.employee"].sudo()
         own_employee = Employee.with_company(company).create(
@@ -296,13 +438,28 @@ class TestMonthlySalaryStructure(BaseCommon):
         ).with_context(allowed_company_ids=[company.id])
         self.assertEqual(
             restricted_rules.search(
-                [("id", "in", [own_rule.id, other_rule.id])]
+                [
+                    (
+                        "id",
+                        "in",
+                        [
+                            own_rule.id,
+                            other_rule.id,
+                            own_deduction_rule.id,
+                            other_deduction_rule.id,
+                        ],
+                    )
+                ]
             ).ids,
-            [own_rule.id],
+            [own_rule.id, own_deduction_rule.id],
         )
         with self.assertRaises(AccessError), self.cr.savepoint():
             restricted_rules.browse(other_rule.id).write(
                 {"name": "Unauthorized Rule Edit"}
+            )
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            restricted_rules.browse(other_deduction_rule.id).write(
+                {"name": "Unauthorized Deduction Edit"}
             )
         with self.assertRaises(AccessError), self.cr.savepoint():
             self.env["l10n.id.payroll.monthly.structure.setup"].with_user(

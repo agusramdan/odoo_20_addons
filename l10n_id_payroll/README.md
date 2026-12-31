@@ -154,6 +154,67 @@ and receipt, then choose **Record Manual Payment**. This stores the operator's
 evidence and adds an actor-and-time history entry. It does not submit a payment,
 create an accounting entry, or connect to BPJS or a bank.
 
+## THR Keagamaan
+
+`l10n_id_payroll` includes THR Keagamaan occurrence, eligibility, wage review,
+employer policy, calculation, payslip, correction, and payment-status workflows.
+Create a company-owned holiday occurrence, then review one worker assignment
+for each occurrence. Repeated named holidays stay separate. The assignment is
+event-specific, so the addon does not store a permanent religion field on the
+employee.
+
+Review the worker's service history and wage basis before calculation. Monthly
+basic wage, mapped fixed allowances, complete daily-paid history, unit-result
+history, hourly-rate monthly equivalents, and documented HR exceptions follow
+their existing THR validation rules. A company policy can raise the statutory
+minimum. Missing or ambiguous reviewed inputs stop confirmation.
+
+Add the **THR Keagamaan** salary rule to a dedicated THR salary structure and
+confirm one payslip per worker and holiday occurrence through the normal Payroll
+flow. The generic monthly salary template remains separate. Confirmation saves
+the eligibility, reviewed wage and policy sources, formula, and result in a
+calculation snapshot. Later source edits do not rewrite confirmed amounts.
+Record the actual date of full payment on the confirmed payslip. Cancellation,
+refund, and replacement keep their correction trail.
+
+For cross-company THR reporting, a Statutory Reporting Manager reviews the
+legal employer, company or branch mappings, and the THR program scope. An
+assigned Statutory Reporting User can then open **Payroll > Cross-company THR
+Keagamaan Report**. The report includes finalized snapshots from verified,
+mapped companies and keeps each source occurrence and payslip separate. It
+does not grant ordinary access to source-company payroll records.
+
+THR is calculated separately from PPh 21. The optional PPh 21 bridge remains a
+separate integration and does not change the THR calculation.
+## BPJS Ketenagakerjaan
+
+Use **BPJS Ketenagakerjaan** setup to maintain effective-dated JHT, JKK, JKM,
+JP, and JKP participation, employer size, JKK risk class, and statutory
+parameters. HR reviews each employee's monthly basic wage and full fixed
+allowances for the contribution month. JKP evidence is maintained independently
+in this employee section, including actual JKP registration date and same-
+employer JKN PPU enrollment; it does not depend on BPJS Kesehatan.
+
+Add the BPJS Ketenagakerjaan salary rules to a company payroll structure and
+compute the payslip through Odoo Payroll. The result keeps employee JHT/JP
+deductions separate from employer JHT/JKK/JKM/JP costs, records JKP eligibility
+without a separate payable, and retains the reviewed inputs in its snapshot.
+Use employee and company month reviews when wage, workplace, or parameter
+inputs change within a contribution month. Enter signed corrections on a later
+regular payslip and use the normal refund workflow for reversals.
+
+Open **Payroll > BPJS Ketenagakerjaan Operations** for manual employer or
+participant changes, evidence, deadlines, portal references, and immutable
+operation history. Odoo records the work; it does not submit changes to BPJS.
+
+Open **Payroll > BPJS Ketenagakerjaan Bill Reconciliation** to compare a
+verified agency bill with finalized company payroll results and record manual
+payment evidence. The report keeps contribution, adjustment, and reversal
+amounts separately inspectable. A **Statutory Reporting Manager** can review
+company and branch mappings for a shared BPJS reporting unit; an assigned
+**Statutory Reporting User** can run the cross-company report for that verified
+scope. These assignments do not grant access to source payslips.
+
 ## PPh 21
 
 `l10n_id_payroll` provides PPh 21 employer and employee profiles, statutory

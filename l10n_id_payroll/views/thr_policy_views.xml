@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="thr_employer_policy_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.thr.employer.policy.list</field>
+        <field name="model">l10n.id.payroll.thr.employer.policy</field>
+        <field name="arch" type="xml">
+            <list decoration-success="state == 'reviewed'">
+                <field name="name" />
+                <field name="company_id" groups="base.group_multi_company" />
+                <field name="contract_id" />
+                <field name="source_type" />
+                <field name="effective_from" />
+                <field name="effective_to" />
+                <field name="monthly_thr_amount" />
+                <field name="version" />
+                <field name="state" widget="badge" />
+            </list>
+        </field>
+    </record>
+    <record id="thr_employer_policy_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.thr.employer.policy.form</field>
+        <field name="model">l10n.id.payroll.thr.employer.policy</field>
+        <field name="arch" type="xml">
+            <form string="THR Employer Policy">
+                <header>
+                    <button
+                        name="action_review"
+                        type="object"
+                        string="Review Policy"
+                        class="oe_highlight"
+                        invisible="state != 'draft'"
+                    />
+                    <field name="state" widget="statusbar" statusbar_visible="draft,reviewed" />
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name" readonly="state == 'reviewed'" />
+                        <field name="company_id" groups="base.group_multi_company" readonly="state == 'reviewed'" />
+                        <field
+                            name="contract_id"
+                            domain="[('company_id', '=', company_id)]"
+                            readonly="state == 'reviewed'"
+                        />
+                        <field name="source_type" readonly="state == 'reviewed'" />
+                        <field name="source_reference" invisible="source_type == 'statutory_only'" readonly="state == 'reviewed'" />
+                        <field name="version" readonly="state == 'reviewed'" />
+                        <field name="effective_from" readonly="state == 'reviewed'" />
+                        <field name="effective_to" readonly="state == 'reviewed'" />
+                        <field name="monthly_thr_amount" readonly="state == 'reviewed'" />
+                        <field name="reviewed_by_id" invisible="not reviewed_by_id" />
+                        <field name="reviewed_at" invisible="not reviewed_at" />
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="thr_employer_policy_action" model="ir.actions.act_window">
+        <field name="name">THR Employer Policies</field>
+        <field name="res_model">l10n.id.payroll.thr.employer.policy</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem
+        id="thr_employer_policy_menu"
+        name="THR Employer Policies"
+        parent="payroll.payroll_menu_root"
+        action="thr_employer_policy_action"
+        sequence="70"
+        groups="payroll.group_payroll_user,hr.group_hr_manager"
+    />
+</odoo>
