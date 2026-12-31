@@ -176,3 +176,8 @@ The calendar month for which JHT, JKK, JKM, JP, and JKP eligibility are processe
 
 **BPJS Ketenagakerjaan reporting month**:
 The calendar month in which a confirmed BPJS Ketenagakerjaan payroll transaction is included in the reconciliation report. It can differ from the original contribution month for an adjustment or reversal.
+
+**Unit/result wage basis**:
+The agreed rate for one named output unit or result on an effective contract
+version. Payroll records supported output on the payslip's UNIT_RESULT worked
+days line; basic wage is the agreed rate multiplied by that output quantity.

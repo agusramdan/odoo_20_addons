@@ -10,7 +10,7 @@ _DAILY_BASIC_WAGE_COMPUTATION = (
     "    result = contract.wage\n"
     "    result_rate = PRORATION"
 )
-_BASIC_WAGE_COMPUTATION = (
+_HOURLY_BASIC_WAGE_COMPUTATION = (
     "if contract.l10n_id_wage_basis == 'daily':\n"
     "    result = contract.l10n_id_daily_wage\n"
     "    result_qty = worked_days.WORK100 and "
@@ -23,10 +23,29 @@ _BASIC_WAGE_COMPUTATION = (
     "    result = contract.wage\n"
     "    result_rate = PRORATION"
 )
+
+_BASIC_WAGE_COMPUTATION = (
+    "if contract.l10n_id_wage_basis == 'daily':\n"
+    "    result = contract.l10n_id_daily_wage\n"
+    "    result_qty = worked_days.WORK100 and "
+    "worked_days.WORK100.number_of_days or 0\n"
+    "elif contract.l10n_id_wage_basis == 'hourly':\n"
+    "    result = contract.l10n_id_hourly_wage\n"
+    "    result_qty = worked_days.WORK100 and "
+    "worked_days.WORK100.number_of_hours or 0\n"
+    "elif contract.l10n_id_wage_basis == 'unit_result':\n"
+    "    result = contract.l10n_id_unit_result_wage\n"
+    "    result_qty = worked_days.UNIT_RESULT and "
+    "worked_days.UNIT_RESULT.number_of_days or 0\n"
+    "else:\n"
+    "    result = contract.wage\n"
+    "    result_rate = PRORATION"
+)
 _PREVIOUS_BASIC_WAGE_COMPUTATIONS = {
     "result = contract.wage",
     "result = contract.wage\nresult_rate = PRORATION",
     _DAILY_BASIC_WAGE_COMPUTATION,
+    _HOURLY_BASIC_WAGE_COMPUTATION,
 }
 
 

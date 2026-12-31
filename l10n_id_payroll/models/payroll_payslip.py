@@ -722,11 +722,33 @@ class HrPayslip(models.Model):
                     )
                 )
 
+    def _l10n_id_validate_unit_result_supported_output(self):
+        for payslip in self.filtered(
+            lambda slip: slip.l10n_id_wage_basis == "unit_result"
+        ):
+            output_lines = payslip.worked_days_line_ids.filtered(
+                lambda line: line.code == "UNIT_RESULT"
+            )
+            supported_output = sum(output_lines.mapped("number_of_days"))
+            if (
+                len(output_lines) != 1
+                or any(line.number_of_days < 0 for line in output_lines)
+                or supported_output <= 0
+            ):
+                raise UserError(
+                    self.env._(
+                        "Enter exactly one positive supported "
+                        "unit/result output on the UNIT_RESULT line before computing "
+                        "a unit/result payslip."
+                    )
+                )
+
     def compute_sheet(self):
         for payslip in self:
             if payslip.state == "done":
                 continue
             payslip._l10n_id_validate_hourly_supported_hours()
+            payslip._l10n_id_validate_unit_result_supported_output()
             rules = payslip._get_salary_rules().filtered("l10n_id_bpjs_kes_result_kind")
             if rules:
                 values = payslip._l10n_id_bpjs_kes_reviewed_contribution_values()

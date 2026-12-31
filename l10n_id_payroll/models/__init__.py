@@ -117,3 +117,4 @@ from . import pph21_bpjs_ket_payroll_payslip
 from . import pph21_thr_calculation_snapshot
 from . import pph21_thr_calculation_snapshot_line
 from . import pph21_thr_payroll_payslip
+from . import pph21_bukan_pegawai_payment

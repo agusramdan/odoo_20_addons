@@ -14,4 +14,4 @@
 - [ ] Unsupported payment types or incomplete evidence block calculation with a clear reason.
 - [ ] The confirmed result retains the payment classification and source inputs for audit.
 
-**Legal basis:** [PMK 168/2023](https://jdih.kemenkeu.go.id/api/download/e60a82e0-b218-40f5-9d18-b924aa1e11ce/2023pmkeuangan168.pdf), Pasal 5(1)(b) and (g), Pasal 12(6), Pasal 16(4), and Lampiran II.B.I and II.B.VI.
+**Legal basis:** [PMK 168/2023](https://jdih.kemenkeu.go.id/api/download/e60a82e0-b218-40f5-9d18-b924aa1e11ce/2023pmkeuangan168.pdf), Pasal 5(1)(b) and (g), Pasal 12(7), Pasal 15(1)-(3), Pasal 16(5), and Lampiran II.B.I and II.B.VI. Regular pension income follows the pensioner method and final-period true-up; partial withdrawals by a current employee use the gross-benefit basis and separate Article 17 method.
