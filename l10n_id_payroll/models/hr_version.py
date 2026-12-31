@@ -1,8 +1,30 @@
 from odoo import api, fields, models
+from odoo.exceptions import ValidationError
 
 
 class HrVersion(models.Model):
     _inherit = "hr.version"
+
+    l10n_id_wage_basis = fields.Selection(
+        selection=[("monthly", "Monthly"), ("daily", "Daily")],
+        string="Payroll Wage Basis",
+        default="monthly",
+        required=True,
+        groups="hr.group_hr_manager",
+        tracking=True,
+        help="Choose how the agreed wage is paid for this contract period. "
+        "The Wage field remains the full monthly basic wage.",
+        copy=True,
+    )
+    l10n_id_daily_wage = fields.Monetary(
+        string="Daily Wage",
+        currency_field="currency_id",
+        groups="hr.group_hr_manager",
+        tracking=True,
+        help="Agreed amount payable for each paid workday when the daily basis "
+        "is selected.",
+        copy=True,
+    )
 
     l10n_id_fixed_allowance_ids = fields.One2many(
         "l10n.id.payroll.fixed.allowance",
@@ -18,6 +40,22 @@ class HrVersion(models.Model):
         compute="_compute_l10n_id_fixed_allowance_total",
         groups="hr.group_hr_manager",
     )
+
+    @api.constrains("l10n_id_wage_basis", "l10n_id_daily_wage")
+    def _check_l10n_id_daily_wage(self):
+        for version in self:
+            if (
+                version.l10n_id_wage_basis == "daily"
+                and version.currency_id.compare_amounts(
+                    version.l10n_id_daily_wage,
+                    0,
+                ) <= 0
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "A positive daily wage is required for the daily wage basis."
+                    )
+                )
 
     @api.depends(
         "wage",
