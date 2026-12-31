@@ -25,38 +25,44 @@ class L10nIdPayrollMonthlyStructureSetup(models.TransientModel):
             )
 
         company = self.company_id
-        category = (
-            self.env["payroll.salary.rule.category"]
-            .with_company(company)
-            .create(
+        structure_model = self.env["payroll.structure"].with_company(company)
+        structure = structure_model.search(
+            [("company_id", "=", company.id), ("code", "=", "ID_MONTHLY")],
+            limit=1,
+        )
+        if not structure:
+            category = (
+                self.env["payroll.salary.rule.category"]
+                .with_company(company)
+                .create(
+                    {
+                        "name": "Basic Wage",
+                        "code": "BASIC_WAGE",
+                        "company_id": company.id,
+                    }
+                )
+            )
+            rule = self.env["payroll.salary.rule"].with_company(company).create(
                 {
                     "name": "Basic Wage",
                     "code": "BASIC_WAGE",
+                    "sequence": 10,
+                    "category_id": category.id,
                     "company_id": company.id,
+                    "condition_select": "none",
+                    "amount_select": "code",
+                    "amount_python_compute": "result = contract.wage",
                 }
             )
-        )
-        rule = self.env["payroll.salary.rule"].with_company(company).create(
-            {
-                "name": "Basic Wage",
-                "code": "BASIC_WAGE",
-                "sequence": 10,
-                "category_id": category.id,
-                "company_id": company.id,
-                "condition_select": "none",
-                "amount_select": "code",
-                "amount_python_compute": "result = contract.wage",
-            }
-        )
-        structure = self.env["payroll.structure"].with_company(company).create(
-            {
-                "name": "Indonesian Monthly Salary Structure",
-                "code": "ID_MONTHLY",
-                "company_id": company.id,
-                "parent_id": False,
-                "rule_ids": [Command.link(rule.id)],
-            }
-        )
+            structure = structure_model.create(
+                {
+                    "name": "Indonesian Monthly Salary Structure",
+                    "code": "ID_MONTHLY",
+                    "company_id": company.id,
+                    "parent_id": False,
+                    "rule_ids": [Command.link(rule.id)],
+                }
+            )
         return {
             "type": "ir.actions.act_window",
             "name": self.env._("Monthly Salary Structure"),

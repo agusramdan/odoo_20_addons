@@ -14,6 +14,55 @@ class TestMonthlySalaryStructure(BaseCommon):
         "payroll.group_payroll_manager",
     )
 
+    def test_setup_action_reuses_company_structure_without_overwriting_edits(self):
+        company = self.env.company
+        Setup = self.env["l10n.id.payroll.monthly.structure.setup"]
+        Structure = self.env["payroll.structure"].with_company(company)
+        Rule = self.env["payroll.salary.rule"].with_company(company)
+        Category = self.env["payroll.salary.rule.category"].with_company(company)
+        structure_domain = [
+            ("company_id", "=", company.id),
+            ("code", "=", "ID_MONTHLY"),
+        ]
+        rule_domain = [
+            ("company_id", "=", company.id),
+            ("code", "=", "BASIC_WAGE"),
+        ]
+        category_domain = [
+            ("company_id", "=", company.id),
+            ("code", "=", "BASIC_WAGE"),
+        ]
+        structure_count = Structure.search_count(structure_domain)
+        rule_count = Rule.search_count(rule_domain)
+        category_count = Category.search_count(category_domain)
+
+        with Form(
+            Setup,
+            view="l10n_id_payroll.l10n_id_payroll_monthly_structure_setup_view_form",
+        ) as setup_form:
+            setup_form.company_id = company
+        setup = setup_form.record
+        first_action = setup.action_create_structure()
+        structure = Structure.browse(first_action["res_id"])
+        rule = structure.rule_ids
+        category = rule.category_id
+
+        structure.name = "Company Monthly Pay Structure"
+        rule.name = "Company Basic Salary"
+        rule.amount_python_compute = "result = contract.wage * 1.1"
+        category.name = "Company Wage Category"
+
+        second_action = setup.action_create_structure()
+
+        self.assertEqual(second_action["res_id"], structure.id)
+        self.assertEqual(Structure.search_count(structure_domain), structure_count + 1)
+        self.assertEqual(Rule.search_count(rule_domain), rule_count + 1)
+        self.assertEqual(Category.search_count(category_domain), category_count + 1)
+        self.assertEqual(structure.name, "Company Monthly Pay Structure")
+        self.assertEqual(rule.name, "Company Basic Salary")
+        self.assertEqual(rule.amount_python_compute, "result = contract.wage * 1.1")
+        self.assertEqual(category.name, "Company Wage Category")
+
     def test_company_creates_and_assigns_monthly_basic_wage_structure(self):
         company = self.env.company
         employee = self.env["hr.employee"].with_company(company).create(
