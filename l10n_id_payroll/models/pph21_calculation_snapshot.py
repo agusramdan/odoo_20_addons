@@ -50,6 +50,18 @@ class L10nIdPayrollPph21CalculationSnapshot(models.Model):
             ("job_completion", "By Job Completion"),
         ],
     )
+    payment_pattern = fields.Selection(
+        [
+            ("monthly", "Monthly"),
+            ("daily", "Daily"),
+            ("weekly", "Weekly"),
+            ("unit", "By Unit"),
+            ("job_completion", "By Job Completion"),
+            ("one_time", "One-Time Payment"),
+            ("irregular", "Irregular"),
+        ],
+        groups="l10n_id_payroll.group_pph21_user",
+    )
     recipient_category = fields.Selection(
         [
             ("permanent_employee", "Permanent Employee"),
@@ -78,6 +90,9 @@ class L10nIdPayrollPph21CalculationSnapshot(models.Model):
         groups="l10n_id_payroll.group_pph21_user"
     )
     payment_method_source = fields.Char(
+        groups="l10n_id_payroll.group_pph21_user"
+    )
+    payment_pattern_source = fields.Char(
         groups="l10n_id_payroll.group_pph21_user"
     )
     ptkp_code = fields.Char(required=True)
@@ -202,9 +217,27 @@ class L10nIdPayrollPph21CalculationSnapshot(models.Model):
         ):
             raise UserError(
                 self.env._(
-                    "A new PPh 21 snapshot must include the recipient classification, residency, and payment method."
+                    "A new PPh 21 snapshot must include the recipient classification, "
+                    "residency, and payment method."
                 )
             )
+        for values in vals_list:
+            if values.get("recipient_category") == "commissioner_supervisor" and (
+                values.get("payment_method") != "monthly"
+                or values.get("calculation_method") != "monthly_ter"
+                or values.get("payment_pattern") != "irregular"
+                or not (values.get("residency_source") or "").strip()
+                or not (values.get("recipient_category_source") or "").strip()
+                or not (values.get("payment_pattern_source") or "").strip()
+                or not (values.get("payment_method_source") or "").strip()
+            ):
+                raise UserError(
+                    self.env._(
+                        "A commissioner snapshot requires reviewed residency, "
+                        "category, irregular payment evidence, and monthly TER "
+                        "evidence."
+                    )
+                )
         payslip_ids = {
             values.get("payslip_id") for values in vals_list if values.get("payslip_id")
         }
