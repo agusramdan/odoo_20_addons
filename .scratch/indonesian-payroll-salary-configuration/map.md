@@ -11,11 +11,7 @@
 
 ## Ticket frontier
 
-- [11: Keep PPh 21 bridges with BPJS and THR](./issues/11-consolidate-cross-program-bridges.md) — can start immediately.
-
-## Later tickets
-
-- [13: Verify the upgrade path and two-addon release](./issues/13-verify-upgrade-and-two-addon-release.md) — blocked by 04, 05, 10, 11, and 12.
+- [13: Verify the upgrade path and two-addon release](./issues/13-verify-upgrade-and-two-addon-release.md) — awaiting a representative retained-data database and release/install scope before the legacy-addon gate can be verified.
 
 ## Planning history
 
@@ -34,6 +30,8 @@ The prior Wayfinder questions and answers are preserved in [planning/](./plannin
 - Ticket 09 consolidated PPh 21 workflows into `l10n_id_payroll`: [answer](./issues/09-consolidate-pph21.md#answer). Integration is at `b7b3477`; the supplied suite reports 228 core tests and 6 web tests without failures or errors, and the legacy PPh addon shim install passed. Preserved-database upgrade verification remains in ticket 13.
 - Ticket 10 consolidated the BPMP Coretax audit workflow into `l10n_id_payroll`: [answer](./issues/10-consolidate-coretax-workflow.md#answer). Integrated at `5368eae` (`147ace4` feature commit); production XML stays guarded pending independent verification of official DJP artifacts. The supplied Odoo 20/PostgreSQL 16 evidence reports 349 full-suite tests with 0 failures or errors, plus 12 BPMP-focused tests. Legacy-addon records remain in place pending the upgrade verification in ticket 13.
 - Ticket 12 kept Indonesian payroll accounting optional by moving the integrations to `l10n_id_payroll_account`: [answer](./issues/12-optional-payroll-accounting.md#answer). Integrated at `4c12f9b`; the Odoo 20/PostgreSQL 16 base-only check passed 4 tests and the accounting addon suite passed 14 addon plus 6 web tests, with 0 failures or errors. The legacy accounting addon remains available for ticket 13's migration gate.
+- Ticket 11 kept the BPJS Kesehatan, BPJS Ketenagakerjaan, and THR PPh 21 bridges in `l10n_id_payroll`: [issue](./issues/11-consolidate-cross-program-bridges.md). Integrated at `f77d3cd`; the focused bridge suite reported 3 tests with 0 failures/errors. The full regression reported 0 failures/errors, but its module counts (429 core plus 6 web) conflict with the final aggregate count (353 post-tests), so the count needs caution.
+- Ticket 13 local evidence: T12 verified clean core-only and accounting-addon installs; the full core regression and accounting suite reported no failures/errors. The current fresh-install retry stopped in Testcontainers provisioning (`NETWORK_SETUP_FAILED`) before Odoo started. The checkout still contains installable legacy addon directories and no migration scripts. A preserved-data upgrade and the release/install inventory remain unverified pending a representative database and authorized scope.
 
 ## Release gate
 
