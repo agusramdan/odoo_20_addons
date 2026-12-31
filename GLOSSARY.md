@@ -41,6 +41,9 @@ An immutable XML file generated for manual Coretax import from a recorded set of
 **Non-monthly employee payment**:
 A payment to a non-permanent employee made daily, weekly, by units, or by job completion. Its payroll record identifies the payment event and records gross pay and the applicable workdays needed for the daily calculation.
 
+**Hourly wage basis**:
+The contract's agreed basic wage per hour, paid against supported regular hours for the applicable payroll period.
+
 **BPJS Ketenagakerjaan**:
 Indonesia's administrator of employment-related social security programs.
 

@@ -24,7 +24,7 @@
                 <field
                     name="l10n_id_wage_basis"
                     readonly="1"
-                    invisible="l10n_id_wage_basis != 'daily'"
+                    invisible="l10n_id_wage_basis not in ['daily', 'hourly']"
                     groups="payroll.group_payroll_user"
                 />
                 <field

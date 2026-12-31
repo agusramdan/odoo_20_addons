@@ -6,14 +6,19 @@ class HrVersion(models.Model):
     _inherit = "hr.version"
 
     l10n_id_wage_basis = fields.Selection(
-        selection=[("monthly", "Monthly"), ("daily", "Daily")],
+        selection=[
+            ("monthly", "Monthly"),
+            ("daily", "Daily"),
+            ("hourly", "Hourly"),
+        ],
         string="Payroll Wage Basis",
         default="monthly",
         required=True,
         groups="hr.group_hr_manager",
         tracking=True,
         help="Choose how the agreed wage is paid for this contract period. "
-        "The Wage field remains the full monthly basic wage.",
+        "The Wage field remains the full monthly basic wage; the selected daily "
+        "or hourly rate is stored separately.",
         copy=True,
     )
     l10n_id_daily_wage = fields.Monetary(
@@ -23,6 +28,15 @@ class HrVersion(models.Model):
         tracking=True,
         help="Agreed amount payable for each paid workday when the daily basis "
         "is selected.",
+        copy=True,
+    )
+    l10n_id_hourly_wage = fields.Monetary(
+        string="Hourly Wage",
+        currency_field="currency_id",
+        groups="hr.group_hr_manager",
+        tracking=True,
+        help="Agreed amount payable for each supported regular work hour when "
+        "the hourly basis is selected.",
         copy=True,
     )
 
@@ -41,8 +55,12 @@ class HrVersion(models.Model):
         groups="hr.group_hr_manager",
     )
 
-    @api.constrains("l10n_id_wage_basis", "l10n_id_daily_wage")
-    def _check_l10n_id_daily_wage(self):
+    @api.constrains(
+        "l10n_id_wage_basis",
+        "l10n_id_daily_wage",
+        "l10n_id_hourly_wage",
+    )
+    def _check_l10n_id_wage_basis_amounts(self):
         for version in self:
             if (
                 version.l10n_id_wage_basis == "daily"
@@ -54,6 +72,20 @@ class HrVersion(models.Model):
                 raise ValidationError(
                     self.env._(
                         "A positive daily wage is required for the daily wage basis."
+                    )
+                )
+            if (
+                version.l10n_id_wage_basis == "hourly"
+                and version.currency_id.compare_amounts(
+                    version.l10n_id_hourly_wage,
+                    0,
+                )
+                <= 0
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "A positive hourly wage is required for the hourly wage "
+                        "basis."
                     )
                 )
 
