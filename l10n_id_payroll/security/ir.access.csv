@@ -79,3 +79,49 @@ access_statutory_employer_scope_manager,statutory reporting scope manager,l10n.i
 access_statutory_employer_scope_user,statutory reporting scope user,l10n.id.statutory.employer.scope,group_statutory_reporting_user,r,"[('verification_state', '=', 'verified'), ('assignment_ids', 'any', [('active', '=', True), ('user_id', '=', user.id)])]"
 access_statutory_employer_assignment_manager,statutory reporting assignment manager,l10n.id.statutory.employer.assignment,group_statutory_reporting_manager,crud,
 access_statutory_employer_assignment_user,statutory reporting assignment user,l10n.id.statutory.employer.assignment,group_statutory_reporting_user,r,"[('active', '=', True), ('user_id', '=', user.id), ('scope_id.verification_state', '=', 'verified')]"
+access_bpjs_ket_employer_size_payroll_user,BPJS employer size: payroll user,l10n.id.bpjs.ket.employer.size,payroll.group_payroll_user,r,
+access_bpjs_ket_employer_size_payroll_manager,BPJS employer size: payroll manager,l10n.id.bpjs.ket.employer.size,payroll.group_payroll_manager,crud,
+restriction_bpjs_ket_employer_size_company,BPJS employer size: allowed company,l10n.id.bpjs.ket.employer.size,,crud,"[('company_id', 'in', company_ids)]"
+access_bpjs_ket_risk_class_payroll_user,BPJS JKK risk class: payroll user,l10n.id.bpjs.ket.risk.class,payroll.group_payroll_user,r,
+access_bpjs_ket_risk_class_payroll_manager,BPJS JKK risk class: payroll manager,l10n.id.bpjs.ket.risk.class,payroll.group_payroll_manager,crud,
+restriction_bpjs_ket_risk_class_company,BPJS JKK risk class: allowed company,l10n.id.bpjs.ket.risk.class,,crud,"[('company_id', 'in', company_ids)]"
+access_bpjs_ket_parameter_payroll_user,BPJS parameters: payroll user,l10n.id.bpjs.ket.parameter,payroll.group_payroll_user,r,
+access_bpjs_ket_parameter_payroll_manager,BPJS parameters: payroll manager,l10n.id.bpjs.ket.parameter,payroll.group_payroll_manager,crud,
+access_bpjs_ket_parameter_audit_payroll_manager,BPJS parameter audit: payroll manager,l10n.id.bpjs.ket.parameter.audit,payroll.group_payroll_manager,r,
+access_bpjs_ket_participation_hr_user,BPJS program participation: HR user,l10n.id.bpjs.ket.participation,hr.group_hr_user,crud,
+access_bpjs_ket_participation_payroll_user,BPJS program participation: payroll user,l10n.id.bpjs.ket.participation,payroll.group_payroll_user,r,
+access_bpjs_ket_participation_payroll_manager,BPJS program participation: payroll manager,l10n.id.bpjs.ket.participation,payroll.group_payroll_manager,crud,
+restriction_bpjs_ket_participation_employee,BPJS program participation: allowed employee and company,l10n.id.bpjs.ket.participation,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read')]"
+access_bpjs_ket_jkn_enrollment_hr_user,BPJS JKN enrollment: HR user,l10n.id.bpjs.ket.jkn.enrollment,hr.group_hr_user,crud,
+access_bpjs_ket_jkn_enrollment_payroll_user,BPJS JKN enrollment: payroll user,l10n.id.bpjs.ket.jkn.enrollment,payroll.group_payroll_user,r,
+access_bpjs_ket_jkn_enrollment_payroll_manager,BPJS JKN enrollment: payroll manager,l10n.id.bpjs.ket.jkn.enrollment,payroll.group_payroll_manager,crud,
+restriction_bpjs_ket_jkn_enrollment_employee,BPJS JKN enrollment: allowed employee and company,l10n.id.bpjs.ket.jkn.enrollment,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read')]"
+access_bpjs_ket_employee_month_review_hr,BPJS employee month review: HR,l10n.id.bpjs.ket.employee.month.review,hr.group_hr_user,cr,
+access_bpjs_ket_employee_month_review_payroll,BPJS employee month review: payroll user,l10n.id.bpjs.ket.employee.month.review,payroll.group_payroll_user,r,
+restriction_bpjs_ket_employee_month_review_company,BPJS employee month review: allowed employee and company,l10n.id.bpjs.ket.employee.month.review,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read')]"
+access_bpjs_ket_company_month_review_payroll,BPJS company month review: payroll user,l10n.id.bpjs.ket.company.month.review,payroll.group_payroll_user,r,
+access_bpjs_ket_company_month_review_manager,BPJS company month review: payroll manager,l10n.id.bpjs.ket.company.month.review,payroll.group_payroll_manager,cr,
+restriction_bpjs_ket_company_month_review_company,BPJS company month review: allowed company,l10n.id.bpjs.ket.company.month.review,,crud,"[('company_id', 'in', company_ids)]"
+access_bpjs_ket_calculation_snapshot_payroll,BPJS calculation snapshot: payroll user,l10n.id.bpjs.ket.calculation.snapshot,payroll.group_payroll_user,r,
+restriction_bpjs_ket_calculation_snapshot_company,BPJS calculation snapshot: allowed employee and company,l10n.id.bpjs.ket.calculation.snapshot,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read')]"
+access_bpjs_ket_calculation_snapshot_line_payroll,BPJS calculation snapshot line: payroll user,l10n.id.bpjs.ket.calculation.snapshot.line,payroll.group_payroll_user,r,
+restriction_bpjs_ket_calculation_snapshot_line_company,BPJS calculation snapshot line: allowed employee and company,l10n.id.bpjs.ket.calculation.snapshot.line,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read')]"
+access_bpjs_ket_contribution_adjustment_payroll,BPJS contribution adjustment: payroll user,l10n.id.bpjs.ket.contribution.adjustment,payroll.group_payroll_user,crud,
+restriction_bpjs_ket_contribution_adjustment_scope,"BPJS contribution adjustment: allowed payslip, employee, and company",l10n.id.bpjs.ket.contribution.adjustment,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('payslip_id', 'access', 'read')]"
+access_bpjs_ket_reconciliation_wizard_payroll_user,BPJS reconciliation wizard: payroll user,l10n.id.bpjs.ket.reconciliation.wizard,payroll.group_payroll_user,crud,
+access_bpjs_ket_reconciliation_wizard_payroll_manager,BPJS reconciliation wizard: payroll manager,l10n.id.bpjs.ket.reconciliation.wizard,payroll.group_payroll_manager,crud,
+restriction_bpjs_ket_reconciliation_wizard_company,BPJS reconciliation wizard: allowed company,l10n.id.bpjs.ket.reconciliation.wizard,,crud,"[('company_id', 'in', company_ids)]"
+access_bpjs_ketenagakerjaan_operation_hr,BPJS Ketenagakerjaan operations,l10n.id.bpjs.ket.operation,hr.group_hr_user,cru,
+restriction_bpjs_ketenagakerjaan_operation_company,BPJS Ketenagakerjaan company,l10n.id.bpjs.ket.operation,,crud,"[('company_id', 'in', company_ids), '|', ('employee_id', '=', False), ('employee_id', 'access', 'read')]"
+access_bpjs_ketenagakerjaan_operation_history_hr,BPJS Ketenagakerjaan history,l10n.id.bpjs.ket.operation.history,hr.group_hr_user,r,
+restriction_bpjs_ketenagakerjaan_operation_history_operation,BPJS Ketenagakerjaan operation scope,l10n.id.bpjs.ket.operation.history,,crud,"[('company_id', 'in', company_ids), ('operation_id', 'access', 'read')]"
+access_bpjs_ketenagakerjaan_operation_admin,BPJS administrator operations,l10n.id.bpjs.ket.operation,group_bpjs_ket_admin,cru,
+access_bpjs_ketenagakerjaan_operation_history_admin,BPJS administrator history,l10n.id.bpjs.ket.operation.history,group_bpjs_ket_admin,r,
+access_bpjs_ket_bill_reconciliation_user,BPJS Ketenagakerjaan bill reconciliation,l10n.id.bpjs.ket.bill.reconciliation,group_bpjs_ket_bill_reconciliation_user,cru,
+restriction_bpjs_ket_bill_reconciliation_company,BPJS Ketenagakerjaan bill reconciliation company,l10n.id.bpjs.ket.bill.reconciliation,,crud,"[('company_id', 'in', company_ids)]"
+access_bpjs_ket_bill_reconciliation_line_user,BPJS Ketenagakerjaan reconciliation source,l10n.id.bpjs.ket.bill.reconciliation.line,group_bpjs_ket_bill_reconciliation_user,r,
+restriction_bpjs_ket_bill_reconciliation_line_company,BPJS Ketenagakerjaan reconciliation source company,l10n.id.bpjs.ket.bill.reconciliation.line,,crud,"[('company_id', 'in', company_ids)]"
+access_bpjs_ket_bill_reconciliation_history_user,BPJS Ketenagakerjaan reconciliation history,l10n.id.bpjs.ket.bill.reconciliation.history,group_bpjs_ket_bill_reconciliation_user,r,
+restriction_bpjs_ket_bill_reconciliation_history_company,BPJS Ketenagakerjaan reconciliation history company,l10n.id.bpjs.ket.bill.reconciliation.history,,crud,"[('company_id', 'in', company_ids)]"
+access_bpjs_ket_group_report,bpjs ket group report,l10n.id.bpjs.ket.group.report,l10n_id_payroll.group_statutory_reporting_user,crud,
+access_bpjs_ket_group_report_line,bpjs ket group report line,l10n.id.bpjs.ket.group.report.line,l10n_id_payroll.group_statutory_reporting_user,r,

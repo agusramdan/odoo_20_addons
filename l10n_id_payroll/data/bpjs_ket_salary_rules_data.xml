@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="salary_category_bpjs_ket_employee" model="payroll.salary.rule.category">
+        <field name="name">BPJS Ketenagakerjaan Employee Contribution</field>
+        <field name="code">BPJS_KET_EMPLOYEE</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="salary_category_bpjs_ket_employer" model="payroll.salary.rule.category">
+        <field name="name">BPJS Ketenagakerjaan Employer Contribution</field>
+        <field name="code">BPJS_KET_EMPLOYER</field>
+        <field name="company_id" eval="False"/>
+    </record>
+
+    <record id="salary_rule_jht_employee" model="payroll.salary.rule">
+        <field name="name">BPJS Ketenagakerjaan JHT Employee Contribution</field>
+        <field name="code">BPJS_KET_JHT_EMPLOYEE</field>
+        <field name="sequence">190</field>
+        <field name="category_id" ref="salary_category_bpjs_ket_employee"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_ket_participation_by_contract.get(contract.id, {}).get('jht', False)</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_ket_jht_employee_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_ket_result_kind">jht_employee</field>
+        <field name="note">Employee deduction. Add this category to the company's net-pay formula.</field>
+    </record>
+    <record id="salary_rule_jht_employer" model="payroll.salary.rule">
+        <field name="name">BPJS Ketenagakerjaan JHT Employer Contribution</field>
+        <field name="code">BPJS_KET_JHT_EMPLOYER</field>
+        <field name="sequence">191</field>
+        <field name="category_id" ref="salary_category_bpjs_ket_employer"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_ket_participation_by_contract.get(contract.id, {}).get('jht', False)</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_ket_jht_employer_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_ket_result_kind">jht_employer</field>
+        <field name="note">Employer cost. Keep this category outside the employee net-pay formula.</field>
+    </record>
+    <record id="salary_rule_jkk_employer" model="payroll.salary.rule">
+        <field name="name">BPJS Ketenagakerjaan JKK Employer Contribution</field>
+        <field name="code">BPJS_KET_JKK_EMPLOYER</field>
+        <field name="sequence">192</field>
+        <field name="category_id" ref="salary_category_bpjs_ket_employer"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_ket_participation_by_contract.get(contract.id, {}).get('jkk', False)</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_ket_jkk_employer_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_ket_result_kind">jkk_employer</field>
+        <field name="note">Employer cost based on the company's effective JKK risk class.</field>
+    </record>
+    <record id="salary_rule_jkm_employer" model="payroll.salary.rule">
+        <field name="name">BPJS Ketenagakerjaan JKM Employer Contribution</field>
+        <field name="code">BPJS_KET_JKM_EMPLOYER</field>
+        <field name="sequence">193</field>
+        <field name="category_id" ref="salary_category_bpjs_ket_employer"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_ket_participation_by_contract.get(contract.id, {}).get('jkm', False)</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_ket_jkm_employer_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_ket_result_kind">jkm_employer</field>
+        <field name="note">Employer cost. Keep this category outside the employee net-pay formula.</field>
+    </record>
+    <record id="salary_rule_jp_employee" model="payroll.salary.rule">
+        <field name="name">BPJS Ketenagakerjaan JP Employee Contribution</field>
+        <field name="code">BPJS_KET_JP_EMPLOYEE</field>
+        <field name="sequence">194</field>
+        <field name="category_id" ref="salary_category_bpjs_ket_employee"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_ket_participation_by_contract.get(contract.id, {}).get('jp', False)</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_ket_jp_employee_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_ket_result_kind">jp_employee</field>
+        <field name="note">Employee deduction. Add this category to the company's net-pay formula.</field>
+    </record>
+    <record id="salary_rule_jp_employer" model="payroll.salary.rule">
+        <field name="name">BPJS Ketenagakerjaan JP Employer Contribution</field>
+        <field name="code">BPJS_KET_JP_EMPLOYER</field>
+        <field name="sequence">195</field>
+        <field name="category_id" ref="salary_category_bpjs_ket_employer"/>
+        <field name="company_id" eval="False"/>
+        <field name="condition_select">python</field>
+        <field name="condition_python">result = payroll.bpjs_ket_participation_by_contract.get(contract.id, {}).get('jp', False)</field>
+        <field name="amount_select">code</field>
+        <field name="amount_python_compute">result = payroll.bpjs_ket_jp_employer_by_contract.get(contract.id, 0)</field>
+        <field name="l10n_id_bpjs_ket_result_kind">jp_employer</field>
+        <field name="note">Employer cost. Keep this category outside the employee net-pay formula.</field>
+    </record>
+</odoo>
