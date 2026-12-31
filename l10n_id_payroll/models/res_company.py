@@ -8,5 +8,5 @@ class ResCompany(models.Model):
         "l10n.id.payroll.pph21.employer.mapping",
         "company_id",
         string="PPh 21 Employer Mappings",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )

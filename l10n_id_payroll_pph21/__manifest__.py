@@ -7,18 +7,5 @@
     "license": "LGPL-3",
     "maintainers": ["agusramdan"],
     "depends": ["l10n_id_payroll"],
-    "data": [
-        "security/pph21_security.xml",
-        "security/ir.access.csv",
-        "data/pph21_statutory_data.xml",
-        "data/pph21_salary_rule_data.xml",
-        "views/pph21_employer_views.xml",
-        "views/employee_tax_profile_views.xml",
-        "views/payroll_salary_rule_views.xml",
-        "views/payroll_payslip_line_views.xml",
-        "views/payroll_payslip_views.xml",
-        "views/payroll_payslip_weekly_views.xml",
-        "views/pph21_statutory_views.xml",
-    ],
     "installable": True,
 }

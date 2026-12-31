@@ -101,7 +101,7 @@ class L10nIdPayrollPph21Employer(models.Model):
                 )
             if employer.user_ids.filtered(
                 lambda user: (
-                    not user.has_group("l10n_id_payroll_pph21.group_pph21_user")
+                    not user.has_group("l10n_id_payroll.group_pph21_user")
                 )
             ):
                 raise ValidationError(

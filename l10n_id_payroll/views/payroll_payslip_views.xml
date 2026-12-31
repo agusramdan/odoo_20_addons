@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<odoo>
+<odoo noupdate="1">
     <record id="payroll_payslip_view_form_pph21" model="ir.ui.view">
         <field name="name">payroll.payslip.form.pph21</field>
         <field name="model">payroll.payslip</field>
@@ -9,7 +9,7 @@
                 <field
                     name="l10n_id_pph21_can_create_replacement"
                     invisible="1"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 />
                 <button
                     name="action_l10n_id_pph21_create_replacement"
@@ -17,42 +17,42 @@
                     string="Create PPh 21 Replacement"
                     class="btn-secondary"
                     invisible="not l10n_id_pph21_can_create_replacement"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 />
             </header>
             <field name="date_to" position="after">
                 <field
                     name="l10n_id_pph21_payment_date"
                     readonly="state != 'draft'"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 />
                 <field
                     name="l10n_id_pph21_payment_method"
                     readonly="state != 'draft'"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 />
                 <field
                     name="l10n_id_pph21_reversal_snapshot_id"
                     readonly="1"
                     invisible="not l10n_id_pph21_reversal_snapshot_id"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 />
                 <field
                     name="l10n_id_pph21_recalculation_of_snapshot_id"
                     readonly="1"
                     invisible="not l10n_id_pph21_recalculation_of_snapshot_id"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 />
                 <field
                     name="l10n_id_pph21_recalculation_reason"
                     readonly="state != 'draft'"
                     invisible="not l10n_id_pph21_recalculation_of_snapshot_id"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 />
                 <field
                     name="l10n_id_pph21_tax_period"
                     readonly="1"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 />
                 <field name="l10n_id_pph21_tax_year" invisible="1" />
             </field>
@@ -60,14 +60,14 @@
                 <field
                     name="l10n_id_pph21_taxable_gross"
                     readonly="1"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 />
             </field>
             <page name="computation" position="after">
                 <page
                     name="pph21_working_paper"
                     string="PPh 21 Working Paper"
-                    groups="payroll.group_payroll_user,l10n_id_payroll_pph21.group_pph21_user"
+                    groups="payroll.group_payroll_user,l10n_id_payroll.group_pph21_user"
                 >
                     <field name="l10n_id_pph21_snapshot_ids" readonly="1" nolabel="1">
                         <list create="0" edit="0" delete="0">
@@ -83,9 +83,9 @@
                             <field name="ptkp_amount" />
                             <field name="tax_subject_start_date" />
                             <field name="tax_subject_end_date" />
-                            <field name="tax_id_state" groups="l10n_id_payroll_pph21.group_pph21_user" />
-                            <field name="tax_id_type" groups="l10n_id_payroll_pph21.group_pph21_user" />
-                            <field name="tax_id_number" groups="l10n_id_payroll_pph21.group_pph21_user" />
+                            <field name="tax_id_state" groups="l10n_id_payroll.group_pph21_user" />
+                            <field name="tax_id_type" groups="l10n_id_payroll.group_pph21_user" />
+                            <field name="tax_id_number" groups="l10n_id_payroll.group_pph21_user" />
                             <field name="statutory_version_code" />
                             <field name="recalculation_of_snapshot_id" optional="hide" />
                             <field name="recalculation_reason" optional="hide" />
@@ -119,12 +119,12 @@
                                     <field name="employee_category" />
                                     <field name="ptkp_code" />
                                     <field name="ptkp_amount" />
-                                    <field name="tax_id_state" groups="l10n_id_payroll_pph21.group_pph21_user" />
-                                    <field name="tax_id_type" groups="l10n_id_payroll_pph21.group_pph21_user" />
-                                    <field name="tax_id_number" groups="l10n_id_payroll_pph21.group_pph21_user" />
+                                    <field name="tax_id_state" groups="l10n_id_payroll.group_pph21_user" />
+                                    <field name="tax_id_type" groups="l10n_id_payroll.group_pph21_user" />
+                                    <field name="tax_id_number" groups="l10n_id_payroll.group_pph21_user" />
                                 </group>
                                 <group string="Employer">
-                                    <field name="employer_id" groups="l10n_id_payroll_pph21.group_pph21_user" />
+                                    <field name="employer_id" groups="l10n_id_payroll.group_pph21_user" />
                                     <field name="employer_npwp" />
                                     <field name="paying_company_id" />
                                     <field name="nitku" />
@@ -139,7 +139,7 @@
                                     <field name="annual_net_income" />
                                     <field
                                         name="prior_employer_net_income_amount"
-                                        groups="l10n_id_payroll_pph21.group_pph21_user"
+                                        groups="l10n_id_payroll.group_pph21_user"
                                     />
                                     <field name="tax_subject_months" />
                                     <field name="annualization_factor" />
@@ -151,7 +151,7 @@
                                     <field name="prior_withholding_amount" />
                                     <field
                                         name="prior_employer_withholding_amount"
-                                        groups="l10n_id_payroll_pph21.group_pph21_user"
+                                        groups="l10n_id_payroll.group_pph21_user"
                                     />
                                     <field name="withholding_amount" />
                                     <field name="result_amount" />
@@ -159,12 +159,12 @@
                             </group>
                             <separator
                                 string="Prior-Employer Certificates"
-                                groups="l10n_id_payroll_pph21.group_pph21_user"
+                                groups="l10n_id_payroll.group_pph21_user"
                             />
                             <field
                                 name="prior_employer_certificate_ids"
                                 nolabel="1"
-                                groups="l10n_id_payroll_pph21.group_pph21_user"
+                                groups="l10n_id_payroll.group_pph21_user"
                             >
                                 <list create="0" edit="0" delete="0">
                                     <field name="certificate_type" />

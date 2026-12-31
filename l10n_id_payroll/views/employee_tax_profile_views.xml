@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<odoo>
+<odoo noupdate="1">
     <record id="hr_employee_view_form_pph21_tax_profiles" model="ir.ui.view">
         <field name="name">hr.employee.form.pph21.tax.profiles</field>
         <field name="model">hr.employee</field>
@@ -9,7 +9,7 @@
                 <group
                     name="pph21_employee_tax_profiles"
                     string="PPh 21 Annual Tax Profiles"
-                    groups="l10n_id_payroll_pph21.group_pph21_user"
+                    groups="l10n_id_payroll.group_pph21_user"
                 >
                     <field name="l10n_id_pph21_profile_ids" nolabel="1" colspan="2">
                         <list>

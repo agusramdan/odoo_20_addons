@@ -42,3 +42,12 @@ automatically convert the IDR amount to another company currency.
 For BPJS Kesehatan configuration, employee reviews, contributions, adjustments,
 reconciliation, and the optional accounting bridge, see the
 [BPJS Kesehatan payroll guide](../l10n_id_payroll_bpjs_kes/README.md).
+
+## PPh 21
+
+`l10n_id_payroll` also provides PPh 21 employer and employee profiles,
+statutory tables, salary-rule classification, supported payment-period
+withholding, tax snapshots, and final-period reconciliation. Use the
+[Indonesian PPh 21 payroll guide](../l10n_id_payroll_pph21/README.md) for
+configuration and review steps. BPJS and THR bridge addons retain their own
+identities pending their separate consolidation tickets.

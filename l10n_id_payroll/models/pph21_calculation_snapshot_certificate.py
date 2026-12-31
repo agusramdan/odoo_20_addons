@@ -14,37 +14,37 @@ class L10nIdPayrollPph21CalculationSnapshotCertificate(models.Model):
         required=True,
         ondelete="restrict",
         index=True,
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     source_certificate_id = fields.Many2one(
         "l10n.id.payroll.pph21.prior.employer.certificate",
         ondelete="set null",
         index=True,
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     certificate_type = fields.Selection(
         [("bpa1", "BPA1"), ("bpa2", "BPA2")],
         required=True,
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     certificate_number = fields.Char(
-        required=True, groups="l10n_id_payroll_pph21.group_pph21_user"
+        required=True, groups="l10n_id_payroll.group_pph21_user"
     )
     prior_employer_npwp = fields.Char(
-        required=True, index=True, groups="l10n_id_payroll_pph21.group_pph21_user"
+        required=True, index=True, groups="l10n_id_payroll.group_pph21_user"
     )
     tax_year = fields.Integer(
-        required=True, index=True, groups="l10n_id_payroll_pph21.group_pph21_user"
+        required=True, index=True, groups="l10n_id_payroll.group_pph21_user"
     )
     net_income_amount = fields.Monetary(
         required=True,
         currency_field="currency_id",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     pph21_withheld_amount = fields.Monetary(
         required=True,
         currency_field="currency_id",
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     combine_choice = fields.Selection(
         [
@@ -52,10 +52,10 @@ class L10nIdPayrollPph21CalculationSnapshotCertificate(models.Model):
             ("exclude", "Exclude from Final Reconciliation"),
         ],
         required=True,
-        groups="l10n_id_payroll_pph21.group_pph21_user",
+        groups="l10n_id_payroll.group_pph21_user",
     )
     special_facility_manual_review = fields.Boolean(
-        groups="l10n_id_payroll_pph21.group_pph21_user"
+        groups="l10n_id_payroll.group_pph21_user"
     )
     currency_id = fields.Many2one(related="snapshot_id.currency_id", readonly=True)
 
