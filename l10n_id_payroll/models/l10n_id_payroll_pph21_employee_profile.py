@@ -59,9 +59,19 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
             ("domestic_resident", "Domestic Resident Individual"),
             ("non_resident", "Non-Resident Individual"),
         ],
-        string="Taxpayer Scope",
-        required=True,
-        default="domestic_resident",
+        string="Tax Residency",
+        help="Tax residency must be recorded explicitly. It is never inferred from nationality.",
+
+    )
+    residency_source = fields.Char(
+        string="Tax Residency Evidence",
+        groups="l10n_id_payroll.group_pph21_user",
+        help="Document the reviewed tax residence evidence, such as a certificate or declaration.",
+    )
+    recipient_category_source = fields.Char(
+        string="Recipient Category Evidence",
+        groups="l10n_id_payroll.group_pph21_user",
+        help="Document the HR or legal record supporting the employee category.",
     )
     tax_id_state = fields.Selection(
         [
@@ -160,10 +170,14 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
                     and has_ptkp
                     and profile.ptkp_review_state == "reviewed"
                     and tax_id_is_reviewed
+                    and bool(profile.residency_scope)
                 )
                 else "needs_review"
             )
-            if profile.residency_scope != "domestic_resident":
+            if not profile.residency_scope:
+                profile.calculation_status = "needs_review"
+                profile.withholding_multiplier = 0.0
+            elif profile.residency_scope != "domestic_resident":
                 profile.calculation_status = "unsupported_residency"
                 profile.withholding_multiplier = 0.0
             elif profile.review_state != "reviewed":
@@ -366,6 +380,13 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
 
     def _check_calculation_ready(self):
         self.ensure_one()
+        if not self.residency_scope:
+            raise UserError(
+                self.env._(
+                    "Record the employee tax residency before calculating PPh 21. "
+                    "Tax residency is never inferred from nationality."
+                )
+            )
         if self.calculation_status == "needs_review":
             raise UserError(
                 self.env._(

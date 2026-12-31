@@ -29,6 +29,7 @@
         "data/bpjs_ket_adjustment_salary_rules_data.xml",
         "views/hr_employee_views.xml",
         "views/employee_tax_profile_views.xml",
+        "views/pph21_recipient_classification_views.xml",
         "views/pph21_employer_views.xml",
         "views/payroll_salary_rule_views.xml",
         "views/payroll_salary_rule_fixed_allowance_views.xml",
