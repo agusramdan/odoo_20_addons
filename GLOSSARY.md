@@ -21,7 +21,7 @@ A calendar month or part of a calendar month in which PPh 21 income is paid or b
 The calculation of PPh 21 from all taxable employment income in one **PPh 21 tax period** for an employee under one **PPh 21 employer profile**, less PPh 21 already withheld for that period.
 
 **THR PPh 21 bridge**:
-An optional addon integration that supplies a **THR payslip** result to PPh 21 for same-period withholding; it follows the worker's PPh method and does not replace THR calculation.
+A company-configurable in-addon integration that supplies a **THR payslip** result to PPh 21 for same-period withholding; it follows the worker's PPh method and does not replace THR calculation.
 
 **PPh 21 tax year**:
 The calendar year used for annual PPh 21 calculations and the employee's annual PTKP profile.

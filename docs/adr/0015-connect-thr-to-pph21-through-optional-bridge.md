@@ -4,16 +4,16 @@ Status: accepted
 
 ## Context
 
-THR is calculated on a separate payslip, while PPh 21 is calculated from income in a tax period. Calculating TER independently on a regular payslip and a separate THR payslip can split the monthly gross and duplicate withholding. THR must also remain usable by employers that do not install PPh 21.
+THR is calculated on a separate payslip, while PPh 21 is calculated from income in a tax period. Calculating TER independently on a regular payslip and a separate THR payslip can split the monthly gross and duplicate withholding. THR must also remain usable by employers that do not configure PPh 21.
 
 ## Decision
 
-The `l10n_id_payroll_thr` addon does not depend on PPh 21 and owns no tax calculation. When both addons are installed, an optional `l10n_id_payroll_pph21_thr` bridge supplies THR result metadata to PPh 21. For permanent employees and monthly-paid non-permanent employees with a reviewed classification, the bridge calculates applicable same-period withholding from cumulative taxable gross under the employee's PPh employer NPWP profile and tax period, then deducts PPh already withheld in that period. In ordinary, non-final monthly periods, confirmation order does not change total withholding. In a permanent employee's final period, a separate THR payslip uses monthly TER and the later regular final payslip includes the THR source and withholding in the existing annual/part-year history. Exactly one final snapshot stays active. A later THR source cannot silently alter an already-confirmed final snapshot; it is blocked until the final payslip is explicitly replaced/recalculated. The bridge does not apply monthly TER to non-monthly non-permanent employees. Because PMK 168/2023 does not specify a method for a separately paid THR in that category, that bridge path blocks until a tax-role-reviewed, legally supported method is documented. Former-employee cases remain outside PPh 21 v1.
+The THR and PPh 21 capabilities share `l10n_id_payroll`, but company setup can use THR without configuring PPh 21. THR owns no tax calculation. The in-addon bridge supplies stable THR result metadata to PPh 21 when the company's applicable tax workflow is configured. For permanent employees and monthly-paid non-permanent employees with a reviewed classification, the bridge calculates applicable same-period withholding from cumulative taxable gross under the employee's PPh employer NPWP profile and tax period, then deducts PPh already withheld in that period. In ordinary, non-final monthly periods, confirmation order does not change total withholding. In a permanent employee's final period, a separate THR payslip uses monthly TER and the later regular final payslip includes the THR source and withholding in the existing annual/part-year history. Exactly one final snapshot stays active. A later THR source cannot silently alter an already-confirmed final snapshot; it is blocked until the final payslip is explicitly replaced/recalculated. The bridge does not apply monthly TER to non-monthly non-permanent employees. Because PMK 168/2023 does not specify a method for a separately paid THR in that category, that bridge path blocks until a tax-role-reviewed, legally supported method is documented. Former-employee cases remain outside PPh 21 v1.
 
 ## Consequences
 
-- The base THR addon remains independently installable and usable without PPh 21.
-- The THR Community addon owns stable semantic source metadata and a calculation snapshot reference; the optional Community bridge maps them into PPh source lines. The bridge has no dependency on Odoo Enterprise modules, models, or fields. Editable salary-rule codes are not the integration contract.
+- THR remains a separately configurable business workflow and can be used without configuring PPh 21.
+- The THR capability owns stable semantic source metadata and a calculation snapshot reference; the in-addon bridge maps them into PPh source lines. The bridge has no dependency on Odoo Enterprise modules, models, or fields. Editable salary-rule codes are not the integration contract.
 - In ordinary, non-final monthly periods, regular and THR payslip order does not change total PPh withholding for supported monthly methods.
 - Final-period behavior is explicit: THR confirmed before the final payslip is included in the one final reconciliation; a later THR source is blocked until an explicit final replacement/recalculation.
 - THR is included in permanent employee final-period reconciliation without creating a second independent final snapshot.
@@ -22,9 +22,9 @@ The `l10n_id_payroll_thr` addon does not depend on PPh 21 and owns no tax calcul
 
 ## Alternatives considered
 
-- **Make PPh 21 a THR dependency.** This prevents use of the THR addon on its own and contradicts independent addon installation.
+- **Require PPh 21 setup for every THR workflow.** This prevents use of the THR workflow without tax setup and contradicts company-selectable configuration.
 - **Apply monthly TER to every THR payslip.** The PPh rules distinguish monthly from daily, weekly, unit, and job-completion payments; a universal monthly method would be incorrect for some non-permanent workers.
-- **Calculate the entire THR PPh amount in the THR addon.** This duplicates tax profiles, period aggregation, tax snapshots, and final reconciliation outside the PPh addon.
+- **Calculate the entire THR PPh amount in THR processing.** This duplicates tax profiles, period aggregation, tax snapshots, and final reconciliation outside PPh 21.
 
 ## References
 

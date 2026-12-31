@@ -13,7 +13,7 @@ class TestPph21PayrollWorkflow(BaseCommon):
         "base.group_system",
         "hr.group_hr_manager",
         "payroll.group_payroll_manager",
-        "l10n_id_payroll_pph21.group_pph21_user",
+        "l10n_id_payroll.group_pph21_user",
     )
 
     def test_monthly_payslip_confirms_tax_withholding_and_snapshot(self):
@@ -77,7 +77,7 @@ class TestPph21PayrollWorkflow(BaseCommon):
             }
         )
         withholding_rule = self.env.ref(
-            "l10n_id_payroll_pph21.salary_rule_pph21_withholding"
+            "l10n_id_payroll.salary_rule_pph21_withholding"
         )
         structure = self.env["payroll.structure"].create(
             {
@@ -106,7 +106,7 @@ class TestPph21PayrollWorkflow(BaseCommon):
         self.assertEqual(payslip.state, "done")
         self.assertEqual(profile.review_state, "reviewed")
         employer_model = self.env.ref(
-            "l10n_id_payroll_pph21.model_l10n_id_payroll_pph21_employer"
+            "l10n_id_payroll.model_l10n_id_payroll_pph21_employer"
         )
         self.assertEqual(employer_model.model, "l10n.id.payroll.pph21.employer")
         self.assertEqual(payslip.l10n_id_pph21_taxable_gross, 10_000_000)

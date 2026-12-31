@@ -10,7 +10,7 @@ Treating each Odoo company as a separate tax employer would restart the employee
 
 ## Decision
 
-The `l10n_id_payroll_pph21` addon owns a PPh 21 employer profile identified by one NPWP. The profile links the Odoo companies and NITKU branches that pay income for that employer. A PPh 21 payslip result retains its paying company, paying NITKU, employee, tax period, and tax year.
+The PPh 21 capability in `l10n_id_payroll` owns an employer profile identified by one NPWP. The profile links the Odoo companies and NITKU branches that pay income for that employer. A PPh 21 payslip result retains its paying company, paying NITKU, employee, tax period, and tax year.
 
 The employer NPWP is normalized before profile lookup, uniqueness checks, and employer comparisons. An accepted legacy 15-digit badan NPWP and its equivalent 16-digit form (a leading `0` followed by the legacy digits) represent one employer identity. The canonical 16-digit value is the identity key. A 15-digit NPWP issued before 1 July 2024 remains valid on its original records; normalization is for internal identity matching and does not require changing the source document. The entered or displayed form may be retained for audit and presentation, but it does not create a second employer profile. NITKU identifies the paying branch or location for a period and is not part of the employer identity key.
 
@@ -22,9 +22,9 @@ NPWP values supplied for prior-employer BPA1/BPA2 inputs use the same normalizat
 
 Once a confirmed PPh 21 calculation snapshot references an employer profile, that profile's canonical NPWP identity is immutable. A 15-to-16-digit representation change resolves to the same canonical identity. A correction that identifies a genuinely different employer requires a separate profile and an explicit correction or recalculation flow; it must not reassign finalized history by editing the referenced profile.
 
-A PPh-specific access group can aggregate tax history only for employer profiles and linked companies within its assigned scope. Existing company access continues to control ordinary payslip access. The employer profile and cross-company aggregation remain in the PPh 21 addon; the shared foundation does not acquire tax-specific behavior.
+A PPh-specific access group can aggregate tax history only for employer profiles and linked companies within its assigned scope. Existing company access continues to control ordinary payslip access. The employer profile and cross-company aggregation remain PPh 21-specific behavior within `l10n_id_payroll`; generic foundation models do not acquire tax-specific behavior.
 
-The PPh 21 addon depends on `l10n_id_payroll` and does not depend on BPJS addons. If an optional BPJS addon is installed, PPh 21 identifies its result lines through stable semantic result kinds and maps them to tax treatment.
+PPh 21 is part of `l10n_id_payroll` and has no dependency on BPJS or THR workflows being configured for a company. It identifies tax-relevant result lines through stable semantic result kinds and maps them to tax treatment.
 
 ## Consequences
 
@@ -41,7 +41,7 @@ The PPh 21 addon depends on `l10n_id_payroll` and does not depend on BPJS addons
 
 - **Use each `res.company` as the tax employer.** This cannot represent one legal employer across multiple Odoo companies and would split the employee's tax-year history by branch.
 - **Manually carry year-to-date values between companies.** This duplicates data and makes it difficult to preserve the source company, NITKU, and calculation history.
-- **Put the NPWP grouping model in `l10n_id_payroll`.** That would make the shared foundation own a PPh-specific identity and access model, contrary to the addon boundary in ADR 0010.
+- **Put NPWP grouping in generic foundation models.** This would make the shared foundation own PPh-specific identity and access behavior, contrary to ADR 0010.
 
 ## References
 

@@ -10,14 +10,14 @@ class TestPph21StatutoryTables(BaseCommon):
         "base.group_system",
         "hr.group_hr_manager",
         "payroll.group_payroll_manager",
-        "l10n_id_payroll_pph21.group_pph21_user",
+        "l10n_id_payroll.group_pph21_user",
     )
 
     def _new_pph_user(self, login):
         return new_test_user(
             self.env,
             login=login,
-            groups="base.group_user,l10n_id_payroll_pph21.group_pph21_user",
+            groups="base.group_user,l10n_id_payroll.group_pph21_user",
         )
 
     def test_selection_is_tax_year_specific_and_missing_year_is_blocked(self):
@@ -147,7 +147,7 @@ class TestPph21StatutoryTables(BaseCommon):
         self.env.invalidate_all()
         with Form(
             new_version.year_id.with_user(manager),
-            view="l10n_id_payroll_pph21.pph21_statutory_year_view_form",
+            view="l10n_id_payroll.pph21_statutory_year_view_form",
         ) as form:
             self.assertEqual(form.active_version_id, new_version)
 

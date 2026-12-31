@@ -2,12 +2,11 @@
     "name": "Indonesian Payroll",
     "author": "Agus Muhammad Ramdan",
     "website": "https://www.agusramdan.web.id",
-    "version": "20.0.3.0.0",
+    "version": "20.0.4.0.0",
     "category": "Payroll",
     "license": "LGPL-3",
     "maintainers": ["agusramdan"],
     "depends": ["hr", "payroll", "mail"],
-    "post_init_hook": "post_init_hook",
     "data": [
         "security/statutory_reporting_security.xml",
         "security/bpjs_kes_operation_security.xml",

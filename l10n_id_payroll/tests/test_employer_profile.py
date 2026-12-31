@@ -17,7 +17,7 @@ class TestPph21EmployerProfile(BaseCommon):
         "base.group_system",
         "hr.group_hr_manager",
         "payroll.group_payroll_manager",
-        "l10n_id_payroll_pph21.group_pph21_user",
+        "l10n_id_payroll.group_pph21_user",
     )
 
     def _create_employer(self, name, npwp, users=None, sudo=False):
@@ -271,7 +271,7 @@ class TestPph21EmployerProfile(BaseCommon):
             {"name": "PPh Unrelated Company"}
         )
         pph_groups = (
-            "base.group_user,payroll.group_payroll_user,l10n_id_payroll_pph21."
+            "base.group_user,payroll.group_payroll_user,l10n_id_payroll."
             "group_pph21_user"
         )
         assigned_user = new_test_user(

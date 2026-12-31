@@ -1,9 +1,0 @@
-id,name,model_id,group_id/id,operation,domain
-access_statutory_employer_manager,statutory employer manager,l10n.id.statutory.employer,group_statutory_reporting_manager,crud,
-access_statutory_employer_user,statutory employer user,l10n.id.statutory.employer,group_statutory_reporting_user,r,"[('verification_state', '=', 'verified'), ('scope_ids', 'any', [('verification_state', '=', 'verified'), ('assignment_ids', 'any', [('active', '=', True), ('user_id', '=', user.id)])])]"
-access_statutory_employer_company_manager,statutory company mapping manager,l10n.id.statutory.employer.company,group_statutory_reporting_manager,crud,
-access_statutory_employer_company_user,statutory company mapping user,l10n.id.statutory.employer.company,group_statutory_reporting_user,r,"[('verification_state', '=', 'verified'), ('reporting_scope_ids', 'any', [('verification_state', '=', 'verified'), ('assignment_ids', 'any', [('active', '=', True), ('user_id', '=', user.id)])])]"
-access_statutory_employer_scope_manager,statutory reporting scope manager,l10n.id.statutory.employer.scope,group_statutory_reporting_manager,crud,
-access_statutory_employer_scope_user,statutory reporting scope user,l10n.id.statutory.employer.scope,group_statutory_reporting_user,r,"[('verification_state', '=', 'verified'), ('assignment_ids', 'any', [('active', '=', True), ('user_id', '=', user.id)])]"
-access_statutory_employer_assignment_manager,statutory reporting assignment manager,l10n.id.statutory.employer.assignment,group_statutory_reporting_manager,crud,
-access_statutory_employer_assignment_user,statutory reporting assignment user,l10n.id.statutory.employer.assignment,group_statutory_reporting_user,r,"[('active', '=', True), ('user_id', '=', user.id), ('scope_id.verification_state', '=', 'verified')]"

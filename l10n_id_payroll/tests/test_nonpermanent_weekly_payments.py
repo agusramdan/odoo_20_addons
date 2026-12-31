@@ -14,7 +14,7 @@ class TestPph21NonpermanentWeeklyPayments(BaseCommon):
         "base.group_system",
         "hr.group_hr_manager",
         "payroll.group_payroll_manager",
-        "l10n_id_payroll_pph21.group_pph21_user",
+        "l10n_id_payroll.group_pph21_user",
     )
 
     def setUp(self):
@@ -108,7 +108,7 @@ class TestPph21NonpermanentWeeklyPayments(BaseCommon):
                 }
             )
         )
-        pph_rule = self.env.ref("l10n_id_payroll_pph21.salary_rule_pph21_withholding")
+        pph_rule = self.env.ref("l10n_id_payroll.salary_rule_pph21_withholding")
         net_category = (
             self.env["payroll.salary.rule.category"]
             .with_company(company)

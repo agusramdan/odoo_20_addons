@@ -14,7 +14,7 @@ class TestPph21PermanentFinalReconciliation(BaseCommon):
         "base.group_system",
         "hr.group_hr_manager",
         "payroll.group_payroll_manager",
-        "l10n_id_payroll_pph21.group_pph21_user",
+        "l10n_id_payroll.group_pph21_user",
     )
 
     def setUp(self):
@@ -157,7 +157,7 @@ class TestPph21PermanentFinalReconciliation(BaseCommon):
             }
         )
         withholding_rule = self.env.ref(
-            "l10n_id_payroll_pph21.salary_rule_pph21_withholding"
+            "l10n_id_payroll.salary_rule_pph21_withholding"
         )
         net_rule = rule_model.create(
             {

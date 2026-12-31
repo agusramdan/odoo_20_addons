@@ -2,15 +2,15 @@
 
 ## Context
 
-The suite has separate Indonesian payroll business add-ons. [ADR 0010](./0010-keep-indonesian-payroll-features-independent.md) says that each business feature depends on the shared `l10n_id_payroll` foundation and does not require the other business features. BPJS Ketenagakerjaan JKP eligibility uses JKN participation as an input, while BPJS Kesehatan is an optional, separately installed payroll add-on.
+The Indonesian payroll suite has two technical addons. [ADR 0010](./0010-keep-indonesian-payroll-features-independent.md) places both BPJS programs in `l10n_id_payroll`, while company configuration keeps their business workflows independently selectable. BPJS Ketenagakerjaan JKP eligibility uses JKN participation as an input.
 
 The JKP regulation and BPJS public summary identify JKN enrollment as an eligibility condition. The payroll design further requires evidence of active JKN PPU enrollment through the same employer for the contribution month. This is an explicit product decision for this payroll scope; it is not a claim that the regulations require an employer-specific JKN record.
 
 ## Decision
 
-The BPJS Ketenagakerjaan add-on owns its effective-dated **Same-Employer JKN PPU Enrollment** evidence and the effective-dated Ketenagakerjaan program participation used by its JKP checks. It stores the actual JKP registration date separately from the contribution month. Payroll validates Indonesian nationality and age on that date, same-employer JKN PPU enrollment, and the program set selected by employer size.
+The BPJS Ketenagakerjaan capability in `l10n_id_payroll` owns its effective-dated **Same-Employer JKN PPU Enrollment** evidence and the effective-dated Ketenagakerjaan program participation used by its JKP checks. It stores the actual JKP registration date separately from the contribution month. Payroll validates Indonesian nationality and age on that date, same-employer JKN PPU enrollment, and the program set selected by employer size.
 
-The add-on does not depend on, import from, or synchronize with BPJS Kesehatan records. It remains installable with `l10n_id_payroll` without `l10n_id_payroll_bpjs_kes` or payroll accounting. A valid JKP record selects the JKP-adjusted JKK and JKM rates; JKP creates no separate salary deduction or employer payable amount.
+This capability does not import from or synchronize with BPJS Kesehatan records. The two programs remain separate business workflows inside `l10n_id_payroll`; neither requires payroll accounting. A valid JKP record selects the JKP-adjusted JKK and JKM rates; JKP creates no separate salary deduction or employer payable amount.
 
 ## Consequences
 

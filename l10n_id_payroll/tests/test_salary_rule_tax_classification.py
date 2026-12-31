@@ -12,7 +12,7 @@ class TestPph21SalaryRuleTaxClassification(BaseCommon):
         "base.group_system",
         "hr.group_hr_manager",
         "payroll.group_payroll_manager",
-        "l10n_id_payroll_pph21.group_pph21_user",
+        "l10n_id_payroll.group_pph21_user",
     )
 
     def _make_rule(self, name, code, amount_expression, classification=False):

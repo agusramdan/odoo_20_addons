@@ -6,18 +6,18 @@ OCA localization add-ons use the `l10n_CC_` country-code prefix. Indonesian payr
 
 ## Decision
 
-The target package's only localized technical addon names are:
+The only localized technical addon names in this release are:
 
 - `l10n_id_payroll` for Indonesian payroll capabilities that do not require accounting.
 - `l10n_id_payroll_account` for optional Indonesian payroll accounting integrations.
 
-The current repository still contains legacy feature-specific names. Their mapping into the two target addons is recorded in [ticket 01](../../.scratch/indonesian-payroll-salary-configuration/issues/01-define-addon-migration-path.md). The prefix rationale does not make those existing names safe to remove.
+The user explicitly scoped this release to new databases and authorized removal of the former localized addon identities. No upgrade or compatibility path for databases using the former identities is provided. If an installed database later needs its records retained, that work must be separately planned and validated as a migration project.
 
-## Migration contract
+## Consequences
 
-The local repository has no release tags or addon migration scripts, and it does not contain a customer database inventory or package publication record. Some feature docs describe individual development addons as unreleased; this does not determine the publication or installation state of the whole package.
-
-A fresh database uses the target names. A database with installed legacy addons and data to retain must use a tested, versioned in-place upgrade migration before the old identities are removed from supported upgrade artifacts. Do not uninstall the legacy addons and reinstall the target package as a data-preserving upgrade. A temporary compatibility addon may be used only if the selected upgrade mechanism requires it; it is not part of the final two-addon boundary. Keep legacy names available to supported installations until release/install state and the migration have been verified through ticket 13.
+- The package metadata and addon directories expose only the two target localized names.
+- The `l10n_id_` country prefix remains consistent with OCA localization naming.
+- Removing legacy identities is safe only within the user-approved new-install-only scope; it does not claim to migrate or preserve data from a former addon installation.
 
 ## Reference
 

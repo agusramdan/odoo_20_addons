@@ -23,7 +23,7 @@ class TestPph21Bridges(BaseCommon):
         idr.sudo().rounding = 1.0
         self.company.sudo().currency_id = idr
         self.pph_rule = self.env.ref(
-            "l10n_id_payroll_pph21.salary_rule_pph21_withholding"
+            "l10n_id_payroll.salary_rule_pph21_withholding"
         )
 
     def _make_employee(self, name, contract_start, wage=10_000_000):

@@ -8,7 +8,7 @@ THR is owed for a worker's religious holiday, and the same named holiday can occ
 
 ## Decision
 
-The `l10n_id_payroll_thr` addon owns company-scoped holiday occurrences, event-specific worker assignments, THR wage reviews, payslips, calculation snapshots, payment dates, and reconciliation. One worker receives one separate THR payslip per holiday occurrence. HR records an alternate holiday date only with documented agreement. The addon does not add a permanent religion field to the employee; access to assignments is restricted to THR HR/payroll roles. Transfer history between Odoo companies is reviewed and entered manually in the receiving company.
+The THR capability in `l10n_id_payroll` owns company-scoped holiday occurrences, event-specific worker assignments, THR wage reviews, payslips, calculation snapshots, payment dates, and reconciliation. One worker receives one separate THR payslip per holiday occurrence. HR records an alternate holiday date only with documented agreement. The capability does not add a permanent religion field to the employee; access to assignments is restricted to THR HR/payroll roles. Transfer history between Odoo companies is reviewed and entered manually in the receiving company.
 
 ## Consequences
 
@@ -17,7 +17,7 @@ The `l10n_id_payroll_thr` addon owns company-scoped holiday occurrences, event-s
 - HR must enter verified prior service and prior-payment evidence when processing a continued-service transfer in another company.
 - Religion is general personal data under UU 27/2022. Assignment, calculation, and payment records must be purpose-limited, access-controlled, and retained only for applicable payroll audit and statutory retention needs.
 - UU 27/2026 expressly includes THR in wage policy and preserves prior implementing regulations only where they do not conflict. This ADR fixes data and company boundaries; each release still validates the implementing rules and annual guidance that apply to its holiday dates.
-- The THR addon depends on the Indonesian payroll foundation only; event processing does not require PPh 21, BPJS, or accounting.
+- THR is a company-configurable workflow in `l10n_id_payroll`; event processing does not require the company to configure PPh 21, BPJS, or accounting workflows.
 
 ## Alternatives considered
 

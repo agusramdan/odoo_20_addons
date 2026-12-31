@@ -154,9 +154,9 @@ or review payroll.
   one national proration method or a fixed universal method list.
 - Company edits must remain company-scoped and must not alter another
   company's structure or its payroll history.
-- Migration of current separate addon identities and installed databases is a
-  release gate tracked separately. Do not remove or rename existing addon
-  identities until their release status and migration path are reviewed.
+- Upgrading databases that installed former localized addon identities is
+  outside this new-install-only release. Any future data-retention request
+  requires a separately scoped migration project.
 
 ## Testing Decisions
 
@@ -196,19 +196,19 @@ or review payroll.
   remain separately configured within the consolidated payroll addon.
 - Automatic nationwide UMP/UMK data import or automatic minimum-wage selection.
 - Bank transfers, payment orders, or making payroll accounting mandatory.
-- A technical migration or compatibility shim for the existing addon set
-  before the release-state and migration research is complete.
+- A technical migration or compatibility shim for databases using the
+  former localized addon identities.
 
 ## Further Notes
 
 - ADR-0010's independently installable business-addon decision is superseded
   by the user's two-addon decision. ADR-0011's addon list must be updated;
   its `l10n_id_` country-prefix rationale remains applicable.
-- The migration inventory and path are tracked in Wayfinder issues 09 and 10.
-  The accepted package boundary must not cause an existing employer database to
-  lose payroll history or posted accounting entries.
+- The user confirmed that no database or release using the former addon
+  identities needs to be retained. This release is for new databases only;
+  migration of any former installation is outside scope.
 - Exact proration formula examples and deduction source types are company
   policy. The initial structure provides editable rules and does not invent
   one statutory or national default.
-- This spec records the current product direction. It does not authorize
-  removing current addon names before the migration gate is resolved.
+- The two-addon package boundary is technical. Companies configure only the
+  payroll capabilities they use.

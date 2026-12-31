@@ -17,3 +17,8 @@
 PPh 21 profiles, statutory data, salary-rule classification, supported withholding workflows, snapshots, and final-period reconciliation now live in `l10n_id_payroll`. Existing PPh model names remain in place, and `l10n_id_payroll_pph21` remains installable as a transition identity. A public `Form`-based payslip workflow test covers tax computation and snapshot creation.
 
 On integration commit `b7b3477`, the supplied verification reports 228 consolidated core tests and 6 web tests with zero failures or errors, plus a successful install of the legacy PPh addon shim. The representative preserved-data upgrade and external release/install state are not established here; ticket 13 retains those checks.
+
+
+## Scope update
+
+T13 removes the former PPh addon identity and its post-init compatibility hook under the user-approved new-install-only release scope. The earlier passing legacy-shim installation is historical evidence and is not a supported migration path in this release.

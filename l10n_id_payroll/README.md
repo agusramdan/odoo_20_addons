@@ -222,8 +222,7 @@ scope. These assignments do not grant access to source payslips.
 `l10n_id_payroll` provides PPh 21 employer and employee profiles, statutory
 tables, salary-rule classification, supported payment-period withholding, tax
 snapshots, and final-period reconciliation. Use the
-[Indonesian PPh 21 payroll guide](../l10n_id_payroll_pph21/README.md) for
-configuration and review steps.
+PPh 21 sections in this guide for configuration and review steps.
 
 PPh 21 recognizes BPJS Kesehatan and BPJS Ketenagakerjaan results from their
 stable result kinds, program, and share. Salary-rule code edits do not change
@@ -239,15 +238,14 @@ permanent employees and monthly-paid non-permanent employees with a reviewed
 tax classification. THR calculation remains owned by its reviewed wage and
 employer policy.
 
-### Existing installations
+### Installation scope
 
-The former feature-specific addon names and their records remain in the source
-tree for supported installations while the in-place upgrade path is validated.
-Do not uninstall those modules and reinstall the consolidated addon to migrate
-a database with payroll history or company setup. Ticket 13 is the release gate
-for testing a data-preserving upgrade before legacy addon identities are
-removed. New databases use `l10n_id_payroll` for these non-accounting
-capabilities.
+This release supports new databases. Install `l10n_id_payroll` for Indonesian
+payroll capabilities, and add `l10n_id_payroll_account` only when localized
+payroll accounting is needed. The former feature-specific addon identities are
+not included in this package. Upgrading a database installed with those old
+addons is not supported by this release and requires a separate migration
+project.
 
 ## Coretax BPMP manual workflow
 

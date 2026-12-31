@@ -28,3 +28,8 @@ copied: 4 tests, 0 failures/errors. The standalone accounting install ran 14
 runs completed container cleanup. The new combined regular-payroll and BPJS
 posting test errored in the isolated pre-implementation addon because the
 company accounting-mode field was absent, then passed in the accounting suite.
+
+
+## Scope update
+
+The user later confirmed that no database or release using former addon identities needs preservation and authorized their removal for a new-install-only release. T13 therefore removes the old accounting addon identity; the earlier statement that it remained for a migration gate is historical and superseded.

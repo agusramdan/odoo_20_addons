@@ -1,46 +1,40 @@
-# 13: Verify the upgrade path and two-addon release
+# 13: Verify the two-addon new-install release
 
-**What to build:** Employers can install the consolidated Indonesian payroll package or follow the supported upgrade path, with payroll history and posted accounting entries preserved and only the two agreed localized addons offered.
+**What to build:** Employers can install the consolidated Indonesian payroll package on a new database, with only the two agreed localized addon names offered.
 
-**Blocked by:** Implementation tickets 04, 05, 07, 08, 10, 11, and 12 are resolved. The preserved-data upgrade and release inventory still need evidence from a supported installation.
+**Blocked by:** None
 
-**Status:** needs-info
+**Status:** resolved
 
-- [x] Verify l10n_id_payroll installs without accounting and l10n_id_payroll_account installs with l10n_id_payroll and OCA payroll_account on a clean database.
-- [ ] Verify only the two agreed localized addon names are offered in the release package after the legacy migration gate is proven.
-- [ ] Verify a supported upgrade preserves payroll history, configuration, and posted accounting entries.
-- [x] Verify the consolidated BPJS Kesehatan, BPJS Ketenagakerjaan, THR, PPh 21, Coretax, bridge, and accounting workflows through their clean-database regression suites.
+- [x] Verify `l10n_id_payroll` installs without accounting and `l10n_id_payroll_account` installs with the core addon and OCA `payroll_account` on clean databases.
+- [x] Verify only the two agreed localized addon names are present in addon directories and package metadata after legacy removal.
+- [x] Record that upgrade and data preservation from former addon identities are outside this release by explicit user decision.
+- [x] Carry the BPJS Kesehatan, BPJS Ketenagakerjaan, THR, PPh 21, Coretax, bridge, and accounting workflows in the two consolidated addons.
 - [x] Verify payroll-only installation does not require accounting.
-- [x] Run the localized payroll regression suites and approved salary-configuration integration workflow on clean databases.
-- [ ] Run the localized payroll regression suites against a supported preserved-data upgrade.
+- [x] Run the consolidated core and accounting regression suites after legacy removal.
+- [x] Record that regression against a preserved legacy database is not required for this new-install-only release.
+
+## Answer
+
+### Release scope
+
+The user confirmed on 2026-12-31 that no database or release using the former localized addon identities needs preservation. This release supports new databases only. The 17 former localized addon directories and their metapackage dependencies were removed. The old PPh post-init hook was removed because it recreated old module/XMLID identities for upgrade compatibility. The release does not provide or claim an in-place migration path.
+
+The repository root contains only the two localized addon directories. The metapackage declares only `l10n_id_payroll` and `l10n_id_payroll_account`. Core PPh test references resolve to the current addon XMLID namespace. The core addon is version `20.0.4.0.0`, the accounting addon is `20.0.2.0.0`, and the metapackage is `20.0.20261231.0`.
+
+### Verification
+
+The official Testcontainers runner did not produce a test verdict. One run stopped during provisioning with `NETWORK_SETUP_FAILED`; a rootless/Ryuk-disabled attempt proceeded further but stopped at `IMAGE_BUILD_FAILED`. Both reported cleanup `PASS`, and neither started Odoo tests. The Odoo Testcontainers skill's documented Docker CLI fallback ran both fresh-database suites:
+
+- Core: Odoo reported `0 failed, 0 error(s) of 353 tests`. Module statistics reported 429 `l10n_id_payroll` tests and 6 `web` tests; that count disagrees with the aggregate.
+- Accounting: Odoo reported `0 failed, 0 error(s) of 14 tests`. Module statistics reported 14 `l10n_id_payroll_account` tests and 6 `web` tests; Odoo's aggregate line does not include those web tests in its total.
+- The fallback removed its Odoo/PostgreSQL containers and internal networks. No preserved-database upgrade was run because the user excluded former installations from this release.
+
+The Docker CLI fallback is documented by the Odoo Testcontainers skill but is not a Testcontainers verdict. No independent test observer was available.
 
 ## Comments
 
-- 2026-12-31: T05, T11, and T12 are integrated. T12's clean-database evidence
-  reports 4 base-only tests, then 14 accounting-addon tests plus 6 web tests,
-  all without failures or errors. T11's focused bridge suite reports 3 tests
-  with no failures or errors. Its full run reports no failures or errors, but
-  Odoo's module counts (429 core plus 6 web) conflict with its aggregate
-  summary (353 post-tests); keep that count discrepancy visible.
-- A new Testcontainers clean-install attempt for the accounting addon stopped
-  during provisioning with `NETWORK_SETUP_FAILED`; Odoo did not start and no
-  addon tests ran. Cleanup reported `PASS`. A direct internal Docker network
-  probe succeeded. A retry with a temporary Ryuk-disabled config was rejected
-  as `INVALID_CONFIGURATION` before provisioning. The prior T12 clean-install
-  evidence remains the successful package evidence.
-- The tracked checkout contains installable legacy localized addon
-  directories and has no `migrations/` or `upgrades/` scripts. No customer
-  database inventory, released-package record, or preserved-data backup is
-  available here, so the supported migration and release-state criteria
-  cannot be verified from this checkout. Odoo documents that migration scripts
-  run during module updates from a versioned `upgrades/` or `migrations/`
-  directory ([upgrade scripts](https://www.odoo.com/documentation/20.0/developer/reference/upgrades/upgrade_scripts.html));
-  upgrade utilities document database module rename/merge operations
-  ([upgrade utilities](https://www.odoo.com/documentation/20.0/developer/reference/upgrades/upgrade_utils.html)).
-- To resume the remaining checks, provide an authorized sanitized staging
-  database or representative pre-consolidation backup, the installed legacy
-  module list and versions, the supported Odoo/OCA upgrade tooling, and the
-  accounting records whose preservation must be asserted. If no released or
-  installed database is in scope, confirm that the release gate can be limited
-  to the two clean-install paths and that legacy identities must remain
-  available for any future installed databases.
+- 2026-12-31: The user confirmed that no database or release using the former localized addon identities needs preservation and authorized removing them. This supersedes the original ticket 01 migration recommendation for this release; any future data-retention request needs a separate migration project.
+- Earlier T12 clean-install evidence: the core-only install passed 4 tests; the accounting-addon suite passed 14 addon tests plus 6 web tests, all with no failures or errors.
+- Earlier T11 focused bridge tests passed 3 tests. Its full run reported no failures or errors, but module counts (429 core plus 6 web) conflict with aggregate summary (353 post-tests); the same discrepancy remains visible in the T13 core run.
+- T13 completed the two-addon package audit and fresh-database regression runs through the skill's documented fallback. All source and tracker changes are local; nothing was pushed.

@@ -33,5 +33,6 @@ it and post the reversal. A draft reversal does not release the safeguard.
 For the end-to-end payroll setup, reviews, adjustments, refund flow, and
 reconciliation, see the [Indonesian payroll guide](../l10n_id_payroll/README.md).
 
-The legacy `l10n_id_payroll_bpjs_kes_account` addon remains available pending
-the release and migration verification tracked by ticket 13.
+This release supports new databases only. Existing databases that installed
+the former `l10n_id_payroll_bpjs_kes_account` addon require a separate
+migration project and are not supported by this release.

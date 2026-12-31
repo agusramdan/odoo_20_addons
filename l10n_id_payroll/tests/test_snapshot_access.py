@@ -15,7 +15,7 @@ class TestPph21SnapshotAccess(BaseCommon):
         pph_user = new_test_user(
             self.env,
             login="pph21_snapshot_officer",
-            groups="base.group_user,l10n_id_payroll_pph21.group_pph21_user",
+            groups="base.group_user,l10n_id_payroll.group_pph21_user",
         )
         access_cases = [
             ("l10n.id.payroll.pph21.calculation.snapshot", payroll_user, True),

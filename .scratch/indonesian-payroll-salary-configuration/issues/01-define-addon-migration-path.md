@@ -55,3 +55,8 @@ The migration must keep existing model/table identities and payroll records addr
 **Contract and gate:** the target steady state is exactly `l10n_id_payroll` plus optional `l10n_id_payroll_account`. Fresh databases use that package. Installed databases with data to preserve receive an upgrade migration; the update framework and scripts must be proven against a representative preserved-data database. Until ticket 13 verifies external release/install state and the migration path, keep current addon names available to supported installations and do not remove or rename them in a way that makes legacy databases uninstallable. This contract does not claim that a public release or customer installation exists.
 
 No behavioral tests were run because this is a repository-evidence and architecture ticket, not a code implementation. The checks were the complete localized-manifest inventory, dependency and installability inspection, local refs/tags inspection, migration-artifact search, and relevant ADR/spec/documentation review.
+
+
+## Scope update
+
+On 2026-12-31 the user confirmed that no database or release using the former addon identities needs preservation and authorized removing those identities for a new-install-only release. This supersedes the migration recommendation above for this release; it does not claim any preserved-data upgrade path.

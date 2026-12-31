@@ -1,7 +1,0 @@
-id,name,model_id/id,group_id/id,operation,domain
-access_operation_hr,BPJS Kesehatan operations: HR,model_l10n_id_bpjs_kes_operation,hr.group_hr_user,crud,
-access_operation_admin,BPJS Kesehatan operations: administrator,model_l10n_id_bpjs_kes_operation,group_bpjs_kes_admin,crud,
-restriction_operation_company,BPJS Kesehatan operations: allowed company and employee,model_l10n_id_bpjs_kes_operation,,crud,"['&', ('company_id', 'in', company_ids), '|', ('employee_id', '=', False), ('employee_id', 'access', 'read')]"
-access_operation_history_hr,BPJS Kesehatan operation history: HR,model_l10n_id_bpjs_kes_operation_history,hr.group_hr_user,r,
-access_operation_history_admin,BPJS Kesehatan operation history: administrator,model_l10n_id_bpjs_kes_operation_history,group_bpjs_kes_admin,r,
-restriction_operation_history_company,BPJS Kesehatan operation history: allowed company and employee,model_l10n_id_bpjs_kes_operation_history,,r,"['&', ('company_id', 'in', company_ids), '|', ('employee_id', '=', False), ('employee_id', 'access', 'read')]"

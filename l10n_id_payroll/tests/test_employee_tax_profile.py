@@ -18,7 +18,7 @@ class TestPph21EmployeeTaxProfile(BaseCommon):
         "base.group_system",
         "hr.group_hr_manager",
         "payroll.group_payroll_manager",
-        "l10n_id_payroll_pph21.group_pph21_user",
+        "l10n_id_payroll.group_pph21_user",
     )
 
     @classmethod
@@ -209,7 +209,7 @@ class TestPph21EmployeeTaxProfile(BaseCommon):
         pph_user = new_test_user(
             self.env,
             login="pph21_profile_user",
-            groups="base.group_user,hr.group_hr_user,l10n_id_payroll_pph21.group_pph21_user",
+            groups="base.group_user,hr.group_hr_user,l10n_id_payroll.group_pph21_user",
             company_id=self.env.company.id,
             company_ids=[Command.set([self.env.company.id])],
         )
