@@ -1,5 +1,7 @@
 # BPJS Kesehatan implementation map
 
+Current package alignment: BPJS Kesehatan, BPJS Ketenagakerjaan, PPh 21, and THR are implemented in shared `l10n_id_payroll`; optional accounting is in `l10n_id_payroll_account`. Ticket-specific addon references and three-configuration test results below are historical evidence from before that consolidation.
+
 ## Decisions so far
 
 - Ticket 04 is resolved by integration commit `ddd58c63d0366b49f6e82f20f9216f603b9ac364`. Context: [ticket 04 answer](./issues/04-additional-family.md#answer); Testcontainers evidence: `/tmp/bpjs_testcontainers_evidence/ticket04/e3470d2a09c4448fa950c61f5b9b73e3`.

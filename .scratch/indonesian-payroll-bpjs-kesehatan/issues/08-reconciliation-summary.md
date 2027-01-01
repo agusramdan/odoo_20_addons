@@ -14,7 +14,7 @@ Provide a company and reporting-month summary that payroll users can compare wit
 - Default a regular contribution's reporting month to its payslip month. Let payroll users select a reporting month for refunds and backdated replacements while retaining the original contribution month.
 - Interpret payroll deduction and employer-cost signs as amounts due; reverse credit-note effects rather than summing copied refund lines as new charges.
 - Respect the user's allowed companies and accessible payslips. Clearly label totals based on a partial employee scope.
-- Keep BPJS contribution and reporting months distinct from any future PPh 21 tax period.
+- Keep BPJS contribution and reporting months distinct from the PPh 21 tax period consumed by the implemented tax integration in `l10n_id_payroll`.
 
 ## Acceptance checks
 

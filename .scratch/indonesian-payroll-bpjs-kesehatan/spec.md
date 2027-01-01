@@ -8,25 +8,25 @@ Implementation plan: [ten implementation issues](./implementation-plan.md)
 
 An Indonesian employer needs to calculate BPJS Kesehatan contributions consistently in payroll. The existing payroll addon supplies a configurable salary-rule engine, but the employer must create its own production salary structure, determine which wage amounts and limits apply, calculate the employee and employer shares, handle additional family members, and reconcile payroll results with BPJS billing.
 
-The employer also needs a reusable Indonesian payroll foundation for future features. Fixed allowances and regional minimum-wage references should not have to be recreated inside each localization addon. Historical payroll must remain understandable after wage, location, participation, regulatory, or accounting settings change.
+The employer also needs shared Indonesian payroll data that can be reused across localization features. Fixed allowances and regional minimum-wage references should not have to be recreated inside each feature. Historical payroll must remain understandable after wage, location, participation, regulatory, or accounting settings change.
 
 Payroll users need to avoid duplicate monthly contributions and incorrect reversals. They also need a clear way to handle differences from a BPJS bill, including adjustments for earlier periods, without treating employer costs as employee deductions. Companies may use the same database with different locations, access rights, and accounting choices.
 
 ## Solution
 
-Provide a shared Indonesian payroll foundation, a BPJS Kesehatan addon, and an optional accounting companion. Payroll and HR users maintain the relevant dated wage, workplace, participation, and authorization information. The BPJS addon calculates the employee, employer, and additional-family shares on the applicable monthly contribution base and exposes them as distinct payroll results.
+The existing `l10n_id_payroll` addon provides the shared Indonesian payroll foundation and BPJS Kesehatan workflow. Payroll and HR users maintain the relevant dated wage, workplace, participation, and authorization information. The Kesehatan feature calculates the employee, employer, and additional-family shares on the applicable monthly contribution base and exposes them as distinct payroll results. The separate `l10n_id_payroll_account` companion adds accounting integration when installed.
 
 The payroll workflow must make missing or ambiguous information visible, preserve finalized results, support documented adjustments and reversals, and prevent duplicate active regular contributions. A company and reporting-month summary enables manual reconciliation with BPJS. The optional accounting companion preserves the original BPJS postings when a payslip is refunded.
 
-The initial release prepares identifiable BPJS payroll results for a future PPh 21 integration. It does not implement the future BPJS Ketenagakerjaan, PPh 21, or THR addons.
+BPJS Kesehatan results expose stable identity and company/period context consumed by the PPh 21 integration already implemented in shared `l10n_id_payroll`. BPJS Ketenagakerjaan, PPh 21, and THR are adjacent implemented features with their own detailed specs; their calculations remain outside this BPJS Kesehatan slice.
 
 ## User Stories
 
 1. As a payroll administrator, I want an Indonesian payroll foundation based on the existing payroll addon, so that shared localization data can be reused.
 2. As a payroll administrator, I want the foundation to work without accounting, so that payroll-only installations can use it.
-3. As a payroll administrator, I want BPJS Kesehatan to depend on the shared foundation, so that its calculations use the same Indonesian payroll data.
-4. As a payroll administrator, I want the BPJS Kesehatan addon to work without payroll accounting, so that accounting remains optional.
-5. As an accountant, I want the accounting companion installed when BPJS Kesehatan and payroll accounting are both installed, so that their integration is available when needed.
+3. As a payroll administrator, I want BPJS Kesehatan to use the shared foundation in `l10n_id_payroll`, so that its calculations share Indonesian payroll data.
+4. As a payroll administrator, I want the BPJS Kesehatan workflow to work without payroll accounting, so that accounting remains optional.
+5. As an accountant, I want to install the accounting companion when BPJS Kesehatan and payroll accounting are available, so that their integration is available when needed.
 6. As a payroll administrator, I want to attach the provided BPJS salary rules to my company's payroll structure, so that I control when they are applied.
 7. As a payroll administrator, I want to configure my own basic-salary, allowance-payment, proration, and net-pay rules, so that payroll follows my company's arrangements.
 8. As a payroll administrator, I want the foundation to provide reusable data and calculation helpers without imposing a complete salary structure, so that it fits different payroll configurations.
@@ -143,17 +143,17 @@ The initial release prepares identifiable BPJS payroll results for a future PPh 
 119. As an accountant, I want a refund to reverse original BPJS postings after the company has disabled BPJS accounting, so that an existing liability is not left behind.
 120. As an accountant, I want a refund to create no BPJS reversal when the original payslip had no BPJS postings, so that enabling accounting later does not invent an original entry.
 121. As an accountant, I want replacement or in-place recalculation of an accounted payslip to wait until the original payroll entry is canceled or fully reversed with the reversal posted, so that payroll entries are not duplicated.
-122. As a future PPh 21 integrator, I want BPJS employee, employer, and additional-family results and their adjustments and reversals to have stable semantic identification, so that tax integration does not rely solely on editable salary-rule codes.
-123. As a future PPh 21 integrator, I want the employee, company, and relevant period context available with BPJS results, so that applicable tax treatment can be determined later.
-124. As a payroll maintainer, I want the future BPJS Ketenagakerjaan, PPh 21, and THR addons to remain independent business addons on the shared foundation, so that companies can install the features they need.
-125. As a payroll maintainer, I want future PPh 21 rules and classifications owned by that addon or optional integration bridges, so that the shared foundation does not require tax-specific behavior.
+122. As the PPh 21 workflow, I want BPJS employee, employer, and additional-family results and their adjustments and reversals to have stable semantic identification, so that tax integration does not rely solely on editable salary-rule codes.
+123. As the PPh 21 workflow, I want employee, company, and relevant period context available with BPJS results, so that applicable tax treatment can use the original contribution and reporting periods.
+124. As a payroll maintainer, I want BPJS Ketenagakerjaan, PPh 21, and THR features to share `l10n_id_payroll` while their detailed rules remain documented separately, so that module consolidation does not blur their business boundaries.
+125. As a payroll maintainer, I want PPh-specific rules and classifications owned by the implemented PPh feature, so that the general payroll foundation does not impose tax-specific behavior.
 
 ## Implementation Decisions
 
-- Deliver the first release as three addons: **l10n_id_payroll**, **l10n_id_payroll_bpjs_kes**, and **l10n_id_payroll_bpjs_kes_account**.
+- The current package has two technical addons: shared **l10n_id_payroll** and optional **l10n_id_payroll_account**. BPJS Kesehatan is implemented as a feature of the shared addon; keep its calculations and results scoped as described here.
 - The Indonesian payroll foundation depends on the existing payroll addon. It owns reusable contract-version fixed-allowance entitlements and manually maintained UMP/UMK references selected by company, workplace, and effective period. It provides data and helpers without a complete salary structure or basic-salary and allowance-payment rules.
-- The BPJS Kesehatan addon depends on the Indonesian payroll foundation. It owns health-specific participation, wage reviews, contribution parameters, calculations, salary rules, adjustments, reversal safeguards, and the reconciliation summary.
-- The accounting companion depends on BPJS Kesehatan and the existing payroll accounting addon. It installs automatically when both dependencies are installed. Neither the foundation nor the BPJS calculation requires the Indonesian accounting localization.
+- The shared `l10n_id_payroll` addon owns health-specific participation, wage reviews, contribution parameters, calculations, salary rules, adjustments, reversal safeguards, and the reconciliation summary alongside the Indonesian payroll foundation.
+- The optional `l10n_id_payroll_account` companion depends on `l10n_id_payroll` and `payroll_account`; install it only where BPJS accounting integration is wanted. Neither the foundation nor the BPJS calculation requires it.
 - The foundation supports different company currencies. UMP/UMK references are denominated in IDR and are not automatically converted. BPJS Kesehatan calculation requires the payroll company's currency to be IDR.
 - Treat the existing contract wage as monthly basic wage for this calculation. HR must review it even for hourly or daily workers. Fixed-allowance entitlements are full monthly amounts, either fixed monetary amounts or percentages of basic wage; all entitlements in the fixed-allowance list enter the reviewed BPJS eligible wage.
 - HR explicitly reviews each contract version's BPJS wage components, including a confirmation that there are no fixed allowances. Attendance-dependent and other variable payroll components are handled by ordinary company salary rules.
@@ -174,8 +174,8 @@ The initial release prepares identifiable BPJS payroll results for a future PPh 
 - Respect existing payslip and company access when collecting summary data. Payroll Officers and Managers can enter adjustments for payslips they can access; Payroll Managers manage statutory settings and workplace floors. Totals based on partial employee access must be labeled as partial.
 - Each company explicitly chooses whether BPJS-specific amounts are posted when the accounting companion is available. If the choice is unset, BPJS payslip confirmation stops with a clear message. When enabled, both debit and credit accounts are required for applicable BPJS salary rules; the addons do not prescribe account numbers. When disabled, BPJS-specific salary-rule lines on new payslips are omitted from journal entries, while other payroll accounting continues as configured and can still reflect net-pay effects.
 - Preserve traceability to the original BPJS journal postings and use their original accounts and amounts for refunds even if rule mappings or the company's BPJS accounting mode change. A refund creates no BPJS accounting reversal when the original payslip had no BPJS postings. An accounted contribution is eligible for replacement only after its original accounting entry is canceled or its reversal is posted.
-- Expose stable BPJS-specific identification for employee, employer, and additional-family results, adjustments, and reversals, together with employee, company, and relevant period context. A future PPh 21 integration must be able to recognize the results without relying solely on editable salary-rule codes. Do not assume the BPJS contribution month or reporting month is automatically the PPh 21 tax period.
-- Keep PPh 21 rates, PTKP, tax classifications, and final tax-period reconciliation in the future PPh 21 addon or its optional bridges. Future business addons depend on the shared Indonesian payroll foundation without requiring one another; when co-installed with PPh 21, their applicable amounts should be available to tax integration.
+- Expose stable BPJS-specific identification for employee, employer, and additional-family results, adjustments, and reversals, together with employee, company, and relevant period context. The implemented PPh 21 workflow in `l10n_id_payroll` consumes these results without relying solely on editable salary-rule codes. Do not assume the BPJS contribution month or reporting month is automatically the PPh 21 tax period.
+- Keep PPh 21 rates, PTKP, tax classifications, and final tax-period reconciliation in the PPh 21 feature implemented in `l10n_id_payroll`; see the [PPh 21 spec](../indonesian-payroll-pph21/spec.md). BPJS Ketenagakerjaan and THR are also implemented in the shared addon with separate business specs; their presence does not make their detailed rules part of this Kesehatan spec.
 
 ## Testing Decisions
 
@@ -205,29 +205,29 @@ The initial release prepares identifiable BPJS payroll results for a future PPh 
 
 ## Out of Scope
 
-- Implementing BPJS Ketenagakerjaan, PPh 21, TER, final tax-period reconciliation, or THR calculations in this first release.
-- Defining detailed tax classifications, PTKP, tax-rate tables, special tax facilities, or tax forms before the separate PPh 21 design.
-- Providing a complete Indonesian salary structure or automatic basic-salary, allowance-payment, proration, and net-pay rules in the foundation.
-- BPJS enrollment, family registration, e-Dabu integration or submission, bank payment, automatic bill import, automatic credit carryforward, or automated BPJS refunds.
-- Creating adjustment-only payslips for cases without an available regular payslip, including former-employee cases.
-- Automatically deriving a monthly basic wage from hourly or daily work.
-- Automatically maintaining a national UMK/UMP dataset, inferring a missing UMK from missing data, or converting minimum-wage references between currencies.
-- Automatically deciding the responsible employer or combining wages when a person has multiple employers.
-- Automatically calculating BPJS contributions for non-calendar payroll periods or non-IDR payroll companies.
+- Implementing BPJS Ketenagakerjaan, PPh 21/TER/final-period reconciliation, or THR is outside this BPJS Kesehatan slice. Those features are implemented in `l10n_id_payroll` and specified in [BPJS Ketenagakerjaan](../indonesian-payroll-bpjs-ketenagakerjaan/spec.md), [PPh 21](../indonesian-payroll-pph21/spec.md), and [THR](../Indonesian-payroll-thr/spec.md).
+- Tax classification, PTKP, statutory PPh tables, and PPh withholding are owned by the implemented PPh 21 feature; see its [specification](../indonesian-payroll-pph21/spec.md). Tax facilities and tax forms remain outside that feature's documented v1 scope.
+- A complete Indonesian salary structure and automatic salary payment, proration, and net-pay rules remain outside this BPJS Kesehatan slice. Shared fixed-allowance entitlements, company salary configuration, and minimum-wage references are implemented separately; see the [salary configuration spec](../indonesian-payroll-salary-configuration/spec.md). BPJS Kesehatan consumes reviewed wage inputs.
+- External e-Dabu integration/submission, bank transfers, automatic bill import or credit carryforward, and automatic refund submission to BPJS remain out of scope. This slug includes participant-period enrollment, additional-family counts and authorization evidence, contribution adjustments, and internal refund/reversal records.
+- Creating BPJS Kesehatan adjustment-only payslips without an available regular payslip. The separate former-employee PPh payment workflow does not provide a BPJS adjustment basis.
+- Automatically deriving a monthly basic wage from hourly or daily work; hourly and daily workers need a reviewed monthly wage input.
+- Automatically maintaining a national UMK/UMP dataset, inferring a missing UMK from missing data, or converting minimum-wage references between currencies. Company-level wage references and reviewed values are handled by the [salary configuration feature](../indonesian-payroll-salary-configuration/spec.md).
+- Automatically deciding the responsible employer or combining wages when a person has multiple employers. Verified statutory-employer scope and company-mapping records are implemented in shared core; automatic liability inference and wage aggregation remain excluded. See the [employer identity research note](../indonesian-payroll-statutory-roadmap/research/06-employer-identities.md).
+- Automatically calculating BPJS contributions for non-calendar payroll periods or non-IDR payroll companies. The current Kesehatan workflow accepts calendar-month periods and rejects non-IDR calculations.
 - BPJS Kesehatan participant segments outside the agreed non-government employer PPU payroll scope.
-- Maintaining individual additional-family identities or replacing the employee's written authorization with an inferred consent.
+- Maintaining individual additional-family identities or replacing the employee's written authorization with inferred consent. The implemented workflow stores a reviewed count and authorization evidence.
 
 ## Further Notes
 
-The planned future business addons are **l10n_id_payroll_bpjs_ket**, **l10n_id_payroll_pph21**, and **l10n_id_payroll_thr**. Each is intended to depend on the shared foundation without requiring the other business addons. Their detailed legal rules and feature scope will be designed separately. When PPh 21 is installed with another payroll addon, it should use applicable outputs automatically while allowing company-specific salary components.
+BPJS Ketenagakerjaan, PPh 21, and THR capabilities are already implemented in the shared **l10n_id_payroll** addon. Their detailed scope is documented in the [BPJS Ketenagakerjaan](../indonesian-payroll-bpjs-ketenagakerjaan/spec.md), [PPh 21](../indonesian-payroll-pph21/spec.md), and [THR](../Indonesian-payroll-thr/spec.md) specs. The shared addon boundary does not move their rules into this BPJS Kesehatan spec; PPh consumes classified Kesehatan results through the implemented payroll integration.
 
-The existing payroll engine's salary-rule and category codes are configurable, and its familiar sample categories and formulas are demo data. Its historical payslip sum is filtered by employee and dates but not company and includes only slips wholly contained in the requested range. Future tax reconciliation must account for those limitations.
+The existing payroll engine's salary-rule and category codes are configurable, and its familiar sample categories and formulas are demo data. Its historical payslip sum is filtered by employee and dates but not company and includes only slips wholly contained in the requested range. These remain constraints on legacy aggregation. The implemented PPh 21 workflow has a separate employer and period design; consult the [PPh 21 spec](../indonesian-payroll-pph21/spec.md) and workflow tests before changing cumulative source selection.
 
-Employer-paid BPJS Kesehatan contributions are employment income for PPh 21 purposes for permanent employees. The future PPh 21 addon, not the shared foundation or BPJS addon, owns the tax calculation and applicable classifications. For permanent employees, the agreed final tax-period reconciliation compares tax due for the year or applicable part-year with earlier withholding; detailed rules and exceptions remain for the separate tax design.
+Employer-paid BPJS Kesehatan contributions are employment income for PPh 21 purposes for permanent employees. The PPh 21 feature in `l10n_id_payroll` owns tax classification and withholding, while this Kesehatan feature owns contribution calculations and result context. For permanent employees, the implemented final tax-period reconciliation compares tax due for the year or applicable part-year with earlier withholding; detailed rules and exceptions are documented in the [PPh 21 spec](../indonesian-payroll-pph21/spec.md).
 
-The applicable micro or small employer contribution floor must be configured; this specification does not prescribe a value. HR determines contribution applicability for a person with multiple employers using relevant BPJS records and guidance.
+The applicable micro or small employer contribution floor must be configured; this specification does not prescribe a value. HR determines contribution applicability for a person with multiple employers using relevant BPJS records and guidance. The system does not infer that legal decision from employer-group membership or payroll company alone.
 
-Regulatory references:
+## Regulatory references:
 
 - [Perpres 117/2026](https://perpajakan.ddtc.co.id/id/sumber-hukum/peraturan-pusat/peraturan-presiden-117-tahun-2026), effective 1 December 2026, including Articles 5 and 117-123 on family coverage, contribution shares, limits, and the wage basis.
 - [BPJS Kesehatan contribution management guidelines, Perdir 67/2021](https://peraturan.bpk.go.id/Download/347995/Perdir%20BPJS%20Nomor%2067%20Tahun%202021%20tentang%20Pedoman%20Pengelolan%20Iuran.pdf), including the private-employer discussion of rounding, additional-family contributions, and authorization. These guidelines predate Perpres 117/2026; their continued operational application should be checked against current BPJS billing. Assigning a rounding difference to the employer is an agreed design decision.

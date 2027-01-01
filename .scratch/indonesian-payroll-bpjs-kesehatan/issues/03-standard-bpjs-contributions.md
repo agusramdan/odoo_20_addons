@@ -15,7 +15,7 @@ Introduce **l10n_id_payroll_bpjs_kes** and calculate the standard employee and e
 - Require HR review of the contract's monthly basic wage and fixed allowances, including an explicit no-allowance confirmation. Include every reviewed entitlement from the foundation and exclude attendance-based payroll components.
 - Maintain shared effective-dated statutory rates and ceiling, with the agreed 1%, 4%, 1% additional-family rate, and Rp12,000,000 ceiling from 1 December 2026. Earlier periods need explicit values; shared changes show their cross-company effect and record who changed them, when, and why.
 - Apply the selected workplace UMP/UMK floor or an explicitly configured micro/small employer floor. Distinguish a confirmed zero floor from missing data, reject negative settings and a floor above the ceiling, and restrict BPJS calculation to IDR companies.
-- Apply whole-rupiah half-up rounding to the combined standard total and employee share; assign the difference to the employer. Expose separate, stably identifiable results with employee, company, and contribution-month context for future integrations.
+- Apply whole-rupiah half-up rounding to the combined standard total and employee share; assign the difference to the employer. Expose separate, stably identifiable results with employee, company, and contribution-month context for the implemented PPh 21 integration and other consumers.
 - For this development increment, do not silently guess values for mid-month wage, workplace, or contribution-parameter changes; stop for review until issue 05 provides the complete review workflow.
 
 ## Acceptance checks

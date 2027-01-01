@@ -6,7 +6,7 @@ Blocked by: 08, 09
 
 ## Goal
 
-Complete the English user documentation and verify the agreed first-release behavior across the three addon configurations.
+Complete the English user documentation and verify the agreed Kesehatan behavior in the shared addon with the optional accounting companion absent and present.
 
 ## Scope
 
@@ -14,30 +14,31 @@ Complete the English user documentation and verify the agreed first-release beha
 - Explain the optional accounting bridge, the company posting choice, account setup, and the requirement to reverse or cancel original postings before replacement or in-place recalculation.
 - Explain that the contract wage is treated as monthly basic wage for BPJS, that hourly/daily employees need a reviewed monthly wage, and that companies configure their own wage and allowance payment/proration rules.
 - Record the default rates and ceiling from 1 December 2026, the need to configure earlier periods, the separately configured micro/small employer floor, and the relevant regulatory references and limitations already documented in the specification.
-- Explain that BPJS registration, e-Dabu, payment, manual BPJS credits/refunds, and cases without a regular payslip are outside this release.
-- Verify that BPJS results expose stable semantic identification and employee/company/period context for future PPh 21 integration without implementing the future tax addon.
-- Keep future BPJS Ketenagakerjaan, PPh 21, and THR addons outside this release. Document that they are intended to remain independently installable on the foundation and that future tax-specific classification belongs to the PPh 21 addon or its integration bridges.
+- Document the implemented BPJS participant-period enrollment, additional-family count and authorization, contribution adjustments, and internal refund/reversal records. Keep e-Dabu submission, bank payment, automatic bill import, and cases without a regular payslip outside this release.
+- Verify that BPJS results expose stable semantic identification and employee/company/period context consumed by the PPh 21 integration in shared `l10n_id_payroll`.
+- Keep BPJS Ketenagakerjaan, PPh 21, and THR calculations outside the Kesehatan-specific scope while documenting that those adjacent features are already implemented in `l10n_id_payroll`; link the [BPJS Ketenagakerjaan](../../indonesian-payroll-bpjs-ketenagakerjaan/spec.md), [PPh 21](../../indonesian-payroll-pph21/spec.md), and [THR](../../Indonesian-payroll-thr/spec.md) specs and avoid describing them as future addons.
 
 ## Acceptance checks
 
 - An administrator can follow the English documentation to configure an IDR company, its workplace reference, contract wage and fixed allowances, participation, authorization, salary structure, and optional accounting mode.
 - The documented Rp10,000,000 example with two additional family members produces Rp100,000 employee, Rp400,000 employer, Rp200,000 additional-family, and Rp700,000 total due.
 - The documentation explains the Rp5,000,010 half-up example and the employer's one-rupiah rounding remainder.
-- The base-only, BPJS without accounting, and BPJS with accounting configurations have each been verified using the confirmed Odoo workflow seam.
+- The shared `l10n_id_payroll` addon without accounting and with `l10n_id_payroll_account` have each been verified using the confirmed Odoo workflow seam.
 - Cross-addon verification covers company access, dated values and mid-month reviews, duplicate confirmation and refund safeguards, adjustments, reporting-month reconciliation, and original accounting reversals.
-- The future addon roadmap and the unavailable user-provided reference articles are not represented as completed implementation or verified article content.
+- BPJS Ketenagakerjaan, PPh 21, and THR are described as implemented sibling features with separate scope; the unavailable user-provided reference articles remain identified as unverified.
 
 ## Tests
 
-Run the relevant Odoo behavioral tests for the three installation configurations, using an isolated test database and synthetic data. Confirm that the tests exercise the public payroll workflow and that the intended tests were actually collected and run.
+Run the relevant Odoo behavioral tests for the shared core addon with and without the accounting companion, using an isolated test database and synthetic data. Confirm that the tests exercise the public payroll workflow and that the intended tests were actually collected and run.
 
 Reference: [full specification](../spec.md).
 
 ## Answer
 
 - Fast-forward merged the three documentation commits in order: `c23b30115d11dea29a507fce33cb20d09b14fdb1`, `08201243d71f843e718f70b5c128af5440898635`, and `5c9b9d4f2e298c92a4e8a23eabc43b1c4eb4d611`.
-- Added English setup guides for the Indonesian payroll foundation, BPJS Kesehatan payroll workflow, and optional accounting bridge. The guides cover company and employee setup, salary rules, dated parameters and reviews, adjustments and reconciliation, accounting configuration and reversal requirements, release limits, and future addon boundaries.
+- Added English setup guides for the Indonesian payroll foundation, BPJS Kesehatan payroll workflow, and optional accounting bridge. The guides cover company and employee setup, salary rules, dated parameters and reviews, adjustments and reconciliation, accounting configuration and reversal requirements, release limits, and adjacent feature boundaries.
 - Implementer-reported native verification covered the three configurations: base-only (20 post-tests), BPJS without accounting (58 post-tests), and BPJS with accounting (12 post-tests). Each exited 0 with zero failures or errors; module state was verified in each configuration. Test logs were not retained.
+- These three-configuration results are historical evidence from before BPJS Kesehatan, BPJS Ketenagakerjaan, PPh 21, and THR were consolidated in `l10n_id_payroll`. They are not the current technical-addon installation matrix.
 - The user-provided BPJS and PPh 21 articles were unavailable for review and are identified as such in the guide. UI labels were checked in XML; they were not checked in a browser.
 
 ## Comments

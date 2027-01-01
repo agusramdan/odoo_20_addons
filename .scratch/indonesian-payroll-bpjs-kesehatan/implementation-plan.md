@@ -19,9 +19,9 @@ The intermediate issues are development increments. The BPJS Kesehatan release i
 
 Issues 04 and 05 can be developed independently after 03. Issues 08 and 09 can be developed independently after 07; the accounting bridge does not require the summary. Coordinate changes to shared payroll behavior when working in parallel. Issue 10 waits for both reporting and accounting before verifying the complete release.
 
-Use the confirmed Odoo payroll workflow on an isolated test database as the principal testing seam. Each issue includes relevant behavioral checks; issue 10 verifies the complete flow and the base-only, BPJS, and accounting installation configurations.
+Use the confirmed Odoo payroll workflow on an isolated test database as the principal testing seam. Each issue includes relevant behavioral checks; issue 10 verifies the complete Kesehatan flow in shared `l10n_id_payroll` with the optional accounting companion absent and present.
 
-The future BPJS Ketenagakerjaan, PPh 21, and THR addons are outside this implementation plan. Their separate designs will define their detailed calculations and integrations.
+BPJS Ketenagakerjaan, PPh 21, and THR are outside this BPJS Kesehatan-specific implementation plan, but their features are already implemented in shared `l10n_id_payroll`. See the [BPJS Ketenagakerjaan](../indonesian-payroll-bpjs-ketenagakerjaan/spec.md), [PPh 21](../indonesian-payroll-pph21/spec.md), and [THR](../Indonesian-payroll-thr/spec.md) specs for their detailed rules. This plan covers only Kesehatan-specific contribution behavior and its optional accounting integration.
 
 ## Specification coverage
 
