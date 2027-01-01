@@ -10,8 +10,8 @@ This plan turns the agreed specification into reviewable implementation stages. 
 
 - Build `l10n_id_payroll_pph21` on `l10n_id_payroll`. Keep tax profiles, employer NPWP grouping, statutory tables, salary-rule tax classifications, PPh calculation, and PPh snapshots in this addon.
 - Build optional `l10n_id_payroll_pph21_bpjs_kes` and `l10n_id_payroll_pph21_bpjs_ket` bridge addons. Each depends on PPh 21 and only its corresponding BPJS addon, and uses `auto_install` so it is present when both feature addons are installed.
-- Build optional `l10n_id_payroll_pph21_thr` depending on PPh 21 and `l10n_id_payroll_thr`. Use `auto_install` so it is present when both addons are installed. Aggregate same-period gross for permanent and monthly-paid non-permanent employees; retain a blocking error for non-monthly non-permanent THR until a method is legally validated.
-- Do not add tax models or tax behavior to the shared payroll foundation, BPJS addons, or THR addon. Optional bridges adapt semantic BPJS/THR result metadata into a small, stable description for the PPh calculation.
+- Keep THR and its PPh 21 integration in `l10n_id_payroll`; consume the stable THR result metadata and provenance directly. Aggregate same-period gross for permanent and monthly-paid non-permanent employees; retain a blocking error for non-monthly non-permanent THR until a method is legally validated.
+- Keep tax models and tax behavior out of BPJS addons. BPJS results reach PPh through optional bridges; THR results are integrated within `l10n_id_payroll`.
 - Keep the payroll calculation interface centered on payslip calculation and confirmation. Hide the detailed table lookup, source classification, and arithmetic behind the PPh implementation rather than exposing a large collection of tax-specific helper calls to salary rules.
 - Use the public Odoo payroll workflow through ORM and `Form` tests. Exercise `compute_sheet()`, `action_payslip_done()`, and the standard refund/cancellation flow where applicable.
 - Avoid adding QWeb tax reports, tax exports, or Coretax controllers. The PPh result and calculation breakdown are available from payroll records only.
@@ -28,12 +28,12 @@ This plan turns the agreed specification into reviewable implementation stages. 
 | 06 | PPh result and snapshot lifecycle | 02-05 | 11, 12, 13 |
 | 07 | Permanent employee monthly TER | 03-06 | 4, 13 |
 | 08 | Non-permanent payment methods | 03-06 | 4, 9, 13 |
-| 09 | Optional BPJS and THR bridges | 05-08 | 10, 11, 16 |
+| 09 | Optional BPJS bridges and THR/PPh integration | 05-08 | 10, 11, 16 |
 | 10 | Permanent final-period reconciliation | 02-07, 09 | 6-8, 12 |
 | 11 | Correction, access, and historical-stability verification | 02-10 | 12-14 |
 | 12 | User documentation and release verification | 01-11 | 1-16 |
 
-Stages 02, 03, and 04 can proceed independently after the addon shell. Stages 07 and 08 can proceed independently after shared result and table work. Stage 09 can be split into Kesehatan, Ketenagakerjaan, and THR bridge work. Stage 10 waits for bridge classifications because annual net income and deductions must include the configured BPJS treatment and same-period THR gross.
+Stages 02, 03, and 04 can proceed independently after the addon shell. Stages 07 and 08 can proceed independently after shared result and table work. Stage 09 can be split into Kesehatan and Ketenagakerjaan bridge work plus the THR/PPh integration. Stage 10 waits for source classifications because annual net income and deductions must include the configured BPJS treatment and same-period THR gross.
 
 ### 01. Addon shell and base-only install
 
@@ -108,18 +108,18 @@ Stages 02, 03, and 04 can proceed independently after the addon shell. Stages 07
 - Do not run annual final-period reconciliation for non-permanent employees.
 - Test monthly, daily, weekly, unit, and job-completion cases; both sides and the exact Rp2,500,000 threshold; invalid workdays; and the 50%-of-total-gross Article 17 path.
 
-### 09. Optional BPJS and THR bridges
+### 09. Optional BPJS bridges and THR integration
 
-Implement the Kesehatan, Ketenagakerjaan, and THR bridges separately; none is required by the core addon.
+Implement the Kesehatan and Ketenagakerjaan bridges separately. THR integration is part of `l10n_id_payroll` and does not require a separate addon.
 
 - **Kesehatan bridge:** depend on PPh 21 and `l10n_id_payroll_bpjs_kes`. Read `l10n_id_bpjs_kes_result_kind` from payslip lines. Map standard employee/employer results, additional-family employee result, adjustments, and copied reversals. Preserve source company and contribution month from the result line and reporting month from the source payslip.
 - **Ketenagakerjaan bridge:** depend on PPh 21 and `l10n_id_payroll_bpjs_ket`. Read `l10n_id_bpjs_ket_result_kind`, program, share, company, and contribution month. Preserve reporting month from the source payslip. Cover JHT/JKK/JKM/JP standard results and signed adjustment/reversal kinds.
 - For permanent employees, apply the spec's taxable, excluded, and deductible treatment for BPJS result kinds. Map by employee category and calculation method; never reuse the permanent mapping automatically for non-permanent employees. Stop calculation if the required category/method mapping is missing.
 - Do not add a dependency from either BPJS addon to PPh 21. Use the existing auto-install bridge pattern already used by the BPJS Kesehatan accounting companion.
 - Test core PPh installation without a bridge, each bridge installed alone with its BPJS addon, both bridges installed together, rule-code changes, signed adjustments, refunds, and the distinction between source BPJS periods and host PPh tax period.
-- **THR bridge:** depend on PPh 21 and `l10n_id_payroll_thr`, never in the reverse direction. Identify the source with a stable THR result kind and retain event, company, payslip, and snapshot references. For permanent and monthly-paid non-permanent employees, aggregate same-period taxable THR with other taxable income and subtract confirmed PPh already withheld in that period. Include permanent-worker THR in the existing final-period reconciliation and keep one active final snapshot.
-- Do not apply monthly TER to non-monthly non-permanent THR. PMK 168/2023 does not define the method for that separately paid THR case; stop with an actionable message until a tax-role-reviewed method is documented. Test the blocking path and verify the base THR addon still calculates without PPh.
-- If THR is paid/due after employment ends and PPh would classify the payment as a former-employee payment, block the bridge because PPh 21 v1 excludes former employees. If a final snapshot predates a later THR source, require explicit replacement/recalculation or block instead of changing the finalized snapshot.
+- **THR/PPh integration:** identify the THR source with a stable result kind and retain event, company, payslip, and snapshot references. For permanent and monthly-paid non-permanent employees, aggregate same-period taxable THR with other taxable income and subtract confirmed PPh already withheld in that period. Include permanent-worker THR in the existing final-period reconciliation and keep one active final snapshot. This integration lives in `l10n_id_payroll`; no separate THR or bridge addon is installed.
+- Do not apply monthly TER to non-monthly non-permanent THR. PMK 168/2023 does not define the method for that separately paid THR case; stop with an actionable message until a tax-role-reviewed method is documented. Test the blocking path and verify THR remains payable when PPh withholding is blocked.
+- If THR is paid/due after employment ends and PPh would classify the payment as a former-employee payment, block PPh withholding because PPh 21 v1 excludes former employees. If a final snapshot predates a later THR source, require explicit replacement/recalculation or block instead of changing the finalized snapshot.
 
 ### 10. Permanent final-period reconciliation
 
@@ -144,9 +144,9 @@ Implement the Kesehatan, Ketenagakerjaan, and THR bridges separately; none is re
 ### 12. User documentation and release verification
 
 - Add an English README covering installation, independent addon choices, profile setup, tax table versions, salary-rule classifications, monthly/non-monthly payslips, final reconciliation, prior employer certificates, PPh result inspection, snapshot behavior, and current out-of-scope items.
-- Explain that optional bridges are installed only when PPh 21 and the corresponding BPJS addon are both present. Document which source fields are preserved and the tax-period distinction.
+- Explain that optional BPJS bridge addons require PPh 21 and the corresponding BPJS addon. THR-to-PPh source mapping remains in `l10n_id_payroll`; document which source fields are preserved and the tax-period distinction.
 - Document the non-permanent threshold calculation and examples around Rp2,500,000, plus permanent final-period and negative-result examples.
-- Verify install/test combinations: foundation + PPh only; plus BPJS Kesehatan and its bridge; plus BPJS Ketenagakerjaan and its bridge; plus THR and its bridge; and supported combinations with both BPJS addons and THR installed together.
+- Verify the PPh workflow with THR results in `l10n_id_payroll`, and with each supported BPJS bridge and both BPJS bridges together. No separate THR addon or THR bridge is installed.
 - Verify intended PPh tests were collected and run in the implementation release job. Do not treat an Odoo command that selected no PPh tests as verification.
 - Confirm no bukti potong, Coretax, tax report export, deposit, or filing feature was introduced.
 
@@ -177,21 +177,20 @@ Use the repository's `BaseCommon`, ORM, and `Form` conventions. Keep tests in `t
 
 | Addon | Main test groups | Prior art |
 | --- | --- | --- |
-| `l10n_id_payroll_pph21` | tax setup and access; statutory data; rule classification; permanent TER; final reconciliation; non-permanent methods; snapshots and corrections | `l10n_id_payroll/tests/test_fixed_allowance.py`; BPJS Kesehatan standard/review/reconciliation tests; BPJS Ketenagakerjaan configuration, standard, snapshot, refund, and reconciliation tests |
+| `l10n_id_payroll_pph21` | tax setup and access; statutory data; rule classification; permanent TER; final reconciliation; non-permanent methods; snapshots and corrections; THR same-period inclusion and unsupported-cadence blocking | `l10n_id_payroll/tests/test_fixed_allowance.py`; `l10n_id_payroll/tests/test_pph21_payroll_workflow.py`; THR payslip tests |
 | `l10n_id_payroll_pph21_bpjs_kes` | result-kind mapping, employee/employer/family classification, adjustment, refund, period context | `l10n_id_payroll_bpjs_kes/tests/test_standard_contribution.py`, `test_family_contribution.py`, `test_safeguards_concurrency.py` |
 | `l10n_id_payroll_pph21_bpjs_ket` | program/share mapping, adjustment/reversal, period context, taxable/deduction rules | `l10n_id_payroll_bpjs_ket/tests/test_standard_contribution.py`, `test_contribution_adjustments.py`, `test_refunds_and_replacements.py` |
-| `l10n_id_payroll_pph21_thr` | stable THR result identity, same-period cumulative gross/delta, final-period inclusion, corrections, non-monthly non-permanent blocking | `.scratch/l10n_id_payroll_thr/spec.md`; `l10n_id_payroll_thr` public payslip tests |
 
 ## Release gates
 
 - Confirmed 2026 and 2027 statutory tables are complete, versioned, and covered at boundaries.
 - Missing or ambiguous employee, employer, tax-ID, classification, statutory, and payment-basis inputs stop calculation with useful errors.
 - The base PPh addon installs and calculates without either BPJS addon.
-- The base PPh addon installs without THR; when THR and PPh 21 are both installed, the optional bridge uses same-period gross for permanent and monthly-paid non-permanent workers.
-- Tax-role review confirms the monthly-paid non-permanent THR classification before the bridge enables that calculation path.
-- The THR bridge includes taxable THR in permanent final-period history and does not create a second active final snapshot.
-- The THR bridge blocks non-monthly non-permanent THR until a legally supported method is documented; monthly TER is never substituted.
-- The THR bridge blocks post-termination cases outside PPh 21 v1 and never changes a confirmed final snapshot to include later THR implicitly.
+- THR results in `l10n_id_payroll` use same-period gross for permanent and monthly-paid non-permanent workers when the configured PPh method supports it.
+- Tax-role review confirms the monthly-paid non-permanent THR classification before that withholding path is enabled.
+- The THR integration includes taxable THR in permanent final-period history and does not create a second active final snapshot.
+- PPh withholding blocks non-monthly non-permanent THR until a legally supported method is documented; monthly TER is never substituted.
+- PPh withholding blocks post-termination cases outside PPh 21 v1 and never changes a confirmed final snapshot to include later THR implicitly.
 - Each bridge consumes semantic result metadata and preserves source periods without treating them as PPh tax periods.
 - Every seeded BPJS classification used for non-permanent employees has a validated statutory basis; a missing category/method mapping blocks release of that calculation path.
 - Permanent monthly/final calculations and all non-permanent methods pass the public payslip workflow tests.
@@ -220,10 +219,10 @@ Use the repository's `BaseCommon`, ORM, and `Form` conventions. Keep tests in `t
 - [ADR 0010: independent Indonesian payroll addons](../../docs/adr/0010-keep-indonesian-payroll-features-independent.md)
 - [ADR 0013: group PPh 21 history by employer NPWP](../../docs/adr/0013-group-pph21-history-by-employer-npwp.md)
 - [ADR 0015: connect THR to PPh 21 through an optional bridge](../../docs/adr/0015-connect-thr-to-pph21-through-optional-bridge.md)
-- [THR spec](../l10n_id_payroll_thr/spec.md)
-- [THR implementation plan](../l10n_id_payroll_thr/plan.md)
-- [BPJS Kesehatan spec and implementation plan](../l10n_id_payroll_bpjs_kes/implementation-plan.md)
-- [BPJS Ketenagakerjaan spec](../l10n_id_payroll_bpjs_ket/spec.md)
+- [THR spec](../Indonesian-payroll-thr/spec.md)
+- [THR implementation plan](../Indonesian-payroll-thr/plan.md)
+- [BPJS Kesehatan spec and implementation plan](../indonesian-payroll-bpjs-kesehatan/implementation-plan.md)
+- [BPJS Ketenagakerjaan spec](../indonesian-payroll-bpjs-ketenagakerjaan/spec.md)
 - [PMK 112/PMK.03/2022, as amended by PMK 136/2023 (official consolidated text)](https://jdih.kemenkeu.go.id/download/b0704e44-4871-4180-a453-ad3246d7a8bd/PMK%20112%202022.pdf)
 - [DJP Coretaxpedia: Apa itu TKU](https://www.pajak.go.id/id/coretaxpedia/apa-itu-tku)
 - [DJP Coretaxpedia: Pencantuman NITKU pada bukti potong](https://pajak.go.id/id/coretaxpedia/pencantuman-nitku-pada-bukti-potong)
