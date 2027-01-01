@@ -14,6 +14,39 @@ to a monthly contract to show basic wage as a separate payslip result. The
 starter has no allowance, deduction, tax, proration, or net-pay rules. Configure
 those features in each company's salary structure.
 
+## Contract wage bases and overtime evidence
+
+On the employee's Payroll information, review the effective contract version
+and choose its **Payroll Wage Basis**. **Monthly** uses the contract's full
+monthly **Wage**. **Daily** uses the agreed daily rate for each paid workday;
+this rate is independent of the contract's payment schedule. **Hourly** uses
+the agreed hourly rate for supported regular hours on the payslip's `WORK100`
+line. **Unit/Result** uses the agreed rate for one named output multiplied by
+the positive quantity on the payslip's `UNIT_RESULT` line. The contract version
+retains the agreed amounts, and the payslip shows the selected basis and
+calculated basic-wage result through the existing `BASIC_WAGE` rule.
+
+Keep full monthly entitlements separate from the paid result. The contract's
+monthly **Wage** and fixed-allowance entitlements remain source values. A
+company's configured proration rules can reduce the monthly payslip amount
+without changing those entitlements. Review the contract version alongside the
+payslip when checking the agreed basis and paid amount.
+
+Create overtime evidence from a payslip's **Overtime Evidence** tab or open
+**Payroll > Overtime Evidence**. The linked payroll record supplies the worker,
+company, and period. Record the written or electronic instruction, scheduled
+and actual start and end times, the worker's agreement, when agreement was
+recorded, and its evidence reference. Missing evidence or an agreement that is
+not recorded as agreed keeps the evidence in **To Review** and blocks its
+review. Editing reviewed evidence returns it to **To Review**. Incomplete
+overtime evidence does not block an unrelated regular payslip.
+
+This workflow records and reviews overtime evidence; it does not provide
+attendance devices, general timesheets, or automatic overtime-pay calculation.
+UU 27/2026 Pasal 116(2)-(3) sets the general overtime multipliers and hourly
+wage base. Details and sector exceptions remain subject to Pasal 116(5) and
+applicable implementing rules ([official UU 27/2026 text](https://jdih.kemnaker.go.id/peraturan/baca_digital/3126)).
+
 ## Fixed monthly allowances
 
 On the employee's Payroll information, select a contract version and enter its

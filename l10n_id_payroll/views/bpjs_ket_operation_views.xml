@@ -47,12 +47,17 @@
                             <field name="employee_id" readonly="id"
                                    invisible="operation_type in (False, 'employer_registration', 'employer_update')"
                                    required="operation_type not in (False, 'employer_registration', 'employer_update')"/>
+                            <p class="text-muted"
+                               invisible="operation_type != 'participant_registration'">
+                                For an existing participant, enter KPJ as the field and
+                                the agency-issued participant number as its value.
+                            </p>
                             <field name="participant_field"
-                                   invisible="operation_type != 'participant_change'"
+                                   invisible="operation_type not in ('participant_registration', 'participant_change')"
                                    required="operation_type == 'participant_change' and state == 'preparation'"
                                    readonly="state != 'preparation'"/>
                             <field name="participant_value"
-                                   invisible="operation_type != 'participant_change'"
+                                   invisible="operation_type not in ('participant_registration', 'participant_change')"
                                    required="operation_type == 'participant_change' and state == 'preparation'"
                                    readonly="state != 'preparation'"/>
                             <field name="wage" invisible="operation_type != 'wage_change'"
