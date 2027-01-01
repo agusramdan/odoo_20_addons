@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Implementation boundary:** Read the [plan](../plan.md) and audit the listed models and public workflow tests first. Implement only confirmed gaps in **l10n_id_payroll**; do not create a separate addon or reuse BPJS Kesehatan participation as JKN evidence.
+
 - [ ] HR can record effective-dated, non-overlapping participation periods for JHT, JKK, JKM, JP, and JKP by employee and employer, with applicable and not-applicable states represented explicitly.
 - [ ] HR can record effective-dated JKN PPU enrollment through the same employer as the JKP record.
 - [ ] A JKP participation record stores the actual registration date separately from its contribution-month period.

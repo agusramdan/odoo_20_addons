@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Implementation boundary:** Read the [plan](../plan.md) and audit the listed models and public workflow tests first. Implement only confirmed gaps in the shared **l10n_id_payroll** feature.
+
 - [ ] A payroll user can enter signed adjustments for a supported program and employee/employer share on a later regular payslip.
 - [ ] Each adjustment requires the original contribution month and a non-empty reason.
 - [ ] Positive adjustments increase and negative adjustments decrease the selected program/share result.

@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Implementation boundary:** Read the [plan](../plan.md) and audit the listed models and public workflow tests first. Implement only confirmed gaps in the shared **l10n_id_payroll** feature.
+
 - [ ] A calendar-month payslip for an IDR company calculates the full monthly wage base from reviewed basic wage plus full monthly fixed allowances, independent of payslip proration.
 - [ ] JHT results show the 2% employee share and 3.7% employer share.
 - [ ] JKK uses the company’s dated risk class and standard rate; JKM uses the 0.30% employer rate.

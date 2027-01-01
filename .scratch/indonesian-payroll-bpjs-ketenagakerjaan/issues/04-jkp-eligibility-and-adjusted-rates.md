@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Implementation boundary:** Read the [plan](../plan.md) and audit the listed models and public workflow tests first. Implement only confirmed gaps in the shared **l10n_id_payroll** feature, preserving Ketenagakerjaan-owned JKN evidence.
+
 - [ ] A valid active JKP enrollment selects the JKK rate for JKP participants based on the company risk class: 0.10%, 0.40%, 0.75%, 1.13%, or 1.60%.
 - [ ] A valid active JKP enrollment selects the 0.20% employer JKM rate.
 - [ ] Employees without active JKP enrollment use the standard JKK and JKM rates.

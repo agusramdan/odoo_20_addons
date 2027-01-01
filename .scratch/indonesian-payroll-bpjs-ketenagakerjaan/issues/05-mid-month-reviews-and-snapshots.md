@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Implementation boundary:** Read the [plan](../plan.md) and audit the listed models and public workflow tests first. Implement only confirmed gaps in the shared **l10n_id_payroll** feature.
+
 - [ ] HR can record a reasoned contribution-month review when employee wage, fixed allowances, or program enrollment changes within the month.
 - [ ] A Payroll Manager can record a reasoned review when employer size, JKK risk class, or statutory parameters change within the month.
 - [ ] A review identifies the source records and contribution state used for that full month; the addon does not prorate wages or rates or silently select between conflicting periods.

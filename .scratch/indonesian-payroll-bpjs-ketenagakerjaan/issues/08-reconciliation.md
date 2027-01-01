@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Implementation boundary:** Read the [plan](../plan.md) and audit the listed models and public workflow tests first. Implement only confirmed gaps in the shared **l10n_id_payroll** feature.
+
 - [ ] A payroll user can select a company and reporting month and print or view the confirmed BPJS Ketenagakerjaan reconciliation summary.
 - [ ] The summary separates JHT, JKK, JKM, and JP, and separates employee and employer shares where applicable.
 - [ ] The report includes standard contributions, signed adjustments, and refunds/reversals, while retaining each transaction’s original contribution month.

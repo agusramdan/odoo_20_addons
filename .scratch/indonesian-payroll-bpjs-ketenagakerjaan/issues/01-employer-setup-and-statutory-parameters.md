@@ -1,10 +1,12 @@
 # 01: Employer setup and statutory parameters
 
-**What to build:** Let payroll managers configure the employer information and effective-dated statutory values needed to calculate BPJS Ketenagakerjaan payroll for each company. The new addon must depend only on the Indonesian payroll foundation and remain independent of BPJS Kesehatan and payroll accounting.
+**What to build:** Review and complete the shared-core employer configuration and effective-dated statutory values needed for BPJS Ketenagakerjaan payroll. Extend **l10n_id_payroll**; do not create a separate Ketenagakerjaan addon. Keep BPJS Kesehatan workflow data and optional accounting integration independent.
 
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
+
+**Implementation boundary:** Read the [plan](../plan.md) and audit the listed models and public workflow tests first. Implement only acceptance criteria that are confirmed gaps.
 
 - [ ] A payroll manager can record an effective-dated employer size of micro, small, medium, or large for each company.
 - [ ] A payroll manager can record one effective-dated BPJS-assigned JKK workplace-risk class per company, using the five statutory classes.

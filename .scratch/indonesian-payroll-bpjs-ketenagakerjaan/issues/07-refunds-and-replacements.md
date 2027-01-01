@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Implementation boundary:** Read the [plan](../plan.md) and audit the listed models and public workflow tests first. Implement only confirmed gaps in the shared **l10n_id_payroll** feature.
+
 - [ ] Refunding a finalized payslip reverses each original program/share result and every adjustment using its original amount and context; later setup changes do not recalculate a reversal.
 - [ ] A contribution can be fully reversed only once.
 - [ ] A replacement contribution can be confirmed after the original is fully reversed or canceled, but cannot coexist with an active original contribution.
