@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="res_partner_form_pph21_recipient_classification" model="ir.ui.view">
-        <field name="name">res.partner.form.pph21.recipient.classification</field>
+    <record id="res_partner_view_form_pph21_recipient_classification" model="ir.ui.view">
+        <field name="name">res.partner.view.form.inherit.pph21.recipient.classification</field>
         <field name="model">res.partner</field>
         <field name="inherit_id" ref="base.view_partner_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//notebook" position="inside">
+            <xpath expr="//page[@name='contact_addresses']/parent::notebook" position="inside">
                 <page
                     name="pph21_recipient_classification"
                     string="PPh 21 Classification"
@@ -19,7 +19,7 @@
                             <field name="residency_scope"/>
                             <field name="recipient_category"/>
                             <field name="payment_pattern"/>
-                                    <field name="former_employee_id"/>
+                            <field name="former_employee_id"/>
                             <field name="review_state" readonly="1"/>
                             <field name="route_state" readonly="1"/>
                             <field name="block_reason" readonly="1"/>

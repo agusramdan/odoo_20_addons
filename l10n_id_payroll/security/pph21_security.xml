@@ -44,7 +44,7 @@
             ('snapshot_id.employer_id.user_ids', 'in', [user.id])]
         </field>
     </record>
-    <record id="rule_pph26_snapshot_company" model="ir.access">
+    <record id="l10n_id_payroll_pph26_calculation_snapshot_rule_company" model="ir.access">
         <field name="name">PPh 26 snapshots: available companies</field>
         <field name="model_id" ref="model_l10n_id_payroll_pph26_calculation_snapshot" />
         <field name="operation">crud</field>
@@ -52,7 +52,7 @@
             ['&amp;', ('employee_id', 'access', 'read'), '|', ('paying_company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]
         </field>
     </record>
-    <record id="rule_pph26_snapshot_line_company" model="ir.access">
+    <record id="l10n_id_payroll_pph26_calculation_snapshot_line_rule_company" model="ir.access">
         <field name="name">PPh 26 snapshot lines: available companies</field>
         <field name="model_id" ref="model_l10n_id_payroll_pph26_calculation_snapshot_line" />
         <field name="operation">crud</field>

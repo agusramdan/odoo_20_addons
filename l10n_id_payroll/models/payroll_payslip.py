@@ -25,6 +25,13 @@ _REFUND_CLAIM_WORKFLOW_CONTEXT_TOKEN = object()
 class HrPayslip(models.Model):
     _inherit = "payroll.payslip"
 
+    l10n_id_overtime_evidence_ids = fields.One2many(
+        "l10n.id.payroll.overtime.evidence",
+        "payslip_id",
+        string="Overtime Evidence",
+        copy=False,
+    )
+
     l10n_id_wage_basis = fields.Selection(
         related="contract_id.l10n_id_wage_basis",
         string="Wage Basis",
@@ -1269,3 +1276,28 @@ class HrPayslip(models.Model):
             )
             lines_dict[f"{key}-allowance-{allowance.id}"] = line_dict
         return localdict, lines_dict
+
+    def _l10n_id_pph21_check_former_employee(self):
+        self.ensure_one()
+        payment_date = fields.Date.to_date(self.l10n_id_pph21_payment_date)
+        contract_end = self.contract_id.contract_date_end
+        former_classification = self.env[
+            "l10n.id.payroll.pph21.recipient.classification"
+        ].search(
+            [
+                ("partner_id", "=", self.employee_id.work_contact_id.id),
+                ("company_id", "=", self.company_id.id),
+                ("tax_year", "=", payment_date.year if payment_date else False),
+                ("recipient_category", "=", "former_employee"),
+            ],
+            limit=1,
+        )
+        if former_classification or (
+            payment_date and contract_end and contract_end < payment_date
+        ):
+            raise UserError(
+                self.env._(
+                    "Former-employee payments must use the reviewed irregular "
+                    "payment record; monthly TER and PPh26 fallbacks are unsupported."
+                )
+            )

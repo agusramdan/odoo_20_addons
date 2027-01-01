@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="pph21_pension_profile_list" model="ir.ui.view">
-        <field name="name">pph21.pension.profile.list</field>
+    <record id="l10n_id_payroll_pph21_pension_profile_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.pension.profile.view.list</field>
         <field name="model">l10n.id.payroll.pph21.pension.profile</field>
         <field name="arch" type="xml">
             <list>
@@ -16,8 +16,8 @@
         </field>
     </record>
 
-    <record id="pph21_pension_profile_form" model="ir.ui.view">
-        <field name="name">pph21.pension.profile.form</field>
+    <record id="l10n_id_payroll_pph21_pension_profile_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.pension.profile.view.form</field>
         <field name="model">l10n.id.payroll.pph21.pension.profile</field>
         <field name="arch" type="xml">
             <form string="PPh 21 Pension Tax Profile">
@@ -63,8 +63,8 @@
         <field name="view_mode">list,form</field>
     </record>
 
-    <record id="pph21_pension_payment_list" model="ir.ui.view">
-        <field name="name">pph21.pension.payment.list</field>
+    <record id="l10n_id_payroll_pph21_pension_payment_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.pension.payment.view.list</field>
         <field name="model">l10n.id.payroll.pph21.pension.payment</field>
         <field name="arch" type="xml">
             <list decoration-success="state == 'confirmed'" decoration-warning="state == 'draft'">
@@ -81,8 +81,8 @@
         </field>
     </record>
 
-    <record id="pph21_pension_payment_form" model="ir.ui.view">
-        <field name="name">pph21.pension.payment.form</field>
+    <record id="l10n_id_payroll_pph21_pension_payment_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.pension.payment.view.form</field>
         <field name="model">l10n.id.payroll.pph21.pension.payment</field>
         <field name="arch" type="xml">
             <form string="PPh 21 Pension Payment">

@@ -3,6 +3,7 @@ from datetime import date
 from odoo import Command
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import Form, tagged
+
 from odoo.addons.base.tests.common import BaseCommon
 
 
@@ -27,6 +28,12 @@ class TestPph21FormerEmployeePayment(BaseCommon):
         self.env.user.write(
             {"company_ids": [Command.link(former_company.id)]}
         )
+        self.env.invalidate_all()
+        self.env = self.env(
+            context=dict(
+                self.env.context, allowed_company_ids=[company.id, former_company.id]
+            )
+        )
         employer = self.env["l10n.id.payroll.pph21.employer"].create(
             {
                 "name": "Withholding Employer Group",
@@ -50,9 +57,10 @@ class TestPph21FormerEmployeePayment(BaseCommon):
                 "company_id": former_company.id,
                 "nitku": "3456789012345678900002",
                 "date_start": date(2025, 1, 1),
-                "date_end": date(2025, 12, 31),
+                "date_end": date(2026, 12, 31),
             }
         )
+        self.env.invalidate_all()
         employee = self.env["hr.employee"].with_company(former_company).create(
             {
                 "name": "Former Employee",
@@ -87,9 +95,13 @@ class TestPph21FormerEmployeePayment(BaseCommon):
                 "tax_id_source": "Verified NIK 2026-04-01",
             }
         )
+        payment = self._create_payment(classification, employment, **overrides)
+        return company, employer, employee, employment, payer_mapping, payment
+
+    def _create_payment(self, classification, employment, **overrides):
         payment_values = {
             "classification_id": classification.id,
-            "company_id": company.id,
+            "company_id": classification.company_id.id,
             "former_employment_id": employment.id,
             "former_employment_evidence": "Former employment record FE-26-01",
             "payment_type": "bonus",
@@ -100,10 +112,9 @@ class TestPph21FormerEmployeePayment(BaseCommon):
             "gross_amount": 60_000_000,
         }
         payment_values.update(overrides)
-        payment = self.env[
+        return self.env[
             "l10n.id.payroll.pph21.former.employee.payment"
         ].create(payment_values)
-        return company, employer, employee, employment, payer_mapping, payment
 
     def test_supported_irregular_income_uses_article17_and_freezes_inputs(self):
         company, employer, employee, employment, payer_mapping, payment = (
@@ -129,7 +140,7 @@ class TestPph21FormerEmployeePayment(BaseCommon):
         payment.action_confirm()
         self.assertEqual(payment.state, "confirmed")
         self.assertEqual(payment.employer_mapping_id_snapshot, payer_mapping)
-        self.assertEqual(payment.employer_npwp_snapshot, "345678901234567")
+        self.assertEqual(payment.employer_npwp_snapshot, "0345678901234567")
         self.assertEqual(
             payment.employer_nitku_snapshot, "3456789012345678900001"
         )
@@ -145,26 +156,85 @@ class TestPph21FormerEmployeePayment(BaseCommon):
         self.assertEqual(payment.gross_amount_snapshot, 60_000_000)
         self.assertEqual(payment.withholding_amount, 3_000_000)
 
+    def test_article17_combines_branches_only_in_the_same_masa_pajak(self):
+        company, employer, employee, employment, mapping, first = self._make_payment(
+            payment_date=date(2026, 4, 1)
+        )
+        march = self._create_payment(
+            first.classification_id,
+            employment,
+            payment_date=date(2026, 3, 31),
+            payment_reference="March bonus",
+        )
+        march.action_calculate()
+        march.action_confirm()
+
+        branch = employee.company_id
+        self.env.invalidate_all()
+        classification = first.classification_id.with_company(branch).copy(
+            {"company_id": branch.id}
+        )
+        second = self._create_payment(
+            classification,
+            employment,
+            payment_reference="April branch award",
+            payment_type="tantiem",
+            gross_amount=20_000_000,
+        )
+        first.action_calculate()
+        self.env.invalidate_all()
+        second = second.with_context(allowed_company_ids=branch.ids)
+        second.action_calculate()
+        first.action_confirm()
+        self.assertEqual(first.withholding_amount, 3_000_000)
+        self.env.invalidate_all()
+        with self.assertRaisesRegex(UserError, "recalculate"):
+            second.action_confirm()
+
+        self.env.invalidate_all()
+        second.action_calculate()
+        second.action_confirm()
+        self.assertEqual(second.taxable_gross, 80_000_000)
+        self.assertEqual(second.tax_amount_before_multiplier, 6_000_000)
+        self.assertEqual(second.withholding_amount, 3_000_000)
+        self.assertEqual(second.result_amount, -3_000_000)
+        self.assertEqual(second.gross_amount_snapshot, 20_000_000)
+        self.assertEqual(second.employer_npwp_snapshot, employer.npwp)
+        self.assertEqual(second.company_id, branch)
+        self.assertEqual(second.employer_nitku_snapshot, "3456789012345678900002")
+        self.assertEqual(first.company_id, company)
+        self.assertEqual(first.employer_nitku_snapshot, mapping.nitku)
+        self.assertEqual(first.taxable_gross, 60_000_000)
+        self.assertEqual(first.gross_amount_snapshot, 60_000_000)
+        with self.assertRaisesRegex(UserError, "confirmed"):
+            first.classification_id.write({"partner_id": self.env.user.partner_id.id})
+        with self.assertRaisesRegex(UserError, "confirmed"):
+            employer.write({"npwp": "123456789012345"})
+
     def test_missing_payment_type_or_evidence_is_rejected_at_calculation(self):
-        for values, message in (
-            ({"payment_type": False}, "payment type is required"),
-            ({"payment_type_evidence": False}, "payment type evidence is required"),
-            ({"former_employment_evidence": False}, "former employment evidence is required"),
-            ({"source_evidence": False}, "payment source evidence is required"),
+        payment = self._make_payment()[-1]
+        for field_name, message in (
+            ("payment_type", "payment type is required"),
+            ("payment_type_evidence", "Payment type evidence is required"),
+            ("former_employment_evidence", "Former employment evidence is required"),
+            ("source_evidence", "Payment source evidence is required"),
         ):
-            with self.subTest(values=values):
-                payment = self._make_payment(**values)[-1]
+            with self.subTest(field=field_name):
+                original = payment[field_name]
+                payment[field_name] = False
                 with self.assertRaisesRegex(UserError, message):
                     payment.action_calculate()
+                payment[field_name] = original
 
     def test_unsupported_termination_and_post_termination_payments_are_rejected(self):
+        payment = self._make_payment()[-1]
         for payment_type in (
             "severance",
             "termination_compensation",
             "post_termination_thr",
         ):
             with self.subTest(payment_type=payment_type):
-                payment = self._make_payment(payment_type=payment_type)[-1]
+                payment.payment_type = payment_type
                 with self.assertRaisesRegex(UserError, "unsupported former-employee"):
                     payment.action_calculate()
 
@@ -184,7 +254,7 @@ class TestPph21FormerEmployeePayment(BaseCommon):
             }
         )
 
-        with self.assertRaisesRegex(UserError, "monthly TER is not supported"):
+        with self.assertRaisesRegex(UserError, "Monthly TER is not supported"):
             payment.action_calculate()
 
     def test_record_access_is_limited_to_pph21_users(self):
@@ -194,10 +264,9 @@ class TestPph21FormerEmployeePayment(BaseCommon):
                 "name": "Payroll Read Denied",
                 "login": "payroll-read-denied",
                 "company_ids": [Command.set(self.env.company.ids)],
-                "groups_id": [Command.set(self.env.ref("base.group_user").ids)],
+                "group_ids": [Command.set(self.env.ref("base.group_user").ids)],
             }
         )
-
 
         with self.assertRaises(AccessError):
             payment.with_user(reader).read(["state"])
@@ -207,6 +276,7 @@ class TestPph21FormerEmployeePayment(BaseCommon):
         idr = self.env.ref("base.IDR")
         idr.sudo().rounding = 1.0
         company.sudo().currency_id = idr
+        self.env.invalidate_all()
         employee = self.env["hr.employee"].with_company(company).create(
             {"name": "Stale Payroll Employee", "company_id": company.id}
         )
@@ -227,6 +297,7 @@ class TestPph21FormerEmployeePayment(BaseCommon):
                 "rule_ids": [Command.set(withholding_rule.ids)],
             }
         )
+        self.env.invalidate_all()
         payslip_model = self.env["payroll.payslip"].with_company(company).with_context(
             default_employee_id=employee.id,
             default_contract_id=employment.id,

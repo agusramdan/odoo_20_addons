@@ -184,20 +184,20 @@ access_bpa1_outcome_officer,BPA1 manual outcomes: PPh officer,l10n.id.bpa1.outco
 access_bpa1_export_officer,BPA1 export wizard: PPh officer,l10n.id.bpa1.export,l10n_id_payroll.group_pph21_user,crud,
 access_bpa1_export_line_officer,BPA1 export wizard rows: PPh officer,l10n.id.bpa1.export.line,l10n_id_payroll.group_pph21_user,crud,
 access_pph21_recipient_classification_user,PPh 21 recipient classification: payroll role,l10n.id.payroll.pph21.recipient.classification,l10n_id_payroll.group_pph21_user,crud,
-restriction_pph21_recipient_classification_company,PPh 21 recipient classification: allowed company and employer,l10n.id.payroll.pph21.recipient.classification,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
+l10n_id_payroll_pph21_recipient_classification_rule_company,PPh 21 recipient classification: allowed company and employer,l10n.id.payroll.pph21.recipient.classification,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
 access_overtime_evidence_payroll_user,Overtime evidence: payroll user,l10n.id.payroll.overtime.evidence,payroll.group_payroll_user,cru,
 access_overtime_evidence_payroll_manager,Overtime evidence: payroll manager,l10n.id.payroll.overtime.evidence,payroll.group_payroll_manager,cru,
 access_overtime_evidence_hr_user,Overtime evidence: HR user,l10n.id.payroll.overtime.evidence,hr.group_hr_user,cru,
 access_overtime_evidence_hr_manager,Overtime evidence: HR manager,l10n.id.payroll.overtime.evidence,hr.group_hr_manager,cru,
-restriction_overtime_evidence_scope,Overtime evidence: accessible worker and company,l10n.id.payroll.overtime.evidence,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('payslip_id', 'access', 'read')]"
+l10n_id_payroll_overtime_evidence_rule_scope,Overtime evidence: accessible worker and company,l10n.id.payroll.overtime.evidence,,crud,"[('company_id', 'in', company_ids), ('employee_id', 'access', 'read'), ('payslip_id', 'access', 'read')]"
 access_pph26_snapshot_user,PPh 26 snapshot: payroll role,l10n.id.payroll.pph26.calculation.snapshot,l10n_id_payroll.group_pph21_user,crud,
 access_pph26_snapshot_line_user,PPh 26 snapshot source line: payroll role,l10n.id.payroll.pph26.calculation.snapshot.line,l10n_id_payroll.group_pph21_user,crud,
 access_pph21_bukan_pegawai_payment_user,Bukan Pegawai payment: assigned employer,l10n.id.payroll.pph21.bukan.pegawai.payment,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
-restriction_pph21_bukan_pegawai_payment_scope,Bukan Pegawai payment: accessible company and employer,l10n.id.payroll.pph21.bukan.pegawai.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
+l10n_id_payroll_pph21_bukan_pegawai_payment_rule_scope,Bukan Pegawai payment: accessible company and employer,l10n.id.payroll.pph21.bukan.pegawai.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
 access_pph21_activity_participant_payment_user,Activity participant payment: assigned employer,l10n.id.payroll.pph21.activity.participant.payment,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
-restriction_pph21_activity_participant_payment_scope,Activity participant payment: accessible company and employer,l10n.id.payroll.pph21.activity.participant.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
+l10n_id_payroll_pph21_activity_participant_payment_rule_scope,Activity participant payment: accessible company and employer,l10n.id.payroll.pph21.activity.participant.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
 access_pph21_pension_profile_user,Pension tax profile: assigned employer,l10n.id.payroll.pph21.pension.profile,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
 access_pph21_pension_payment_user,Pension payment: assigned employer,l10n.id.payroll.pph21.pension.payment,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
-restriction_pph21_pension_payment_scope,Pension payment: accessible company and employer,l10n.id.payroll.pph21.pension.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
+l10n_id_payroll_pph21_pension_payment_rule_scope,Pension payment: accessible company and employer,l10n.id.payroll.pph21.pension.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
 access_pph21_former_employee_payment_user,Former employee payment: assigned employer,l10n.id.payroll.pph21.former.employee.payment,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
-restriction_pph21_former_employee_payment_scope,Former employee payment: accessible company and employer,l10n.id.payroll.pph21.former.employee.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
+l10n_id_payroll_pph21_former_employee_payment_rule_scope,Former employee payment: accessible company and employer,l10n.id.payroll.pph21.former.employee.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"

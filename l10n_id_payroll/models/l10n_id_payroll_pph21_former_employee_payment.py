@@ -1,5 +1,6 @@
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import SQL
 
 from .npwp import normalize_npwp
 
@@ -18,6 +19,8 @@ _FORMER_PAYMENT_INPUT_FIELDS = {
     "gross_amount",
 }
 _FORMER_PAYMENT_RESULT_FIELDS = {
+    "employer_mapping_id_snapshot",
+    "former_employer_mapping_id_snapshot",
     "employer_mapping_id",
     "former_employer_mapping_id",
     "former_employee_snapshot",
@@ -66,64 +69,6 @@ _FORMER_PAYMENT_RESET_VALUES = {
     "withholding_amount": 0,
     "result_amount": 0,
 }
-
-
-class L10nIdPayrollPph21RecipientClassification(models.Model):
-    _inherit = "l10n.id.payroll.pph21.recipient.classification"
-
-    former_employee_id = fields.Many2one(
-        "hr.employee",
-        string="Former Employee",
-        ondelete="restrict",
-        groups="l10n_id_payroll.group_pph21_user",
-        check_company=False,
-    )
-    route_state = fields.Selection(
-        selection_add=[
-            ("former_employee_irregular_payment", "Former Employee Irregular Payment")
-        ],
-        ondelete={"former_employee_irregular_payment": "set default"},
-    )
-
-    @api.depends(
-        "review_state",
-        "residency_scope",
-        "recipient_category",
-        "payment_pattern",
-        "former_employee_id",
-        "residency_source",
-        "recipient_category_source",
-        "payment_pattern_source",
-    )
-    def _compute_route_state(self):
-        super()._compute_route_state()
-        for classification in self:
-            if classification.recipient_category != "former_employee":
-                continue
-            if classification.review_state != "reviewed":
-                continue
-            if classification.residency_scope != "domestic_resident":
-                continue
-            if (
-                classification.payment_pattern == "irregular"
-                and classification.former_employee_id
-            ):
-                classification.route_state = "former_employee_irregular_payment"
-                classification.block_reason = (
-                    "Use a former-employee irregular payment record. "
-                    "Monthly TER is not supported for former employees."
-                )
-            else:
-                classification.route_state = "needs_review"
-                if not classification.former_employee_id:
-                    classification.block_reason = (
-                        "Record the former employee identity before withholding."
-                    )
-                else:
-                    classification.block_reason = (
-                        "Monthly TER is not supported for former employees; "
-                        "review an explicitly supported irregular payment."
-                    )
 
 
 class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
@@ -417,6 +362,7 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
             else:
                 payment.tax_period = False
                 payment.tax_year = False
+
     def write(self, values):
         action_write = (
             self.env.context.get("l10n_id_pph21_former_payment_action_token")
@@ -483,6 +429,29 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
             raise UserError(
                 self.env._("Calculate the former-employee payment before confirming it.")
             )
+        mapping_model = self.env["l10n.id.payroll.pph21.employer.mapping"]
+        payer = mapping_model._resolve_and_lock_for_period(
+            self.company_id, self.payment_date, self.payment_date
+        )
+        mapping_model._resolve_and_lock_for_period(
+            self.former_employment_id.company_id,
+            self.former_employment_id.contract_date_end,
+            self.former_employment_id.contract_date_end,
+        )
+        # A row lock alone leaves a repeatable-read transaction with stale
+        # branch totals. Force a write conflict on the shared employer so Odoo
+        # retries concurrent confirmations without changing audit metadata.
+        employer = payer.employer_id
+        employer.check_access("write")
+        employer.invalidate_recordset(["write_date"])
+        self.env.execute_query(
+            SQL(
+                "UPDATE %s SET write_date = write_date WHERE id = %s",
+                SQL.identifier(employer._table),
+                employer.id,
+            )
+        )
+        employer.modified(["write_date"])
         current_values = self._get_calculation_values()
         for field_name in _FORMER_PAYMENT_RESULT_FIELDS:
             if field_name not in current_values:
@@ -494,19 +463,10 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
             if current_value != current_values[field_name]:
                 raise UserError(
                     self.env._(
-                        "The classification, employment, or employer mapping changed "
+                        "Payment inputs or confirmed period totals changed "
                         "after calculation; recalculate before confirming."
                     )
                 )
-        mapping_model = self.env["l10n.id.payroll.pph21.employer.mapping"]
-        mapping_model._resolve_and_lock_for_period(
-            self.company_id, self.payment_date, self.payment_date
-        )
-        mapping_model._resolve_and_lock_for_period(
-            self.former_employment_id.company_id,
-            self.former_employment_id.contract_date_end,
-            self.former_employment_id.contract_date_end,
-        )
         self.with_context(
             l10n_id_pph21_former_payment_action_token=_FORMER_PAYMENT_ACTION_TOKEN
         ).write(
@@ -673,10 +633,26 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
         version = self.env[
             "l10n.id.payroll.pph21.statutory.year"
         ]._get_active_version(self.tax_year)
-        taxable_values = version._l10n_id_pph21_calculate_article17(gross_amount)
+        npwp = normalize_npwp(payer_mapping.employer_id.npwp)
+        # The reviewed classification and mappings establish employer access.
+        # Company rules can hide another branch, so read only period totals.
+        [(prior_gross, prior_withholding)] = self.sudo()._read_group(
+            [
+                ("state", "=", "confirmed"),
+                ("partner_id", "=", classification.partner_id.id),
+                ("employer_npwp_snapshot", "=", npwp),
+                ("tax_period", "=", self.tax_period),
+            ],
+            aggregates=["gross_amount_snapshot:sum", "withholding_amount:sum"],
+        )
+        taxable_values = version._l10n_id_pph21_calculate_article17(
+            gross_amount + prior_gross
+        )
         multiplier = 1.2 if classification.tax_id_state == "no_valid_tax_id" else 1.0
         tax_before_multiplier = currency.round(taxable_values["tax_due"])
-        withholding = currency.round(tax_before_multiplier * multiplier)
+        withholding = currency.round(
+            tax_before_multiplier * multiplier - prior_withholding
+        )
         return {
             "employer_mapping_id": payer_mapping.id,
             "former_employer_mapping_id": former_mapping.id,
@@ -692,7 +668,7 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
             "payment_type_evidence_snapshot": self.payment_type_evidence,
             "gross_amount_snapshot": gross_amount,
             "source_evidence_snapshot": self.source_evidence,
-            "employer_npwp_snapshot": normalize_npwp(payer_mapping.employer_id.npwp),
+            "employer_npwp_snapshot": npwp,
             "employer_nitku_snapshot": payer_mapping.nitku,
             "former_employer_npwp_snapshot": normalize_npwp(former_mapping.employer_id.npwp),
             "former_employer_nitku_snapshot": former_mapping.nitku,
@@ -715,21 +691,21 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
             "statutory_version_id": version.id,
             "statutory_version_code": version.code,
             "legal_basis_snapshot": (
-                "PMK 168/2023 Pasal 5(1)(h); PPh Pasal 17 on full gross."
+                "PMK 168/2023 Pasal 5(1)(h), 12(8), 16(6), Lampiran II.VII. "
+                "Article 17 on full gross in one Masa Pajak."
             ),
         }
 
-    @api.model_create_multi
-    def create(self, values_list):
+    def _prepare_create_values(self, values_list):
+        values_list = super()._prepare_create_values(values_list)
         for values in values_list:
-            if (
-                values.get("state", "draft") != "draft"
-                or _FORMER_PAYMENT_RESULT_FIELDS.intersection(values)
+            if values.get("state", "draft") != "draft" or any(
+                values.get(name) for name in _FORMER_PAYMENT_RESULT_FIELDS
             ):
                 raise UserError(
                     self.env._("Create draft payments and use actions for results.")
                 )
-        return super().create(values_list)
+        return values_list
 
     def unlink(self):
         if self.filtered(lambda payment: payment.state != "draft"):
@@ -737,33 +713,3 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
                 self.env._("Only draft former-employee payments can be deleted.")
             )
         return super().unlink()
-
-
-class L10nIdPayrollPph21Payslip(models.Model):
-    _inherit = "payroll.payslip"
-
-    def _l10n_id_pph21_withholding_values(self, lines_dict):
-        self.ensure_one()
-        payment_date = fields.Date.to_date(self.l10n_id_pph21_payment_date)
-        contract_end = self.contract_id.contract_date_end
-        former_classification = self.env[
-            "l10n.id.payroll.pph21.recipient.classification"
-        ].search(
-            [
-                ("partner_id", "=", self.employee_id.work_contact_id.id),
-                ("company_id", "=", self.company_id.id),
-                ("tax_year", "=", payment_date.year if payment_date else False),
-                ("recipient_category", "=", "former_employee"),
-            ],
-            limit=1,
-        )
-        if former_classification or (
-            payment_date and contract_end and contract_end < payment_date
-        ):
-            raise UserError(
-                self.env._(
-                    "Former-employee payments must use the reviewed irregular "
-                    "payment record; monthly TER and PPh26 fallbacks are unsupported."
-                )
-            )
-        return super()._l10n_id_pph21_withholding_values(lines_dict)

@@ -10,6 +10,8 @@
 
 - [ ] The former-employee status, payment type, and required inputs are explicit.
 - [ ] Only payment types with a supported statutory method produce a withholding result.
+- [ ] Apply Article 17 to the recipient's combined gross for one Masa Pajak across paying companies and NITKU branches sharing a normalized employer NPWP. Deduct only withholding already confirmed for that recipient, NPWP and period. Exclude earlier periods.
+- [ ] Preserve each confirmed payment's own gross, paying company and NITKU in its immutable audit record. Recalculate stale amounts before confirmation.
 - [ ] Termination severance/compensation and separate post-termination THR do not enter this route.
 - [ ] Missing or ambiguous treatment blocks calculation with a clear reason, and confirmed results retain source inputs for audit.
 

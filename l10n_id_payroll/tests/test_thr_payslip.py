@@ -1954,6 +1954,7 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(thr_line.total, 10_000_000)
 
     def test_monthly_basis_includes_reviewed_fixed_allowances(self):
+        self.env.invalidate_all()
         Allowance = self.env["l10n.id.payroll.fixed.allowance"].with_user(self.hr_user)
         included = Allowance.create(
             {
@@ -2013,6 +2014,7 @@ class TestThrPayslip(BaseCommon):
         self.assertEqual(bonus_line.total, 2_000_000)
 
     def test_basic_plus_fixed_allowances_requires_reviewed_mapping(self):
+        self.env.invalidate_all()
         self.env["l10n.id.payroll.fixed.allowance"].with_user(self.hr_user).create(
             {
                 "name": "Monthly Fixed Housing",
@@ -2021,6 +2023,7 @@ class TestThrPayslip(BaseCommon):
                 "amount": 500_000,
             }
         )
+        self.env.invalidate_all()
         review = self.env["l10n.id.payroll.thr.wage.review"].with_user(
             self.hr_user
         ).create(
@@ -2036,6 +2039,7 @@ class TestThrPayslip(BaseCommon):
             review.action_review()
 
     def test_basic_plus_fixed_allowances_requires_complete_contract_mapping(self):
+        self.env.invalidate_all()
         Allowance = self.env["l10n.id.payroll.fixed.allowance"].with_user(
             self.hr_user
         )
@@ -2055,6 +2059,7 @@ class TestThrPayslip(BaseCommon):
                 "amount": 300_000,
             }
         )
+        self.env.invalidate_all()
         review = self.env["l10n.id.payroll.thr.wage.review"].with_user(
             self.hr_user
         ).create(
@@ -2075,12 +2080,14 @@ class TestThrPayslip(BaseCommon):
         self.assertFalse(review.monthly_wage)
 
     def test_fixed_allowance_mapping_cannot_use_another_contract(self):
+        self.env.invalidate_all()
         other_employee = self.env["hr.employee"].with_user(self.hr_user).create(
             {
                 "name": "Other THR Wage Employee",
                 "company_id": self.company.id,
             }
         )
+        self.env.invalidate_all()
         allowance = self.env["l10n.id.payroll.fixed.allowance"].with_user(
             self.hr_user
         ).create(
@@ -2093,6 +2100,7 @@ class TestThrPayslip(BaseCommon):
         )
 
         with self.assertRaises(ValidationError):
+            self.env.invalidate_all()
             self.env["l10n.id.payroll.thr.wage.review"].with_user(
                 self.hr_user
             ).create(

@@ -1,5 +1,5 @@
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 
 class L10nIdPayrollPph21RecipientClassification(models.Model):
@@ -77,6 +77,38 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
         string="Payment Pattern Evidence",
         groups="l10n_id_payroll.group_pph21_user",
     )
+    name = fields.Char(compute="_compute_name")
+    tax_id_state = fields.Selection(
+        [
+            ("not_reviewed", "Not Reviewed"),
+            ("valid", "Valid NIK/NPWP"),
+            ("no_valid_tax_id", "No Valid Tax ID"),
+        ],
+        string="Tax ID Review",
+        default="not_reviewed",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    tax_id_type = fields.Selection(
+        [("nik", "NIK"), ("npwp", "NPWP")],
+        string="Tax ID Type",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    tax_id_number = fields.Char(
+        string="NIK/NPWP",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    tax_id_source = fields.Char(
+        string="Tax ID Evidence",
+        groups="l10n_id_payroll.group_pph21_user",
+    )
+    former_employee_id = fields.Many2one(
+        "hr.employee",
+        string="Former Employee",
+        ondelete="restrict",
+        groups="l10n_id_payroll.group_pph21_user",
+        check_company=False,
+    )
+
     review_state = fields.Selection(
         [
             ("needs_review", "Needs Review"),
@@ -92,6 +124,11 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
             ("pph26_monthly", "Use Monthly PPh 26 Employee Route"),
             ("commissioner_monthly_ter", "Commissioner Monthly TER"),
             ("unsupported", "Unsupported Route"),
+            ("bukan_pegawai_service_payment", "Bukan Pegawai Service Payment"),
+            ("activity_participant", "Activity Participant"),
+            ("periodic_pension", "Periodic Pension Payment"),
+            ("pension_withdrawal", "Pension Benefit Withdrawal"),
+            ("former_employee_irregular_payment", "Former Employee Irregular Payment"),
         ],
         compute="_compute_route_state",
         store=True,
@@ -108,7 +145,18 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
         "The PPh 21 tax year must be a valid calendar year.",
     )
 
+    @api.depends("partner_id.name", "employer_id.name", "tax_year")
+    def _compute_name(self):
+        for classification in self:
+            classification.name = self.env._(
+                "%(recipient)s - %(employer)s - %(year)s",
+                recipient=classification.partner_id.display_name,
+                employer=classification.employer_id.display_name,
+                year=classification.tax_year,
+            )
+
     @api.depends(
+        "former_employee_id",
         "residency_scope",
         "recipient_category",
         "payment_pattern",
@@ -187,10 +235,7 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
                     "irregular payment pattern."
                 )
             elif classification.recipient_category not in employee_categories:
-                classification.route_state = "unsupported"
-                classification.block_reason = (
-                    "Withholding for this recipient category is not supported yet."
-                )
+                classification._set_payment_route()
             elif classification.payment_pattern not in supported_payment_patterns:
                 classification.route_state = "unsupported"
                 classification.block_reason = (
@@ -203,6 +248,73 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
                     "for the existing employee route."
                 )
 
+    def _set_payment_route(self):
+        self.ensure_one()
+        if self.recipient_category == "bukan_pegawai":
+            self.route_state = "bukan_pegawai_service_payment"
+            self.block_reason = (
+                "Use a Bukan Pegawai service-payment record for the "
+                "supported Article 17 route."
+            )
+        elif self.recipient_category == "activity_participant":
+            self.route_state = "activity_participant"
+            self.block_reason = (
+                "Use an activity-participant payment record with documented "
+                "activity and award evidence."
+            )
+        elif self.recipient_category == "ongoing_pension_income":
+            if self.payment_pattern == "monthly":
+                self.route_state = "periodic_pension"
+                self.block_reason = (
+                    "Use the periodic pension payment workflow for a reviewed "
+                    "domestic-resident pensioner."
+                )
+            else:
+                self.route_state = "unsupported"
+                self.block_reason = (
+                    "Periodic pension income is supported only for a monthly "
+                    "payment pattern."
+                )
+        elif (
+            self.recipient_category
+            == "pension_benefit_withdrawal_during_employment"
+        ):
+            if self.payment_pattern == "one_time":
+                self.route_state = "pension_withdrawal"
+                self.block_reason = (
+                    "Use the employee pension-benefit withdrawal workflow with "
+                    "the full withdrawal gross."
+                )
+            else:
+                self.route_state = "unsupported"
+                self.block_reason = (
+                    "A pension-benefit withdrawal is supported only as a "
+                    "one-time payment."
+                )
+        elif self.recipient_category == "former_employee":
+            if self.payment_pattern == "irregular" and self.former_employee_id:
+                self.route_state = "former_employee_irregular_payment"
+                self.block_reason = (
+                    "Use a former-employee irregular payment record. "
+                    "Monthly TER is not supported for former employees."
+                )
+            else:
+                self.route_state = "needs_review"
+                if not self.former_employee_id:
+                    self.block_reason = (
+                        "Record the former employee identity before withholding."
+                    )
+                else:
+                    self.block_reason = (
+                        "Monthly TER is not supported for former employees; "
+                        "review an explicitly supported irregular payment."
+                    )
+        else:
+            self.route_state = "unsupported"
+            self.block_reason = (
+                "Withholding for this recipient category is not supported yet."
+            )
+
     @api.constrains("tax_year")
     def _check_tax_year(self):
         for classification in self:
@@ -211,13 +323,53 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
                     self.env._("The PPh 21 tax year must be a valid calendar year.")
                 )
 
+    @api.constrains("tax_id_state", "tax_id_type", "tax_id_number")
+    def _check_tax_id_review(self):
+        for classification in self:
+            has_tax_id_type = bool(classification.tax_id_type)
+            has_tax_id_number = bool(
+                classification.tax_id_number
+                and classification.tax_id_number.strip()
+            )
+            if classification.tax_id_state == "valid" and not (
+                has_tax_id_type and has_tax_id_number
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "A valid recipient tax ID review requires its type and "
+                        "number."
+                    )
+                )
+            if classification.tax_id_state in ("not_reviewed", "no_valid_tax_id") and (
+                has_tax_id_type or has_tax_id_number
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "Clear the recipient tax ID type and number unless the "
+                        "review state is valid."
+                    )
+                )
 
-class ResPartner(models.Model):
-    _inherit = "res.partner"
-
-    l10n_id_pph21_recipient_classification_ids = fields.One2many(
-        "l10n.id.payroll.pph21.recipient.classification",
-        "partner_id",
-        string="PPh 21 Recipient Classifications",
-        groups="l10n_id_payroll.group_pph21_user",
-    )
+    def write(self, values):
+        # The stored payment recipient and employer follow this classification.
+        identity_fields = {"partner_id", "employer_id"}.intersection(values)
+        if identity_fields:
+            changed = self.filtered(
+                lambda record: any(
+                    record[key].id != values[key] for key in identity_fields
+                )
+            )
+            # A hidden branch payment must also keep its confirmed identity.
+            if changed and self.env[
+                "l10n.id.payroll.pph21.former.employee.payment"
+            ].sudo().search_count(
+                [("classification_id", "in", changed.ids), ("state", "=", "confirmed")],
+                limit=1,
+            ):
+                raise UserError(
+                    self.env._(
+                        "A confirmed former-employee payment fixes the recipient "
+                        "and employer of its classification."
+                    )
+                )
+        return super().write(values)

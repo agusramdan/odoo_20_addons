@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="pph21_former_employee_payment_list" model="ir.ui.view">
-        <field name="name">pph21.former.employee.payment.list</field>
+    <record id="l10n_id_payroll_pph21_former_employee_payment_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.former.employee.payment.view.list</field>
         <field name="model">l10n.id.payroll.pph21.former.employee.payment</field>
         <field name="arch" type="xml">
             <list decoration-muted="state == 'confirmed'">
@@ -17,8 +17,8 @@
         </field>
     </record>
 
-    <record id="pph21_former_employee_payment_form" model="ir.ui.view">
-        <field name="name">pph21.former.employee.payment.form</field>
+    <record id="l10n_id_payroll_pph21_former_employee_payment_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.former.employee.payment.view.form</field>
         <field name="model">l10n.id.payroll.pph21.former.employee.payment</field>
         <field name="arch" type="xml">
             <form>

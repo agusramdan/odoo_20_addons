@@ -12,7 +12,7 @@
                 <field name="period_end" />
                 <field name="scheduled_start" />
                 <field name="actual_start" />
-                            <field name="missing_evidence" />
+                <field name="missing_evidence" />
                 <field name="evidence_status" widget="badge" />
                 <field name="state" widget="badge" />
             </list>
@@ -116,7 +116,7 @@
         <field name="model">payroll.payslip</field>
         <field name="inherit_id" ref="payroll.hr_payslip_view_form" />
         <field name="arch" type="xml">
-            <xpath expr="//notebook" position="inside">
+            <xpath expr="//page[@name='computation']/parent::notebook" position="inside">
                 <page
                     name="overtime_evidence"
                     string="Overtime Evidence"

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="pph21_bukan_pegawai_payment_list" model="ir.ui.view">
-        <field name="name">pph21.bukan.pegawai.payment.list</field>
+    <record id="l10n_id_payroll_pph21_bukan_pegawai_payment_view_list" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.bukan.pegawai.payment.view.list</field>
         <field name="model">l10n.id.payroll.pph21.bukan.pegawai.payment</field>
         <field name="arch" type="xml">
             <list decoration-success="state == 'confirmed'" decoration-warning="state == 'draft'">
@@ -22,8 +22,8 @@
         </field>
     </record>
 
-    <record id="pph21_bukan_pegawai_payment_form" model="ir.ui.view">
-        <field name="name">pph21.bukan.pegawai.payment.form</field>
+    <record id="l10n_id_payroll_pph21_bukan_pegawai_payment_view_form" model="ir.ui.view">
+        <field name="name">l10n.id.payroll.pph21.bukan.pegawai.payment.view.form</field>
         <field name="model">l10n.id.payroll.pph21.bukan.pegawai.payment</field>
         <field name="arch" type="xml">
             <form string="Bukan Pegawai PPh 21 Service Payment">

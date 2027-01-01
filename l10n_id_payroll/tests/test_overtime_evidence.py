@@ -62,6 +62,7 @@ class TestOvertimeEvidence(BaseCommon):
             }
         )
 
+        self.env.invalidate_all()
         evidence_model = (
             self.env["l10n.id.payroll.overtime.evidence"]
             .with_user(hr_user)

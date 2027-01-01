@@ -7,6 +7,33 @@ This context covers Indonesian payroll, BPJS contributions, PPh 21, and THR Keag
 **PPh 21**:
 Indonesian income tax withheld from domestic individual taxpayers on income related to work, services, or activities.
 
+**PPh recipient classification**:
+A review of a person's tax residency, recipient category and payment pattern for a paying company, withholding employer and tax year. Evidence for all three determines which withholding route payroll can use.
+
+**PPh 26**:
+Withholding for a non-resident individual. Payroll supports monthly employee payments with a reviewed classification and requires eligibility evidence for treaty treatment.
+
+**Irregular commissioner or supervisor income**:
+Irregular remuneration for a board role. Payroll applies monthly **TER** to the supported domestic recipient category.
+
+**Bukan Pegawai**:
+An individual providing services outside employment. The service-payment route applies Article 17 to half the eligible service gross after documented exclusions.
+
+**Activity participant**:
+An individual receiving an award or fee for taking part in an activity. An award from the participant's own permanent employer belongs in the employee calculation.
+
+**Pension tax profile**:
+A pensioner's reviewed PTKP, tax identity, payer, provider and applicable periods for a tax year. It supports periodic payments independently of an employee profile.
+
+**Periodic pension payment**:
+Recurring pension income paid to a pensioner. Payroll applies monthly **TER** before the final period and reconciles the pensioner's tax in the final period.
+
+**Pension benefit withdrawal during employment**:
+A partial withdrawal by a person who remains employed. The withdrawal route uses the full withdrawal gross.
+
+**Former-employee irregular payment**:
+A documented bonus, tantiem, production incentive, gratuity or similar irregular payment to a former employee. Payroll applies Article 17 to the recipient's gross for one **PPh 21 tax period** under one **PPh 21 employer profile**. Severance, termination compensation and post-termination THR are excluded.
+
 **TER**:
 Tarif Efektif Rata-rata, an effective rate used to calculate **PPh 21** withholding for eligible tax periods.
 
@@ -15,7 +42,7 @@ The **PPh 21** calculation for a permanent employee's final tax period that comp
 _Avoid_: Tax consolidation
 
 **PPh 21 tax period**:
-A calendar month or part of a calendar month in which PPh 21 income is paid or becomes due. It is distinct from a BPJS contribution month or reporting month.
+A Masa Pajak, the calendar month or part of a calendar month in which PPh 21 income is paid or becomes due. It is distinct from a BPJS contribution month or reporting month.
 
 **PPh 21 monthly aggregation**:
 The calculation of PPh 21 from all taxable employment income in one **PPh 21 tax period** for an employee under one **PPh 21 employer profile**, less PPh 21 already withheld for that period.

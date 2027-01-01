@@ -63,65 +63,6 @@ _ACTIVITY_PAYMENT_RESULT_FIELDS = {
 }
 
 
-class L10nIdPayrollPph21RecipientClassification(models.Model):
-    _inherit = "l10n.id.payroll.pph21.recipient.classification"
-
-    route_state = fields.Selection(
-        selection_add=[("activity_participant", "Activity Participant")],
-        ondelete={"activity_participant": "set default"},
-    )
-
-    @api.depends(
-        "residency_scope",
-        "recipient_category",
-        "payment_pattern",
-        "residency_source",
-        "recipient_category_source",
-        "payment_pattern_source",
-    )
-    def _compute_route_state(self):
-        super()._compute_route_state()
-        for classification in self:
-            if (
-                classification.review_state == "reviewed"
-                and classification.residency_scope == "domestic_resident"
-                and classification.recipient_category == "activity_participant"
-            ):
-                classification.route_state = "activity_participant"
-                classification.block_reason = (
-                    "Use an activity-participant payment record with documented "
-                    "activity and award evidence."
-                )
-
-
-class L10nIdPayrollPph21Employer(models.Model):
-    _inherit = "l10n.id.payroll.pph21.employer"
-
-    def write(self, values):
-        values = dict(values)
-        if "npwp" in values:
-            canonical_npwp = self._normalize_npwp(values["npwp"])
-            self._lock_npwp_identity()
-            changed = self.filtered(
-                lambda employer: self._normalize_npwp(employer.npwp) != canonical_npwp
-            )
-            if changed and self.env[
-                "l10n.id.payroll.pph21.activity.participant.payment"
-            ].sudo().search_count(
-                [
-                    ("classification_employer_snapshot_id", "in", changed.ids),
-                    ("state", "=", "confirmed"),
-                ]
-            ):
-                raise UserError(
-                    self.env._(
-                        "The NPWP identity cannot change after a confirmed "
-                        "activity-participant payment refers to this employer."
-                    )
-                )
-        return super().write(values)
-
-
 class L10nIdPayrollPph21ActivityParticipantPayment(models.Model):
     _name = "l10n.id.payroll.pph21.activity.participant.payment"
     _description = "PPh 21 Activity Participant Payment"

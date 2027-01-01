@@ -19,7 +19,6 @@ from . import l10n_id_bpjs_kes_refund_claim
 from . import bpjs_fixed_allowance
 from . import payroll_payslip
 from . import l10n_id_payroll_overtime_evidence
-from . import payroll_payslip_overtime_evidence
 from . import payroll_payslip_line
 from . import payroll_salary_rule
 from . import l10n_id_statutory_employer
@@ -62,6 +61,7 @@ from . import bpjs_ket_group_report_line
 from . import bpjs_ket_group_report
 
 from . import l10n_id_payroll_pph21_recipient_classification
+from . import res_partner
 from . import l10n_id_payroll_pph21_employee_profile
 from . import l10n_id_payroll_pph21_prior_employer_certificate
 from . import pph21_calculation_context
@@ -69,7 +69,8 @@ from . import l10n_id_payroll_pph21_employer
 from . import l10n_id_payroll_pph21_employer_mapping
 from . import pph21_calculation_snapshot
 from . import pph21_calculation_snapshot_line
-from . import pph26_calculation_snapshot
+from . import l10n_id_payroll_pph26_calculation_snapshot
+from . import l10n_id_payroll_pph26_calculation_snapshot_line
 from . import pph21_calculation_snapshot_certificate
 from . import pph21_calculation_snapshot_weekly
 from . import res_company
@@ -117,7 +118,8 @@ from . import pph21_bpjs_ket_payroll_payslip
 from . import pph21_thr_calculation_snapshot
 from . import pph21_thr_calculation_snapshot_line
 from . import pph21_thr_payroll_payslip
-from . import pph21_bukan_pegawai_payment
-from . import activity_participant_payment
-from . import pph21_pension_payment
-from . import pph21_former_employee_payment
+from . import l10n_id_payroll_pph21_bukan_pegawai_payment
+from . import l10n_id_payroll_pph21_activity_participant_payment
+from . import l10n_id_payroll_pph21_pension_profile
+from . import l10n_id_payroll_pph21_pension_payment
+from . import l10n_id_payroll_pph21_former_employee_payment

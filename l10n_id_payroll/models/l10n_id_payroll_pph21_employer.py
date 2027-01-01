@@ -72,6 +72,52 @@ class L10nIdPayrollPph21Employer(models.Model):
             changed = self.filtered(
                 lambda employer: self._normalize_npwp(employer.npwp) != values["npwp"]
             )
+            # Check only for references. Company rules may hide confirmed
+            # pension and activity payments that lock the employer identity.
+            if changed and self.env[
+                "l10n.id.payroll.pph21.pension.payment"
+            ].sudo().search_count(
+                [
+                    ("classification_employer_snapshot_id", "in", changed.ids),
+                    ("state", "=", "confirmed"),
+                ],
+                limit=1,
+            ):
+                raise UserError(
+                    self.env._(
+                        "The NPWP identity cannot change after a confirmed pension "
+                        "payment refers to this employer."
+                    )
+                )
+            if changed and self.env[
+                "l10n.id.payroll.pph21.activity.participant.payment"
+            ].sudo().search_count(
+                [
+                    ("classification_employer_snapshot_id", "in", changed.ids),
+                    ("state", "=", "confirmed"),
+                ],
+                limit=1,
+            ):
+                raise UserError(
+                    self.env._(
+                        "The NPWP identity cannot change after a confirmed "
+                        "activity-participant payment refers to this employer."
+                    )
+                )
+            # A confirmed payment at any branch fixes the NPWP used for
+            # monthly aggregation, even outside the active companies.
+            if changed and self.env[
+                "l10n.id.payroll.pph21.former.employee.payment"
+            ].sudo().search_count(
+                [("employer_id", "in", changed.ids), ("state", "=", "confirmed")],
+                limit=1,
+            ):
+                raise UserError(
+                    self.env._(
+                        "The NPWP identity cannot change after a confirmed "
+                        "former-employee payment refers to this employer."
+                    )
+                )
             # Record rules must not hide snapshots and bypass this identity lock.
             has_snapshot = (
                 self.env["l10n.id.payroll.pph21.calculation.snapshot"]

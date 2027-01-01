@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
-    <record id="rule_pph21_pension_payment_company" model="ir.access">
+    <record id="l10n_id_payroll_pph21_pension_payment_rule_company" model="ir.access">
         <field name="name">Pension PPh 21 payments: available employer</field>
         <field name="model_id" ref="model_l10n_id_payroll_pph21_pension_payment" />
         <field name="operation">crud</field>

@@ -201,6 +201,7 @@ class PayrollPayslip(models.Model):
         return current_source or prior_source, prior_snapshots
 
     def _l10n_id_pph21_withholding_values(self, lines_dict):
+        self._l10n_id_pph21_check_former_employee()
         self._l10n_id_pph21_thr_context(lines_dict)
         return super()._l10n_id_pph21_withholding_values(lines_dict)
 

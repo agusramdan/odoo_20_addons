@@ -1,9 +1,11 @@
 from odoo import Command, api, fields, models
 from odoo.exceptions import UserError
 
+from .l10n_id_payroll_pph26_calculation_snapshot import (
+    _PPH26_SNAPSHOT_CREATE_TOKEN,
+)
 from .npwp import normalize_npwp
 from .pph21_calculation_snapshot import _PPH21_SNAPSHOT_CREATE_TOKEN
-from .pph26_calculation_snapshot import _PPH26_SNAPSHOT_CREATE_TOKEN
 
 _PPH21_PAYSLIP_REFERENCE_TOKEN = object()
 
@@ -1308,6 +1310,8 @@ class PayrollPayslip(models.Model):
 
     def _l10n_id_pph26_has_snapshot(self):
         self.ensure_one()
+        # A hidden snapshot must still prevent duplicate creation. Only
+        # disclose whether this payslip already has one.
         return bool(
             self.env["l10n.id.payroll.pph26.calculation.snapshot"]
             .sudo()
