@@ -1281,20 +1281,30 @@ class HrPayslip(models.Model):
         self.ensure_one()
         payment_date = fields.Date.to_date(self.l10n_id_pph21_payment_date)
         contract_end = self.contract_id.contract_date_end
-        former_classification = self.env[
-            "l10n.id.payroll.pph21.recipient.classification"
-        ].search(
-            [
-                ("partner_id", "=", self.employee_id.work_contact_id.id),
-                ("company_id", "=", self.company_id.id),
-                ("tax_year", "=", payment_date.year if payment_date else False),
-                ("recipient_category", "=", "former_employee"),
-            ],
-            limit=1,
-        )
-        if former_classification or (
+        contract_ended_before_payment = bool(
             payment_date and contract_end and contract_end < payment_date
-        ):
+        )
+        classification_model = self.env[
+            "l10n.id.payroll.pph21.recipient.classification"
+        ]
+        former_classification = classification_model.browse([])
+        if payment_date and not contract_ended_before_payment:
+            employer_mapping = self.env[
+                "l10n.id.payroll.pph21.employer.mapping"
+            ]._resolve_for_period(
+                self.company_id, payment_date, payment_date
+            )
+            former_classification = classification_model.search(
+                [
+                    ("partner_id", "=", self.employee_id.work_contact_id.id),
+                    ("company_id", "=", self.company_id.id),
+                    ("employer_id", "=", employer_mapping.employer_id.id),
+                    ("tax_year", "=", payment_date.year),
+                    ("recipient_category", "=", "former_employee"),
+                ],
+                limit=1,
+            )
+        if former_classification or contract_ended_before_payment:
             raise UserError(
                 self.env._(
                     "Former-employee payments must use the reviewed irregular "

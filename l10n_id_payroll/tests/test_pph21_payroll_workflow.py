@@ -52,12 +52,37 @@ class TestPph21PayrollWorkflow(BaseCommon):
                 "user_ids": [Command.set(self.env.user.ids)],
             }
         )
+        former_employer = self.env["l10n.id.payroll.pph21.employer"].create(
+            {
+                "name": "Previous Consolidated PPh 21 Employer",
+                "npwp": "987654321098765",
+                "user_ids": [Command.set(self.env.user.ids)],
+            }
+        )
+        self.env["l10n.id.payroll.pph21.employer.mapping"].create(
+            {
+                "employer_id": former_employer.id,
+                "company_id": company.id,
+                "nitku": "9876543210987654321001",
+                "date_start": date(2026, 1, 1),
+                "date_end": date(2026, 2, 28),
+            }
+        )
+        self.env["l10n.id.payroll.pph21.recipient.classification"].create(
+            {
+                "partner_id": employee.work_contact_id.id,
+                "company_id": company.id,
+                "employer_id": former_employer.id,
+                "tax_year": 2026,
+                "recipient_category": "former_employee",
+            }
+        )
         self.env["l10n.id.payroll.pph21.employer.mapping"].create(
             {
                 "employer_id": employer.id,
                 "company_id": company.id,
                 "nitku": "1234567890123456789012",
-                "date_start": date(2026, 1, 1),
+                "date_start": date(2026, 3, 1),
                 "date_end": date(2026, 12, 31),
             }
         )
@@ -89,14 +114,14 @@ class TestPph21PayrollWorkflow(BaseCommon):
             default_employee_id=employee.id,
             default_contract_id=employee.version_id.id,
             default_struct_id=structure.id,
-            default_date_from=date(2026, 1, 1),
-            default_date_to=date(2026, 1, 31),
+            default_date_from=date(2026, 3, 1),
+            default_date_to=date(2026, 3, 31),
         )
         with Form(payslip_model) as payslip_form:
-            payslip_form.l10n_id_pph21_payment_date = date(2026, 1, 31)
+            payslip_form.l10n_id_pph21_payment_date = date(2026, 3, 31)
             payslip_form.l10n_id_pph21_payment_method = "monthly"
             payslip_form.l10n_id_pph21_payment_method_source = (
-                "January payroll schedule"
+                "March payroll schedule"
             )
         payslip = payslip_form.save()
 
@@ -142,7 +167,7 @@ class TestPph21PayrollWorkflow(BaseCommon):
             snapshot.recipient_category_source,
             "Employment classification review, 2026",
         )
-        self.assertEqual(snapshot.payment_method_source, "January payroll schedule")
+        self.assertEqual(snapshot.payment_method_source, "March payroll schedule")
         self.assertEqual(snapshot.withholding_amount, 240_000)
 
     def _make_nonresident_pph26_payslip(
