@@ -1,6 +1,7 @@
-from datetime import date
+from datetime import date, timedelta
 
 from odoo import Command
+from odoo.exceptions import UserError
 from odoo.tests import Form, tagged
 
 from odoo.addons.base.tests.common import BaseCommon
@@ -437,3 +438,140 @@ class TestPph21Bridges(BaseCommon):
         self.assertEqual(len(thr_source), 1)
         self.assertEqual(thr_source.classification, "taxable_income")
         self.assertEqual(thr_source.amount, thr.l10n_id_thr_snapshot_ids.result_amount)
+
+    def test_nonmonthly_nonpermanent_thr_bridge_is_blocked_but_thr_stays_standalone(
+        self,
+    ):
+        policy = self.env["l10n.id.payroll.thr.employer.policy"].create(
+            {
+                "name": "Reviewed standalone and blocked THR policy",
+                "company_id": self.company.id,
+                "source_type": "statutory_only",
+                "effective_from": date(2025, 1, 1),
+                "monthly_thr_amount": 0,
+            }
+        )
+        policy.action_review()
+        thr_rule = self.env.ref("l10n_id_payroll.salary_rule_thr")
+
+        def make_thr_payslip(
+            employee,
+            contract,
+            event_name,
+            event_date,
+            structure,
+            payment_method,
+        ):
+            with Form(
+                self.env["l10n.id.payroll.thr.event"].with_company(self.company)
+            ) as event_form:
+                event_form.name = event_name
+                event_form.holiday_year = event_date.year
+                event_form.event_date = event_date
+                event_form.payment_deadline = event_date - timedelta(days=7)
+                event_form.review_evidence = "HR verified the holiday occurrence."
+            event = event_form.save()
+            event.action_review()
+
+            with Form(
+                self.env["l10n.id.payroll.thr.wage.review"].with_company(
+                    self.company
+                )
+            ) as wage_review_form:
+                wage_review_form.employee_id = employee
+                wage_review_form.contract_id = contract
+                wage_review_form.wage_basis_method = "monthly_without_allowances"
+            wage_review = wage_review_form.save()
+            wage_review.action_review()
+
+            with Form(
+                self.env["l10n.id.payroll.thr.assignment"].with_company(self.company)
+            ) as assignment_form:
+                assignment_form.event_id = event
+                assignment_form.employee_id = employee
+                assignment_form.assignment_evidence = (
+                    "HR verified the worker assignment."
+                )
+            assignment = assignment_form.save()
+            assignment.action_review()
+
+            payslip_values = {
+                "name": f"{event_name} payslip",
+                "employee_id": employee.id,
+                "contract_id": contract.id,
+                "struct_id": structure.id,
+                "company_id": self.company.id,
+                "date_from": event_date.replace(day=1),
+                "date_to": event_date,
+                "l10n_id_thr_event_id": event.id,
+                "l10n_id_thr_assignment_id": assignment.id,
+                "l10n_id_thr_wage_review_id": wage_review.id,
+            }
+            if payment_method:
+                payslip_values.update(
+                    {
+                        "l10n_id_pph21_payment_date": event_date,
+                        "l10n_id_pph21_payment_method": payment_method,
+                    }
+                )
+            return self.env["payroll.payslip"].with_company(self.company).create(
+                payslip_values
+            )
+
+        standalone_employee, standalone_contract = self._make_employee(
+            "THR Without PPh Setup", date(2025, 1, 1)
+        )
+        standalone_structure = self._make_structure(
+            "BRIDGE_THR_STANDALONE", [thr_rule]
+        )
+        standalone_payslip = make_thr_payslip(
+            standalone_employee,
+            standalone_contract,
+            "Standalone THR occurrence",
+            date(2026, 3, 15),
+            standalone_structure,
+            False,
+        )
+        standalone_payslip.action_payslip_done()
+
+        self.assertEqual(standalone_payslip.state, "done")
+        self.assertEqual(
+            standalone_payslip.l10n_id_thr_snapshot_ids.result_amount, 10_000_000
+        )
+        self.assertFalse(standalone_payslip.l10n_id_pph21_payment_method)
+        self.assertFalse(standalone_payslip.l10n_id_pph21_snapshot_ids)
+
+        unsupported_employee, unsupported_contract = self._make_employee(
+            "Nonmonthly THR PPh Bridge Employee", date(2025, 1, 1)
+        )
+        unsupported_contract.write(
+            {"fixed_term": True, "contract_date_end": date(2026, 12, 31)}
+        )
+        self._make_pph_context(unsupported_employee, 2026, category="non_permanent")
+        unsupported_structure = self._make_structure(
+            "BRIDGE_THR_NONMONTHLY", [thr_rule, self.pph_rule]
+        )
+        unsupported_payslip = make_thr_payslip(
+            unsupported_employee,
+            unsupported_contract,
+            "Unsupported nonmonthly THR occurrence",
+            date(2026, 12, 15),
+            unsupported_structure,
+            "daily",
+        )
+
+        with self.assertRaisesRegex(
+            UserError,
+            "PPh 21 integration for separately paid THR to non-monthly "
+            "non-permanent workers is not enabled",
+        ), self.cr.savepoint():
+            unsupported_payslip.action_payslip_done()
+
+        unsupported_payslip_id = unsupported_payslip.id
+        self.env.invalidate_all()
+        unsupported_payslip = self.env["payroll.payslip"].browse(
+            unsupported_payslip_id
+        )
+        self.assertEqual(unsupported_payslip.state, "draft")
+        self.assertFalse(unsupported_payslip.l10n_id_thr_snapshot_ids)
+        self.assertFalse(unsupported_payslip.l10n_id_pph21_snapshot_ids)
