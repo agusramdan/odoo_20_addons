@@ -32,7 +32,7 @@ The official [DJP XML catalog](https://pajak.go.id/id/kenali-coretax/spt-tahunan
 These items were intentionally not completed as automatic product behavior. They should not be mixed with the missing Coretax consolidation work:
 
 1. **Annual BPJS data:** the shipped BPJS Kesehatan/Ketenagakerjaan XML data has no 2027 parameter rows. Review current official sources and add reviewed effective-dated values before claiming 2027 coverage. PPh 21 already has separate 2027 tables.
-2. **Annual THR guidance:** the latest recorded legal review in `l10n_id_payroll_thr/spec.md` is dated 2026-12-28 and says 2027 guidance was not yet available then. Refresh the source review before 2027 THR use.
+2. **Annual THR guidance:** the latest recorded legal review in `.scratch/Indonesian-payroll-thr/spec.md` is dated 2026-12-28 and says 2027 guidance was not yet available then. Refresh the source review before 2027 THR use.
 3. **Unit-result THR under 12 months:** automatic averaging remains blocked until a current legal method is established. A documented manual exception with HR evidence, legal review reference, named reviewer, and period is supported.
 4. **THR tax paths:** monthly-paid non-permanent THR requires a tax-role-reviewed classification. Separately paid THR for non-monthly non-permanent workers and former-employee PPh treatment remain blocked/outside PPh 21 v1 until a supported legal method and scope exist.
 5. **BPJS file exchange:** manual portal operation tracking is the v1 decision. File import/export remains deferred until a current employer-specific template and validation path are verified; direct APIs and bank transfer are outside the chosen slice.

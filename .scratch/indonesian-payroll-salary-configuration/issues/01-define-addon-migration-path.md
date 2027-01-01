@@ -19,6 +19,8 @@
 At the audited base, the checkout has 18 localized addon manifests. Seventeen explicitly declare `installable: True`; `l10n_id_payroll` omits the flag, and no manifest declares `installable: False`. A manifest flag is source metadata; it does not show that an addon is installed or published.
 Four manifests set `auto_install: True`: `l10n_id_payroll_bpjs_kes_account`, `l10n_id_payroll_pph21_bpjs_kes`, `l10n_id_payroll_pph21_bpjs_ket`, and `l10n_id_payroll_pph21_thr`.
 
+The mapping below is a historical audit snapshot. THR and its PPh 21 integration are now consolidated in `l10n_id_payroll`; `l10n_id_payroll_thr` and `l10n_id_payroll_pph21_thr` are legacy source addon IDs, not current addon identities.
+
 | Current addon | Declared dependencies | Current capability | Target |
 | --- | --- | --- | --- |
 | `l10n_id_payroll` | `hr`, `payroll` | Shared fixed-allowance entitlements, UMP/UMK references, and company salary configuration | `l10n_id_payroll` |
