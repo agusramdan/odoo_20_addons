@@ -1138,46 +1138,7 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
                     "Record the pension program and withdrawal source evidence."
                 )
             )
-        if not (self.current_employment_evidence or "").strip():
-            raise UserError(
-                self.env._("Record evidence that the recipient remains employed.")
-            )
-        employee = self.employee_id
-        if (
-            not employee
-            or not employee.active
-            or employee.work_contact_id != classification.partner_id
-            or employee.company_id != self.company_id
-        ):
-            raise UserError(
-                self.env._(
-                    "Link the recipient to their active employee record in the paying "
-                    "company before calculating a pension withdrawal."
-                )
-            )
-        payment_date = fields.Date.to_date(self.payment_date)
-        active_versions = employee.version_ids.filtered(
-            lambda version_record: (
-                version_record.company_id == self.company_id
-                and version_record.contract_date_start
-                and fields.Date.to_date(
-                    version_record.contract_date_start
-                ) <= payment_date
-                and (
-                    not version_record.contract_date_end
-                    or fields.Date.to_date(
-                        version_record.contract_date_end
-                    ) >= payment_date
-                )
-            )
-        )
-        if len(active_versions) != 1:
-            raise UserError(
-                self.env._(
-                    "The recipient must have one current employee contract version on "
-                    "the pension withdrawal date."
-                )
-            )
+        payment_date = self._validate_current_employment_withdrawal(classification)
         if self._religious_contribution_claimed():
             raise UserError(
                 self.env._(
@@ -1216,36 +1177,7 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
         )
         return values
 
-    def _get_pph26_partial_withdrawal_values(
-        self, classification, mapping, currency, gross_amount
-    ):
-        if (
-            classification.recipient_category
-            != "pension_benefit_withdrawal_during_employment"
-            or classification.payment_pattern != "one_time"
-            or classification.route_state != "pph26_pension_withdrawal"
-        ):
-            raise UserError(
-                classification.block_reason
-                or self.env._(
-                    "Review the non-resident pension withdrawal classification."
-                )
-            )
-        if self.profile_id:
-            raise UserError(
-                self.env._(
-                    "Current-employee pension withdrawals use employee and payment "
-                    "evidence, not the pensioner periodic profile."
-                )
-            )
-        if not (self.withdrawal_program_name or "").strip() or not (
-            self.withdrawal_source_evidence or ""
-        ).strip():
-            raise UserError(
-                self.env._(
-                    "Record the pension program and withdrawal source evidence."
-                )
-            )
+    def _validate_current_employment_withdrawal(self, classification):
         if not (self.current_employment_evidence or "").strip():
             raise UserError(
                 self.env._("Record evidence that the recipient remains employed.")
@@ -1286,6 +1218,39 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
                     "the pension withdrawal date."
                 )
             )
+        return payment_date
+
+    def _get_pph26_partial_withdrawal_values(
+        self, classification, mapping, currency, gross_amount
+    ):
+        if (
+            classification.recipient_category
+            != "pension_benefit_withdrawal_during_employment"
+            or classification.payment_pattern != "one_time"
+            or classification.route_state != "pph26_pension_withdrawal"
+        ):
+            raise UserError(
+                classification.block_reason
+                or self.env._(
+                    "Review the non-resident pension withdrawal classification."
+                )
+            )
+        if self.profile_id:
+            raise UserError(
+                self.env._(
+                    "Current-employee pension withdrawals use employee and payment "
+                    "evidence, not the pensioner periodic profile."
+                )
+            )
+        if not (self.withdrawal_program_name or "").strip() or not (
+            self.withdrawal_source_evidence or ""
+        ).strip():
+            raise UserError(
+                self.env._(
+                    "Record the pension program and withdrawal source evidence."
+                )
+            )
+        payment_date = self._validate_current_employment_withdrawal(classification)
         if self._religious_contribution_claimed():
             raise UserError(
                 self.env._(

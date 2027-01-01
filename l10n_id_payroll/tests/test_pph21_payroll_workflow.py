@@ -181,13 +181,17 @@ class TestPph21PayrollWorkflow(BaseCommon):
         recipient_category=None,
         classification_payment_pattern=None,
         payment_method="monthly",
+        case_suffix="",
     ):
         company = self.env.company
         idr = self.env.ref("base.IDR")
         idr.sudo().rounding = 1.0
         company.sudo().currency_id = idr
         employee = self.env["hr.employee"].with_company(company).create(
-            {"name": "PPh 26 Non-Resident Employee", "company_id": company.id}
+            {
+                "name": f"PPh 26 Non-Resident Employee {case_suffix}".strip(),
+                "company_id": company.id,
+            }
         )
         employee.version_id.write(
             {
@@ -233,9 +237,10 @@ class TestPph21PayrollWorkflow(BaseCommon):
             "unit": "04",
             "job_completion": "05",
         }[payment_method]
+        employer_suffix = case_suffix or employer_suffix
         employer = self.env["l10n.id.payroll.pph21.employer"].create(
             {
-                "name": f"PPh 26 Employer {payment_method}",
+                "name": f"PPh 26 Employer {payment_method} {case_suffix}".strip(),
                 "npwp": f"1234567890123{employer_suffix}",
                 "user_ids": [Command.set(self.env.user.ids)],
             }
@@ -280,9 +285,9 @@ class TestPph21PayrollWorkflow(BaseCommon):
             )
         income_category = self.env["payroll.salary.rule.category"].create(
             {
-                "name": f"PPh 26 {payment_method} Gross Pay",
+                "name": f"PPh 26 {payment_method} Gross Pay {case_suffix}".strip(),
                 "code": (
-                    "PPH26_GROSS"
+                    f"PPH26_GROSS{case_suffix.upper()}"
                     if payment_method == "monthly"
                     else f"PPH26_{payment_method.upper()}_GROSS"
                 ),
@@ -290,9 +295,9 @@ class TestPph21PayrollWorkflow(BaseCommon):
         )
         income_rule = self.env["payroll.salary.rule"].create(
             {
-                "name": f"PPh 26 {payment_method} Gross Pay",
+                "name": f"PPh 26 {payment_method} Gross Pay {case_suffix}".strip(),
                 "code": (
-                    "PPH26_GROSS_PAY"
+                    f"PPH26_GROSS_PAY{case_suffix.upper()}"
                     if payment_method == "monthly"
                     else f"PPH26_{payment_method.upper()}_GROSS_PAY"
                 ),
@@ -327,7 +332,9 @@ class TestPph21PayrollWorkflow(BaseCommon):
         )
         structure = self.env["payroll.structure"].create(
             {
-                "name": f"PPh 26 {payment_method} Workflow Structure",
+                "name": (
+                    f"PPh 26 {payment_method} Workflow Structure {case_suffix}"
+                ).strip(),
                 "rule_ids": [Command.set(rule_ids + [withholding_rule.id])],
             }
         )
@@ -475,6 +482,12 @@ class TestPph21PayrollWorkflow(BaseCommon):
         pph26_snapshot = pph26_payslip.l10n_id_pph26_snapshot_ids
         self.assertEqual(len(pph26_snapshot), 1)
         self.assertEqual(pph26_snapshot.withholding_amount, 1_000_000)
+        second_pph26_payslip, second_profile = self._make_nonresident_pph26_payslip(
+            case_suffix="02"
+        )
+        second_pph26_payslip.action_payslip_done()
+        second_pph26_snapshot = second_pph26_payslip.l10n_id_pph26_snapshot_ids
+        profiles = profile | second_profile
 
         classification = self.env[
             "l10n.id.payroll.pph21.recipient.classification"
@@ -488,7 +501,7 @@ class TestPph21PayrollWorkflow(BaseCommon):
         with self.assertRaisesRegex(
             UserError, "Review the non-resident to domestic-resident transition"
         ):
-            profile.write({"residency_scope": "domestic_resident"})
+            profiles.write({"residency_scope": "domestic_resident"})
 
         transition_date = date(2026, 2, 1)
         reader = self.env["res.users"].create(
@@ -500,14 +513,14 @@ class TestPph21PayrollWorkflow(BaseCommon):
             }
         )
         with self.assertRaises(AccessError):
-            profile.with_user(reader).write(
+            profiles.with_user(reader).write(
                 {
                     "residency_scope": "domestic_resident",
                     "residency_source": "Transition review RT-2026-01",
                     "tax_subject_start_date": transition_date,
                 }
             )
-        profile.write(
+        profiles.write(
             {
                 "residency_scope": "domestic_resident",
                 "residency_source": "Residency transition review RT-2026-01",
@@ -522,10 +535,39 @@ class TestPph21PayrollWorkflow(BaseCommon):
                 "residency_source": "Residency transition review RT-2026-01",
             }
         )
-        self.assertEqual(profile.residency_scope, "domestic_resident")
-        self.assertEqual(profile.tax_subject_start_date, transition_date)
+        self.assertEqual(profiles.mapped("residency_scope"), ["domestic_resident"] * 2)
+        self.assertEqual(
+            profiles.mapped("tax_subject_start_date"), [transition_date] * 2
+        )
         self.assertEqual(len(pph26_payslip.l10n_id_pph26_snapshot_ids), 1)
         self.assertEqual(pph26_payslip.l10n_id_pph26_snapshot_ids, pph26_snapshot)
+        self.assertEqual(
+            second_pph26_payslip.l10n_id_pph26_snapshot_ids,
+            second_pph26_snapshot,
+        )
+
+        correction_date = date(2026, 3, 1)
+        correction_values = {
+            "residency_scope": "domestic_resident",
+            "residency_source": "Residency transition correction RT-2026-02",
+            "tax_subject_start_date": correction_date,
+        }
+        with self.assertRaises(AccessError):
+            profiles.with_user(reader).write(correction_values)
+        with self.assertRaisesRegex(UserError, "reviewed residency evidence"):
+            profiles.write({"tax_subject_start_date": correction_date})
+        profiles.write(correction_values)
+        self.assertEqual(
+            profiles.mapped("residency_source"),
+            ["Residency transition correction RT-2026-02"] * 2,
+        )
+        self.assertEqual(
+            profiles.mapped("tax_subject_start_date"), [correction_date] * 2
+        )
+        self.assertEqual(pph26_payslip.l10n_id_pph26_snapshot_ids, pph26_snapshot)
+        self.assertEqual(
+            second_pph26_payslip.l10n_id_pph26_snapshot_ids, second_pph26_snapshot
+        )
 
         company = pph26_payslip.company_id
         income_category = self.env["payroll.salary.rule.category"].create(

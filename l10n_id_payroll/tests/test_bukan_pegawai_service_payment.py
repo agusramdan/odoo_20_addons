@@ -160,6 +160,31 @@ class TestBukanPegawaiServicePayment(BaseCommon):
         self.assertEqual(payment.state, "confirmed")
         self.assertEqual(payment.recipient_partner_snapshot_id, partner)
 
+    def test_nonresident_service_payment_uses_full_gross_with_documented_exclusions(
+        self,
+    ):
+        _, _, _, classification = self._make_classification()
+        classification.write(
+            {
+                "residency_scope": "non_resident",
+                "residency_source": "Tax residence certificate NR-2026-02",
+            }
+        )
+        payment = self._make_payment(
+            classification,
+            materials_amount=2_000_000,
+            materials_invoice_evidence="Purchase invoice MAT-26-02",
+        )
+
+        payment.action_calculate()
+
+        self.assertEqual(payment.gross_amount, 12_000_000)
+        self.assertEqual(payment.service_gross_base, 12_000_000)
+        self.assertEqual(payment.taxable_base, 12_000_000)
+        self.assertEqual(payment.tax_amount_before_multiplier, 2_400_000)
+        self.assertEqual(payment.withholding_amount, 2_400_000)
+        self.assertEqual(payment.calculation_method, "pph26")
+
     def test_service_payment_blocks_unsupported_exclusion_without_invoice(self):
         _, _, _, classification = self._make_classification()
         payment = self._make_payment(

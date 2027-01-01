@@ -568,8 +568,12 @@ class L10nIdPayrollPph21BukanPegawaiPayment(models.Model):
                 self.env._("The service payment gross amount must be positive.")
             )
         excluded_amount = self._get_supported_exclusions(currency)
-        service_gross_base = currency.round(gross_amount - excluded_amount)
-        if currency.compare_amounts(service_gross_base, 0) < 0:
+        service_gross_base = (
+            gross_amount
+            if is_pph26
+            else currency.round(gross_amount - excluded_amount)
+        )
+        if not is_pph26 and currency.compare_amounts(service_gross_base, 0) < 0:
             raise UserError(
                 self.env._(
                     "Supported exclusions cannot exceed the service payment gross."
