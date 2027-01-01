@@ -15,4 +15,4 @@ Putuskan apakah slice fondasi berikut mencakup konfigurasi komponen dan bentuk u
 
 ## Answer
 
-Dipilih batas rekomendasi: spesifikasikan wage basis bulanan, harian, jam, dan hasil/unit serta simpan perintah lembur tertulis/elektronik, waktu/jadwal aktual, persetujuan pekerja, dan keterkaitan pekerja/periode. Perangkat absensi, timesheet umum, dan hitung otomatis uang lembur tetap di luar. Lihat [spec](../spec.md) dan [tiket implementasi](05-foundation-wage-overtime.md).
+Dipilih batas rekomendasi: spesifikasikan wage basis bulanan, harian, jam, dan hasil/unit serta simpan perintah lembur tertulis/elektronik, waktu/jadwal aktual, persetujuan pekerja, dan keterkaitan pekerja/periode. Perangkat absensi, timesheet umum, dan hitung otomatis uang lembur tetap di luar. Klarifikasi review: bukti lembur yang belum lengkap hanya menahan review/pemakaian bukti, bukan payslip reguler; UU 27/2026 Pasal 116(2)–(3) menetapkan rumus umum, sementara rincian lanjutan dan pengecualian tetap ditinjau terpisah. Lihat [spec](../spec.md) dan [tiket implementasi](05-foundation-wage-overtime.md).

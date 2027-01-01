@@ -6,14 +6,15 @@ Spec: [Indonesian payroll ready slices](../spec.md)
 
 ## Scope
 
-Use existing statutory employer mappings and BPJS operations records as the source of truth. Provide the required current/effective BPJS data through those records, adding an effective-dated value only when a verified reporting obligation requires data not already represented. Retain responsible owner, verified due date, status, agency reference, and evidence of manual portal follow-up.
+Use existing statutory employer mappings and BPJS operations records as the source of truth. Before adding a new field, produce a program-specific matrix naming the data item, official source and reporting obligation, effective period, provenance, responsible update, access scope, and retention need. Provide required current/effective data through existing records, adding an effective-dated value only when the matrix shows a verified obligation not already represented. Keep family data limited to the relevant BPJS program and obligation. Retain responsible owner, verified due date, status, agency reference, and evidence of manual portal follow-up.
 
 Do not create a parallel master register, vendor API/file connector, portal automation, or inter-agency exchange. Preserve existing contribution-period, reporting-period, snapshot, and reconciliation behavior.
 
 ## Acceptance Criteria
 
 - Employer and program mappings remain authoritative and company-scoped.
-- Required employer, worker, and relevant family data can be reviewed with its effective period and provenance; fields not required for a verified obligation are not added.
+- Every new employer, worker, or family field maps to a specific BPJS program and cited official obligation, and the matrix records its effective period, provenance, responsible update, access scope, and retention need.
+- Required employer, worker, and program-specific family data can be reviewed with its effective period and provenance; fields not required for a verified obligation are not added.
 - An operational update retains its owner, due date, state, reference, and manual evidence through its lifecycle.
 - Access is limited to the appropriate company/program roles; updates do not rewrite confirmed contribution or reconciliation history.
 - No API, file exchange, or automated portal behavior is introduced.

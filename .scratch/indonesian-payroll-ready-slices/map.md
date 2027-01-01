@@ -26,7 +26,8 @@ Implementasi: [spec siap-agent](spec.md), dengan tiket [fondasi upah](issues/05-
 ## Remaining legal gates
 
 - Implement calculation methods only where statutory rules and required inputs are explicit; stop rather than infer ambiguous categories or treaty eligibility.
-- Add BPJS effective-dated fields only after a reporting obligation requiring them is verified.
+- Keep PPh 26 snapshots separate from employer PPh 21 final reconciliation after a mid-year residency change until a reviewed transition path is specified.
+- Add BPJS effective-dated fields only after a program-specific matrix cites the obligation, source, effective period, provenance, access scope, and retention need.
 
 ## Out of scope
 

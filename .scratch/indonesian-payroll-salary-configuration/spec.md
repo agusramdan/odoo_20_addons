@@ -194,9 +194,10 @@ or review payroll.
   requires review of applicable annual guidance. Do not use a prior-year
   statutory value as a fallback when the current period has not passed its
   release gate.
-- PPh 26/non-residents, other PPh recipient populations, DTP/special
-  facilities, and termination severance/compensation remain later roadmap
-  candidates and are not included in this specification.
+- Expanded non-resident PPh 26 coverage is outside this salary-configuration
+  feature and is specified in the [ready slices spec](../indonesian-payroll-ready-slices/spec.md).
+  DTP/special facilities and termination severance/compensation remain later
+  roadmap candidates and are not included in this specification.
 
 ## Testing Decisions
 

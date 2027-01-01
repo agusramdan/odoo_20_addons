@@ -17,4 +17,4 @@ Putuskan data minimum per program, sumber nilai efektif, relasi antara current s
 
 ## Answer
 
-Gunakan `Statutory employer mapping` dan `BPJS operations record` sebagai sumber data; jangan membuat master paralel. Tambahkan data efektif hanya untuk kewajiban terverifikasi yang belum terwakili. Portal tetap manual tanpa API/format file baru. Lihat [spec](../spec.md) dan [tiket implementasi](08-bpjs-register-data.md).
+Gunakan `Statutory employer mapping` dan `BPJS operations record` sebagai sumber data; jangan membuat master paralel. Sebelum field baru ditambahkan, petakan data, kewajiban dan sumber resmi per program, periode efektif, provenance, akses, serta retensi. Tambahkan data efektif hanya untuk kewajiban terverifikasi yang belum terwakili. Portal tetap manual tanpa API/format file baru. Lihat [spec](../spec.md) dan [tiket implementasi](08-bpjs-register-data.md).

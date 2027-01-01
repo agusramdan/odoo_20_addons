@@ -11,7 +11,7 @@ Indonesian income tax withheld from domestic individual taxpayers on income rela
 A review of a person's tax residency, recipient category and payment pattern for a paying company, withholding employer and tax year. Evidence for all three determines which withholding route payroll can use.
 
 **PPh 26**:
-Withholding for a non-resident individual. Payroll supports monthly employee payments with a reviewed classification and requires eligibility evidence for treaty treatment.
+Withholding on Indonesian-source income received by a non-resident individual, generally at 20% of gross or at an applicable tax-treaty rate.
 
 **Irregular commissioner or supervisor income**:
 Irregular remuneration for a board role. Payroll applies monthly **TER** to the supported domestic recipient category.
@@ -67,6 +67,9 @@ An immutable XML file generated for manual Coretax import from a recorded set of
 
 **Non-monthly employee payment**:
 A payment to a non-permanent employee made daily, weekly, by units, or by job completion. Its payroll record identifies the payment event and records gross pay and the applicable workdays needed for the daily calculation.
+
+**Daily wage basis**:
+The daily rate agreed under employment terms for each paid workday. It is a wage rate; **Non-monthly employee payment** describes when that wage is paid.
 
 **Hourly wage basis**:
 The contract's agreed basic wage per hour, paid against supported regular hours for the applicable payroll period.
