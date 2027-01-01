@@ -45,7 +45,7 @@
         </field>
     </record>
     <record id="l10n_id_payroll_pph26_calculation_snapshot_rule_company" model="ir.access">
-        <field name="name">PPh 26 snapshots: available companies</field>
+        <field name="name">l10n.id.payroll.pph26.calculation.snapshot.rule.company</field>
         <field name="model_id" ref="model_l10n_id_payroll_pph26_calculation_snapshot" />
         <field name="operation">crud</field>
         <field name="domain">
@@ -53,7 +53,7 @@
         </field>
     </record>
     <record id="l10n_id_payroll_pph26_calculation_snapshot_line_rule_company" model="ir.access">
-        <field name="name">PPh 26 snapshot lines: available companies</field>
+        <field name="name">l10n.id.payroll.pph26.calculation.snapshot.line.rule.company</field>
         <field name="model_id" ref="model_l10n_id_payroll_pph26_calculation_snapshot_line" />
         <field name="operation">crud</field>
         <field name="domain">

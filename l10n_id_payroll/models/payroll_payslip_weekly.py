@@ -25,11 +25,11 @@ class PayrollPayslipWeekly(models.Model):
             )
         return super().write(values)
 
-    def _l10n_id_pph21_withholding_values(self, lines_dict):
+    def _l10n_id_pph21_route_withholding(self, lines_dict):
         self.ensure_one()
         if self.l10n_id_pph21_payment_method in ("weekly", "unit", "job_completion"):
             return self._l10n_id_pph21_weekly_ter_values(lines_dict)
-        return super()._l10n_id_pph21_withholding_values(lines_dict)
+        return super()._l10n_id_pph21_route_withholding(lines_dict)
 
     def _l10n_id_pph21_weekly_ter_values(self, lines_dict):
         self.ensure_one()

@@ -7,10 +7,10 @@ from .pph21_payroll_payslip import _PTKP_STATUTORY_CODES
 class PayrollPayslip(models.Model):
     _inherit = "payroll.payslip"
 
-    def _l10n_id_pph21_withholding_values(self, lines_dict):
+    def _l10n_id_pph21_route_withholding(self, lines_dict):
         self.ensure_one()
         if self.l10n_id_pph21_payment_method != "daily":
-            return super()._l10n_id_pph21_withholding_values(lines_dict)
+            return super()._l10n_id_pph21_route_withholding(lines_dict)
 
         payment_date = fields.Date.to_date(self.l10n_id_pph21_payment_date)
         if not payment_date:

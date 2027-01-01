@@ -2,7 +2,7 @@ from datetime import date
 
 from odoo import Command
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import Form, tagged
+from odoo.tests import tagged
 
 from odoo.addons.base.tests.common import BaseCommon
 
@@ -271,7 +271,7 @@ class TestPph21FormerEmployeePayment(BaseCommon):
         with self.assertRaises(AccessError):
             payment.with_user(reader).read(["state"])
 
-    def test_stale_employee_payslip_does_not_fall_back_to_monthly_ter(self):
+    def test_ended_contract_with_current_profile_blocks_monthly_ter(self):
         company = self.env.company
         idr = self.env.ref("base.IDR")
         idr.sudo().rounding = 1.0
@@ -288,6 +288,35 @@ class TestPph21FormerEmployeePayment(BaseCommon):
                 "wage": 10_000_000,
             }
         )
+        self.env["l10n.id.payroll.pph21.employee.profile"].create(
+            {
+                "employee_id": employee.id,
+                "tax_year": 2026,
+                "employee_category": "permanent",
+                "recipient_category_source": "Employee file",
+                "residency_scope": "domestic_resident",
+                "residency_source": "2026 residence declaration",
+                "ptkp_code": "TK/0",
+                "ptkp_review_state": "reviewed",
+                "tax_id_state": "no_valid_tax_id",
+            }
+        )
+        employer = self.env["l10n.id.payroll.pph21.employer"].create(
+            {
+                "name": "Payroll Employer",
+                "npwp": "123456789012345",
+                "user_ids": [Command.set(self.env.user.ids)],
+            }
+        )
+        self.env["l10n.id.payroll.pph21.employer.mapping"].create(
+            {
+                "employer_id": employer.id,
+                "company_id": company.id,
+                "nitku": "1234567890123456789012",
+                "date_start": date(2026, 1, 1),
+                "date_end": date(2026, 12, 31),
+            }
+        )
         withholding_rule = self.env.ref(
             "l10n_id_payroll.salary_rule_pph21_withholding"
         )
@@ -298,18 +327,24 @@ class TestPph21FormerEmployeePayment(BaseCommon):
             }
         )
         self.env.invalidate_all()
-        payslip_model = self.env["payroll.payslip"].with_company(company).with_context(
-            default_employee_id=employee.id,
-            default_contract_id=employment.id,
-            default_struct_id=structure.id,
-            default_date_from=date(2026, 4, 1),
-            default_date_to=date(2026, 4, 30),
+        payslip = self.env["payroll.payslip"].create(
+            {
+                "employee_id": employee.id,
+                "contract_id": employment.id,
+                "struct_id": structure.id,
+                "company_id": company.id,
+                "date_from": date(2026, 4, 1),
+                "date_to": date(2026, 4, 30),
+                "l10n_id_pph21_payment_date": date(2026, 4, 30),
+                "l10n_id_pph21_payment_method": "monthly",
+                "l10n_id_pph21_payment_method_source": "April payroll schedule",
+            }
         )
-        with Form(payslip_model) as payslip_form:
-            payslip_form.l10n_id_pph21_payment_date = date(2026, 4, 30)
-            payslip_form.l10n_id_pph21_payment_method = "monthly"
-            payslip_form.l10n_id_pph21_payment_method_source = "April payroll schedule"
-        payslip = payslip_form.save()
 
-        with self.assertRaisesRegex(UserError, "Former-employee payments must use"):
+        message = (
+            "Former-employee payments must use the reviewed irregular payment record"
+        )
+        with self.assertRaisesRegex(UserError, message):
+            payslip.compute_sheet()
+        with self.assertRaisesRegex(UserError, message):
             payslip.action_payslip_done()

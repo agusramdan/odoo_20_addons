@@ -343,6 +343,16 @@ class TestPph21PayrollWorkflow(BaseCommon):
         self.assertEqual(len(snapshot.source_line_ids), 1)
         self.assertEqual(snapshot.source_line_ids.rule_code, "PPH26_GROSS_PAY")
 
+    def test_ended_contract_with_current_profile_blocks_monthly_pph26(self):
+        payslip, _profile = self._make_nonresident_pph26_payslip()
+        payslip.contract_id.contract_date_end = date(2026, 1, 15)
+
+        with self.assertRaisesRegex(
+            UserError,
+            "Former-employee payments must use the reviewed irregular payment record",
+        ):
+            payslip.compute_sheet()
+
     def test_nonresident_pph26_requires_recipient_classification(self):
         payslip, _profile = self._make_nonresident_pph26_payslip(
             include_classification=False
