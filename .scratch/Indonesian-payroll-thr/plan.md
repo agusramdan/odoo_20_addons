@@ -4,44 +4,44 @@ Status: ready-for-agent
 
 Specification: [Indonesian religious holiday allowance](./spec.md)
 
-This plan stages the approved THR feature as an independent payroll addon. The separate PPh bridge is optional; every THR calculation and payment-tracking workflow remains available without it.
+This plan stages THR as a feature of the existing `l10n_id_payroll` addon. Its PPh 21 integration is implemented in that same addon; unsupported withholding paths remain blocked while THR calculation and payment tracking stay available.
 
 ## Architecture and delivery shape
 
-- Build `l10n_id_payroll_thr` on `l10n_id_payroll` only. Keep THR events, assignments, wage reviews, calculation snapshots, payment dates, and reconciliation in the THR addon.
-- Build optional `l10n_id_payroll_pph21_thr` with dependencies on `l10n_id_payroll_thr` and `l10n_id_payroll_pph21`. Use `auto_install` so the bridge is present when both feature addons are installed.
+- Extend `l10n_id_payroll` with THR events, assignments, wage reviews, calculation snapshots, payment dates, and reconciliation; do not create a separate THR addon.
+- Keep THR-to-PPh 21 integration in `l10n_id_payroll`, using the THR result metadata and provenance in the same module. Do not create a separate integration addon.
 - Keep company and access boundaries aligned with the payslip's paying Odoo company. Transfer history is HR-reviewed evidence entered in the receiving company; no automatic intercompany payroll read is added.
 - Use event-scoped worker assignment and restricted HR/payroll roles. Do not add a permanent employee religion field.
 - Use one separate THR payslip per employee and holiday occurrence. Keep the calculation immutable after confirmation; correct it through an explicit cancellation, refund, replacement, or reviewed recalculation path.
 - Keep the core addon in IDR. Do not depend on accounting or either BPJS addon.
 - Before defining addon models or salary rules, inspect the exact Odoo 20 target build and installed Indonesian payroll addons for existing THR support. The article's public-documentation review does not establish what is present in the deployment target.
 - Recheck current implementing regulations and the annual Kemnaker circular for each supported holiday year. Do not treat the 2026 circular as an evergreen rule; keep late-fine calculation outside v1 until the current legal basis is confirmed.
-- For PPh, aggregate taxable same-period gross for permanent workers and monthly-paid non-permanent workers, subtract prior same-period withholding, and put the delta on the current payslip. Confirmation-order independence applies to ordinary non-final monthly periods. In a final period, a separate THR slip uses monthly TER and the later regular final payslip includes that source and withholding in the annual/part-year reconciliation; a later THR after final confirmation is blocked until the final payslip is explicitly replaced. Do not apply monthly TER to non-monthly non-permanent THR; block that bridge path until a reviewed legal method is available.
+- For PPh, aggregate taxable same-period gross for permanent workers and monthly-paid non-permanent workers, subtract prior same-period withholding, and put the delta on the current payslip. Confirmation-order independence applies to ordinary non-final monthly periods. In a final period, a separate THR slip uses monthly TER and the later regular final payslip includes that source and withholding in the annual/part-year reconciliation; a later THR after final confirmation is blocked until the final payslip is explicitly replaced. Do not apply monthly TER to non-monthly non-permanent THR; block that integration path until a reviewed legal method is available.
 
 ## Implementation stages
 
 | Order | Stage | Depends on |
 | --- | --- | --- |
-| 01 | Addon shell, IDR boundary, and base-only install | None |
+| 01 | Core addon shell, IDR boundary, and core install | None |
 | 02 | Company-scoped holiday occurrences and worker assignments | 01 |
 | 03 | Reviewed wage basis and employer policy | 01 |
 | 04 | Eligibility, service calculation, and transfer evidence | 02, 03 |
 | 05 | THR computation and immutable snapshot | 02-04 |
 | 06 | THR payslip lifecycle and payment status | 05 |
 | 07 | Event reconciliation view and access verification | 02, 05, 06 |
-| 08 | Optional PPh 21 bridge | 05, 06 |
+| 08 | THR/PPh 21 integration | 05, 06 |
 | 09 | Privacy, correction, and cross-company hardening | 02-08 |
 | 10 | Documentation and release verification | 01-09 |
 
-Stages 02 and 03 can proceed independently after stage 01. Stage 04 needs both to evaluate event-specific eligibility against a complete wage basis. The PPh bridge is independent of BPJS and accounting work.
+Stages 02 and 03 can proceed independently after stage 01. Stage 04 needs both to evaluate event-specific eligibility against a complete wage basis. The PPh integration requires neither BPJS nor accounting addons.
 
-### 01. Addon shell, IDR boundary, and base-only install
+### 01. Core addon shell, IDR boundary, and core install
 
-- Create the `l10n_id_payroll_thr` manifest, package initializers, README, models, views, security, data, and tests. Declare only `l10n_id_payroll` as a dependency.
+- Add THR models, views, security, data, and tests to the existing `l10n_id_payroll` addon and its manifest. Do not create another addon manifest or package initializer.
 - Reject a non-IDR payroll company before calculating a THR payslip. Do not change the shared foundation's currency support.
 - Inspect the deployed Odoo 20 source/build and installed localization addons for existing THR models, salary rules, and payslip behavior before creating equivalents. Record the observed target version and avoid duplicating any existing capability.
 - Establish a base fixture with an IDR company, employee, contract, salary structure, payroll user, and one payslip.
-- Verify installation and test collection without PPh 21, BPJS Kesehatan, BPJS Ketenagakerjaan, or `payroll_account`.
+- Verify installation and test collection without BPJS Kesehatan, BPJS Ketenagakerjaan, or `payroll_account`. THR and its PPh 21 integration ship in the same addon.
 
 ### 02. Company-scoped holiday occurrences and worker assignments
 
@@ -96,20 +96,20 @@ Stages 02 and 03 can proceed independently after stage 01. Stage 04 needs both t
 - Enforce THR role and company access for event, assignment, snapshot, and summary data. Keep ordinary payslip record rules intact.
 - Verify the summary against confirmed snapshots and prevent it from silently pooling records from another company.
 
-### 08. Optional PPh 21 bridge
+### 08. THR/PPh 21 integration
 
-- Create `l10n_id_payroll_pph21_thr` with dependencies only on the Community addons `l10n_id_payroll_thr` and `l10n_id_payroll_pph21`, and `auto_install` enabled. Do not add a reverse dependency and do not depend on Odoo Enterprise modules, models, or fields.
-- Keep stable semantic THR source kind and provenance in THR-owned result metadata: employee, paying company, holiday occurrence, calculation snapshot, and amount. Map those results into Community PPh snapshot lines through the optional bridge and use the host payslip's payment/due date for the tax period. Do not key integration on editable salary-rule codes.
+- Implement THR-to-PPh 21 source mapping and withholding within `l10n_id_payroll`; test it with the public payslip workflow and preserve unsupported-cadence blocking. Do not depend on Odoo Enterprise modules, models, or fields.
+- Keep stable semantic THR source kind and provenance in THR-owned result metadata: employee, paying company, holiday occurrence, calculation snapshot, and amount. Map those results into PPh snapshot lines within `l10n_id_payroll` and use the host payslip's payment/due date for the tax period. Do not key integration on editable salary-rule codes.
 - For a permanent employee in an ordinary, non-final monthly period, combine taxable THR and other PPh income under the same employee, employer NPWP profile, and PPh tax period. Calculate current period tax on cumulative gross and subtract the amount already withheld in that period; put the delta on whichever of regular pay or THR is confirmed later.
 - For a monthly-paid non-permanent employee, use the monthly PPh method and same-period aggregate only when the THR result has a reviewed taxable classification.
 - In a permanent employee final tax period, confirm a separate THR slip with the monthly method, then include its source and withholding in the later regular annual/part-year final reconciliation. Retain exactly one active final snapshot. Block a later THR source after final confirmation until an explicit final replacement/recalculation; never mutate the final snapshot or create a second independent final.
 - For a non-monthly non-permanent employee, preserve the daily/average-daily or Article 17 method. Since PMK 168/2023 does not state a specific method for a separate THR payment to this category, return a clear blocking error until an authorized tax reviewer supplies a documented legal method. Do not substitute monthly TER, guess workdays, or silently omit THR.
-- Test tax and THR addons installed independently, bridge auto-install, regular/THR confirmation orders in ordinary non-final periods, same-period delta, stable THR-owned source identity/provenance, final-period inclusion and late-source blocking, explicit final replacement, adjustment/refund/replacement, and the non-monthly blocking path.
+- Test the THR and PPh 21 workflows in `l10n_id_payroll`: regular/THR confirmation orders in ordinary non-final periods, same-period delta, stable THR-owned source identity/provenance, final-period inclusion and late-source blocking, explicit final replacement, adjustment/refund/replacement, and the non-monthly blocking path. Do not require BPJS or accounting addons.
 
 ### 09. Privacy, correction, and cross-company hardening
 
 - Verify sensitive event assignments are visible only to authorized HR/THR roles, including after invalidating the ORM cache.
-- Verify ordinary payroll users cannot read unrelated company events, employee assignments, or payslips through the event summary or bridge.
+- Verify ordinary payroll users cannot read unrelated company events, employee assignments, or payslips through the event summary or integration.
 - Verify a confirmed snapshot is not editable through direct form writes, recomputation, policy update, event update, wage-source change, or refund recalculation.
 - Verify event cancellation/replacement leaves an auditable source trail and does not create two active paid entitlements.
 - Review access groups, record rules, multi-record behavior, and bounded ORM queries for event reports and same-period PPh aggregation.
@@ -118,9 +118,9 @@ Stages 02 and 03 can proceed independently after stage 01. Stage 04 needs both t
 
 - Document installation choices, event setup, assignment review, wage-basis setup, eligibility, transfer evidence, payslip confirmation, payment-date entry, reconciliation summary, and correction behavior.
 - Explain why religion is not stored as a permanent employee attribute and who may access event assignments.
-- Document that the PPh bridge is optional and that non-monthly non-permanent THR withholding is blocked until a validated method is supplied.
-- Verify install combinations: foundation + THR; foundation + PPh 21; foundation + THR + PPh 21 with bridge. No BPJS or accounting addon is required.
-- Confirm tests were collected for the intended modules in the Odoo/PostgreSQL integration environment. Do not count a command that selected no THR or bridge tests as verification.
+- Document the PPh release gates and that non-monthly non-permanent THR withholding is blocked until a validated method is supplied.
+- Verify the `l10n_id_payroll` addon with THR and PPh 21 workflows, without BPJS or accounting addons.
+- Confirm tests were collected for the intended modules in the Odoo/PostgreSQL integration environment. Do not count a command that selected no THR or integration tests as verification.
 - Confirm no bank payment, accounting posting, tax reporting, Coretax, bukti potong, or late-fine calculation was introduced.
 - Recheck the current implementing regulations and the applicable annual Kemnaker circular for each supported holiday year. Do not reuse 2026 guidance as a permanent default.
 - Record the official source review date and exact Odoo image version/digest. Review completed 2026-12-28 against the current JDIH records and the 2026 circular M/3/HK.04.00/III/2026; no 2027 circular was available, so keep 2027 support behind a release gate and recheck before release. Integration verification used Odoo Server 20.0-20261223, image digest `sha256:839a056252415d56c130ac520c2fdb0cca2d851ad6c9d5f5eccce94f047aa5be`.
@@ -130,7 +130,7 @@ Stages 02 and 03 can proceed independently after stage 01. Stage 04 needs both t
 
 ## Release gates
 
-- The base THR addon installs and calculates with `l10n_id_payroll` alone and accepts only IDR companies.
+- The core `l10n_id_payroll` addon supplies THR calculation and accepts only IDR companies.
 - A worker/event entitlement has one reviewed holiday assignment, contract/service basis, wage basis, applicable policy, and traceable calculation snapshot.
 - PKWTT and PKWT eligibility, the PKWTT 30-day termination exception, and the PKWT pre-holiday contract end are covered by public payslip workflow tests.
 - Missing or ambiguous assignment, employment history, wage basis, or policy stops calculation with an actionable message.
@@ -138,9 +138,9 @@ Stages 02 and 03 can proceed independently after stage 01. Stage 04 needs both t
 - Payment status derives from a manually entered full-payment date and the event deadline. Late-fine and bank-payment behavior are absent.
 - Confirmed snapshots remain stable after source changes; corrections use an explicit and linked payroll flow.
 - Event reconciliation stays within the paying Odoo company and respects role/company access.
-- The optional PPh bridge aggregates same-period gross for permanent and reviewed monthly-paid non-permanent employees and keeps one permanent final snapshot.
-- The PPh bridge requires a reviewed legal classification for monthly-paid non-permanent THR and blocks post-termination cases outside PPh 21 v1.
-- The PPh bridge never applies monthly TER to non-monthly non-permanent THR; an unvalidated case blocks with a clear message.
+- The optional PPh integration aggregates same-period gross for permanent and reviewed monthly-paid non-permanent employees and keeps one permanent final snapshot.
+- The PPh integration requires a reviewed legal classification for monthly-paid non-permanent THR and blocks post-termination cases outside PPh 21 v1.
+- The PPh integration never applies monthly TER to non-monthly non-permanent THR; an unvalidated case blocks with a clear message.
 - No accounting dependency, BPJS dependency, tax filing, export, or migration is present.
 
 ## Repository references
@@ -148,11 +148,11 @@ Stages 02 and 03 can proceed independently after stage 01. Stage 04 needs both t
 - [THR spec](./spec.md)
 - [ADR 0010: independent Indonesian payroll features](../../docs/adr/0010-keep-indonesian-payroll-features-independent.md)
 - [ADR 0014: THR scope by company and holiday occurrence](../../docs/adr/0014-scope-thr-by-company-and-holiday-occurrence.md)
-- [ADR 0015: optional THR/PPh 21 bridge](../../docs/adr/0015-connect-thr-to-pph21-through-optional-bridge.md)
-- [PPh 21 spec](../l10n_id_payroll_pph21/spec.md)
-- [PPh 21 implementation plan](../l10n_id_payroll_pph21/plan.md)
-- [BPJS Kesehatan spec and implementation plan](../l10n_id_payroll_bpjs_kes/implementation-plan.md)
-- [BPJS Ketenagakerjaan spec](../l10n_id_payroll_bpjs_ket/spec.md)
+- [ADR 0015: optional THR/PPh 21 integration](../../docs/adr/0015-connect-thr-to-pph21-through-optional-integration.md)
+- [PPh 21 spec](../indonesian-payroll-pph21/spec.md)
+- [PPh 21 implementation plan](../indonesian-payroll-pph21/plan.md)
+- [BPJS Kesehatan spec and implementation plan](../indonesian-payroll-bpjs-kesehatan/implementation-plan.md)
+- [BPJS Ketenagakerjaan spec](../indonesian-payroll-bpjs-ketenagakerjaan/spec.md)
 - [Permenaker 6/2016](https://jdih.kemnaker.go.id/asset/data_puu/permenaker_6_2016.pdf?a=3EDPE1Z2)
 - [Kemnaker Circular M/3/HK.04.00/III/2026](https://jdih.kemnaker.go.id/peraturan/detail/2983/surat-edaran-menteri-nomor-m-3-hk-04-00-iii-2026)
 - [UU 27/2026 on Pelindungan Ketenagakerjaan](https://jdih.kemnaker.go.id/peraturan/detail/3126/undang-undang-nomor-27-tahun-2026)

@@ -9,7 +9,7 @@
 
 - [x] Non-monthly non-permanent THR does not use monthly TER, fabricate workdays, or silently omit its taxable source.
 - [x] When no reviewed legal method exists, PPh calculation stops with a clear actionable message and the user can still calculate and pay base THR without automatic PPh integration.
-- [x] A THR payment that PPh 21 classifies as former-employee income is blocked by the bridge while former-employee cases remain outside PPh 21 v1.
+- [x] A THR payment classified by the PPh bridge as former-employee income remains blocked until the THR-specific tax method is validated. The separate former-employee PPh 21 payment workflow is in scope; this THR case does not inherit it automatically.
 - [x] The error identifies which unsupported tax path needs review without exposing unrelated payroll or cross-company data.
 - [x] Public integration tests cover non-monthly and post-termination cases and confirm no monthly TER or fabricated workdays are used.
 
