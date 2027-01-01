@@ -38,4 +38,4 @@ On Odoo's development branch, add structured, reviewed treaty treatment to suppo
 
 ## Target
 
-Odoo's `master` development branch. The local Odoo checkout currently contains only 20.0, so code work must wait until a compatible development checkout is available.
+Target branch name: `indonesian-payroll-pph26-standalone-treaty`. Its base Odoo release still needs to be identified. The local Odoo checkout currently contains only 20.0, so code work must wait until the target branch exists on a compatible development base.

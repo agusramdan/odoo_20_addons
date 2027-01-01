@@ -27,5 +27,5 @@ Use the existing public recipient-payment workflows and confirmation actions. As
 
 ## Comments
 
-- The user accepted the recommendation to handle treaty inputs on a development branch. The available local Odoo core checkout and addon refs expose only Odoo 20.0; no compatible `master` development worktree is present yet.
-- Stable implementation remains in `.scratch/indonesian-payroll-ready-slices/issues/06-pph-recipient-classification.md`. This ticket needs a development checkout before code work starts.
+- The user selected branch name `indonesian-payroll-pph26-standalone-treaty`. That ref is not present locally or on the configured origin. The available local Odoo core checkout is Odoo 20.0 `FINAL`, so the target branch's Odoo release base must be confirmed before adding stored fields.
+- Stable implementation remains in `.scratch/indonesian-payroll-ready-slices/issues/06-pph-recipient-classification.md`. Code work waits for the named branch on a development Odoo base.
