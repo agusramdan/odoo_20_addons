@@ -45,12 +45,26 @@ class BpjsKetOperation(models.Model):
         for operation in self:
             has_field = bool((operation.participant_field or "").strip())
             has_value = bool((operation.participant_value or "").strip())
-            if operation.operation_type == "participant_change":
-                if not (has_field and has_value):
+            if operation.operation_type == "participant_change" and not (
+                has_field and has_value
+            ):
+                raise ValidationError(self.env._(
+                    "Enter the participant field and its new value."
+                ))
+            if operation.operation_type == "participant_registration":
+                if has_field != has_value:
                     raise ValidationError(self.env._(
-                        "Enter the participant field and its new value."
+                        "Enter both participant field and value for registration."
                     ))
-            elif has_field or has_value:
+                if has_field and (
+                    (operation.participant_field or "").strip().upper() != "KPJ"
+                ):
+                    raise ValidationError(self.env._(
+                        "Only the KPJ can be recorded on a participant registration."
+                    ))
+            if operation.operation_type not in (
+                "participant_registration", "participant_change",
+            ) and (has_field or has_value):
                 raise ValidationError(self.env._(
                     "Enter participant values only for participant data changes."
                 ))

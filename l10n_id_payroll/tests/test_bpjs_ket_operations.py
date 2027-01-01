@@ -286,3 +286,26 @@ class TestBpjsKetOperation(BaseCommon):
             operation.history_ids[-1].participant_value,
             "Jl. Melati 48, Bandung",
         )
+
+    def test_participant_registration_can_record_existing_worker_kpj(self):
+        employee = self.env["hr.employee"].create({"name": "Sari Existing Member"})
+        with Form(self.env["l10n.id.bpjs.ket.operation"]) as form:
+            form.operation_type = "participant_registration"
+            form.employee_id = employee
+            form.npp = "00AB123"
+            form.division = "003"
+            form.effective_date = date(2026, 12, 1)
+            form.participant_field = "KPJ"
+            form.participant_value = "17012345008"
+            form.description = "Register existing BPJS participant"
+            form.source_evidence = "Worker participant card reviewed"
+        operation = form.record
+
+        self.assertEqual(operation.participant_field, "KPJ")
+        self.assertEqual(operation.participant_value, "17012345008")
+        self.assertEqual(operation.history_ids[-1].participant_value, "17012345008")
+        self.assertEqual(operation.history_ids[-1].effective_date, date(2026, 12, 1))
+        self.assertEqual(
+            operation.history_ids[-1].source_evidence,
+            "Worker participant card reviewed",
+        )
