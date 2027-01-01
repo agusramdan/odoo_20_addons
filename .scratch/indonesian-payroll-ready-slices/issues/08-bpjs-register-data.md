@@ -1,6 +1,6 @@
 # Implement bounded BPJS register data
 
-Status: ready-for-agent
+Status: ready-for-human
 
 Spec: [Indonesian payroll ready slices](../spec.md)
 
@@ -22,3 +22,8 @@ Do not create a parallel master register, vendor API/file connector, portal auto
 ## Test Seam
 
 Exercise existing public BPJS mapping and operations workflows; assert visible current/effective data, update lifecycle, preserved payroll snapshots, and access boundaries.
+
+## Comments
+
+- Implemented on `20.0-indonesian-payroll-ready-slices-impl` in commits `452c17c` and `227b5c9`. Added an official-source data matrix and optional KPJ evidence on the dated participant-registration operation; no durable worker or family field was added.
+- The BPJS regression test could not run because the local Odoo test image is unavailable. `git diff --check` passed.

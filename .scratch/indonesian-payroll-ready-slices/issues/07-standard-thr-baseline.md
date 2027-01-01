@@ -1,6 +1,6 @@
 # Preserve and align standard THR baseline
 
-Status: ready-for-agent
+Status: ready-for-human
 
 Spec: [Indonesian payroll ready slices](../spec.md)
 
@@ -21,3 +21,8 @@ Keep separate company-scoped holiday occurrences, event-specific assignment, no 
 ## Test Seam
 
 Use the existing public THR event/payslip and payroll workflow; assert eligibility, visible wage basis/results, repeated occurrences, payment/reconciliation, optional bridge, and access.
+
+## Comments
+
+- Implemented on `20.0-indonesian-payroll-ready-slices-impl` in commit `57e134a`. Added public regression coverage confirming standard THR remains usable without PPh setup and unsupported nonmonthly non-permanent bridge paths block.
+- The configured integration test runner could not start because its local PostgreSQL image is unavailable. `git diff --check` passed.

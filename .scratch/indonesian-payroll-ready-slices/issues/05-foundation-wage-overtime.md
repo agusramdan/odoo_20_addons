@@ -1,6 +1,6 @@
 # Align shipped wage bases and overtime evidence
 
-Status: ready-for-agent
+Status: ready-for-human
 
 Spec: [Indonesian payroll ready slices](../spec.md)
 
@@ -22,3 +22,8 @@ Missing or ambiguous overtime evidence blocks its review or use only; it does no
 ## Test Seam
 
 Exercise setup and payroll through public Odoo Payroll forms/ORM; assert visible contract/payslip values and evidence behavior, not private calculation helpers.
+
+## Comments
+
+- Implemented on `20.0-indonesian-payroll-ready-slices-impl` in commit `24a53fd`. The shipped wage and overtime workflows remain the engine; the addon README now records their agreed wage and evidence boundaries.
+- The integration suite could not start because the local Odoo test image is unavailable. `git diff --check` passed.

@@ -1,6 +1,6 @@
 # Extend PPh 26 coverage and preserve shipped recipient workflows
 
-Status: ready-for-agent
+Status: ready-for-human
 
 Spec: [Indonesian payroll ready slices](../spec.md)
 
@@ -26,3 +26,9 @@ If residency changes from non-resident to domestic resident during a tax year, r
 ## Test Seam
 
 Use public PPh/payroll forms and payslip computation for employee routes, and the existing public recipient-payment workflows for standalone categories. Assert category-specific visible withholding or explicit blocking and snapshot behavior, including access at the employer-profile boundary.
+
+## Comments
+
+- Implemented on `20.0-indonesian-payroll-ready-slices-impl` in commits `91b0c45` and `cc4f4e6`, including the nonmonthly employee and standalone PPh 26 routes, residency transition handling, gross-basis correction, and regression coverage.
+- Standalone recipient workflows currently apply the 20% domestic-law rate; treaty rate/evidence inputs are not available on those records. Adding persistent structured inputs would require a stored-column change, which `.agents/skills/odoo-stable-policy/SKILL.md` prohibits on this Odoo 20.0 `FINAL` branch. A human decision is needed on leaving this slice partial on 20.0 or targeting a development branch that allows the required schema.
+- Integration tests could not start because local `postgres:15` is unavailable, and host Python is not installed. `git diff --check` passed.
