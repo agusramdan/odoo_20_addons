@@ -203,7 +203,10 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
         groups="l10n_id_payroll.group_pph21_user",
     )
     calculation_method = fields.Selection(
-        [("article17_full_gross", "Article 17 on Full Gross")],
+        [
+            ("article17_full_gross", "Article 17 on Full Gross"),
+            ("pph26", "PPh 26 on Former-Employee Gross"),
+        ],
         readonly=True,
         groups="l10n_id_payroll.group_pph21_user",
     )
@@ -482,6 +485,7 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
         self.ensure_one()
         classification = self.classification_id
         classification.check_access("read")
+        classification._get_route_state()
         if (
             not self.company_id
             or not self.payment_date
@@ -511,7 +515,11 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
             raise UserError(
                 self.env._("This record requires a former-employee classification.")
             )
-        if classification.residency_scope != "domestic_resident":
+        is_pph26 = (
+            classification.residency_scope == "non_resident"
+            and classification.route_state == "pph26_former_employee"
+        )
+        if not is_pph26 and classification.residency_scope != "domestic_resident":
             raise UserError(
                 self.env._("Only a domestic-resident former employee is supported.")
             )
@@ -526,7 +534,10 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
                     "explicitly supported irregular payment."
                 )
             )
-        if classification.route_state != "former_employee_irregular_payment":
+        if (
+            not is_pph26
+            and classification.route_state != "former_employee_irregular_payment"
+        ):
             raise UserError(
                 classification.block_reason
                 or self.env._("Review the former-employee classification.")
@@ -585,20 +596,29 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
             raise UserError(
                 self.env._("Former employees must be individual recipients.")
             )
-        if not (classification.tax_id_source or "").strip():
-            raise UserError(
-                self.env._("Record reviewed tax ID evidence before calculating withholding.")
-            )
-        if classification.tax_id_state not in ("valid", "no_valid_tax_id"):
-            raise UserError(
-                self.env._("Review the recipient tax ID before calculating withholding.")
-            )
-        if classification.tax_id_state == "valid" and not (
-            classification.tax_id_type and (classification.tax_id_number or "").strip()
-        ):
-            raise UserError(
-                self.env._("A valid recipient tax ID requires its type and number.")
-            )
+        if not is_pph26:
+            if not (classification.tax_id_source or "").strip():
+                raise UserError(
+                    self.env._(
+                        "Record reviewed tax ID evidence before calculating "
+                        "withholding."
+                    )
+                )
+            if classification.tax_id_state not in ("valid", "no_valid_tax_id"):
+                raise UserError(
+                    self.env._(
+                        "Review the recipient tax ID before calculating withholding."
+                    )
+                )
+            if classification.tax_id_state == "valid" and not (
+                classification.tax_id_type
+                and (classification.tax_id_number or "").strip()
+            ):
+                raise UserError(
+                    self.env._(
+                        "A valid recipient tax ID requires its type and number."
+                    )
+                )
         idr = self.env.ref("base.IDR")
         if self.company_id.currency_id != idr:
             raise UserError(
@@ -630,6 +650,55 @@ class L10nIdPayrollPph21FormerEmployeePayment(models.Model):
                     "employer group as the paying company."
                 )
             )
+        if is_pph26:
+            values = classification._get_pph26_result_values(
+                self.payment_date,
+                gross_amount,
+                currency,
+            )
+            npwp = normalize_npwp(payer_mapping.employer_id.npwp)
+            values.update(
+                {
+                    "employer_mapping_id": payer_mapping.id,
+                    "former_employer_mapping_id": former_mapping.id,
+                    "employer_mapping_id_snapshot": payer_mapping.id,
+                    "former_employer_mapping_id_snapshot": former_mapping.id,
+                    "former_employee_snapshot": former_employee.id,
+                    "former_employment_snapshot": employment.id,
+                    "former_employment_company_snapshot": employment.company_id.id,
+                    "former_employment_start_date_snapshot": employment_start,
+                    "former_employment_end_date_snapshot": employment_end,
+                    "former_employment_evidence_snapshot": (
+                        self.former_employment_evidence
+                    ),
+                    "payment_type_snapshot": self.payment_type,
+                    "payment_type_evidence_snapshot": self.payment_type_evidence,
+                    "gross_amount_snapshot": gross_amount,
+                    "source_evidence_snapshot": self.source_evidence,
+                    "employer_npwp_snapshot": npwp,
+                    "employer_nitku_snapshot": payer_mapping.nitku,
+                    "former_employer_npwp_snapshot": normalize_npwp(
+                        former_mapping.employer_id.npwp
+                    ),
+                    "former_employer_nitku_snapshot": former_mapping.nitku,
+                    "recipient_category_snapshot": classification.recipient_category,
+                    "residency_scope_snapshot": classification.residency_scope,
+                    "payment_pattern_snapshot": classification.payment_pattern,
+                    "residency_source_snapshot": classification.residency_source,
+                    "recipient_category_source_snapshot": (
+                        classification.recipient_category_source
+                    ),
+                    "payment_pattern_source_snapshot": (
+                        classification.payment_pattern_source
+                    ),
+                    "tax_id_state_snapshot": classification.tax_id_state,
+                    "tax_id_type_snapshot": classification.tax_id_type or False,
+                    "tax_id_number_snapshot": classification.tax_id_number or False,
+                    "tax_id_source_snapshot": classification.tax_id_source,
+                    "taxable_gross": gross_amount,
+                }
+            )
+            return values
         version = self.env[
             "l10n.id.payroll.pph21.statutory.year"
         ]._get_active_version(self.tax_year)

@@ -2,7 +2,7 @@ import re
 from datetime import date
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 class L10nIdPayrollPph21EmployeeProfile(models.Model):
@@ -382,6 +382,91 @@ class L10nIdPayrollPph21EmployeeProfile(models.Model):
         )
 
     def write(self, vals):
+        if vals.get("residency_scope") == "domestic_resident":
+            transitioning_profiles = self.filtered(
+                lambda profile: profile.residency_scope == "non_resident"
+            )
+            for profile in transitioning_profiles:
+                snapshots = self.env[
+                    "l10n.id.payroll.pph26.calculation.snapshot"
+                ].sudo().search(
+                    [
+                        ("employee_id", "=", profile.employee_id.id),
+                        ("tax_year", "=", profile.tax_year),
+                    ],
+                    order="payment_date desc, id desc",
+                )
+                if not snapshots:
+                    continue
+                if not self.env.user.has_group("l10n_id_payroll.group_pph21_user"):
+                    raise AccessError(
+                        self.env._(
+                            "Only a PPh 21 officer can review an employee's residency "
+                            "transition after confirmed PPh 26 payments."
+                        )
+                    )
+                transition_date = fields.Date.to_date(
+                    vals.get("tax_subject_start_date")
+                )
+                review_source = (vals.get("residency_source") or "").strip()
+                latest_pph26_date = fields.Date.to_date(snapshots[0].payment_date)
+                if (
+                    not transition_date
+                    or transition_date.year != profile.tax_year
+                    or transition_date <= latest_pph26_date
+                    or not vals.get("tax_subject_start_date")
+                    or not review_source
+                ):
+                    raise UserError(
+                        self.env._(
+                            "Review the non-resident to domestic-resident transition, "
+                            "provide updated residency evidence, and set the PPh 21 "
+                            "tax obligation start date after the last confirmed "
+                            "PPh 26 payment."
+                        )
+                    )
+        if any(profile.residency_scope == "domestic_resident" for profile in self):
+            snapshot_model = self.env[
+                "l10n.id.payroll.pph26.calculation.snapshot"
+            ].sudo()
+            transition_profiles = self.filtered(
+                lambda profile: profile.residency_scope == "domestic_resident"
+                and snapshot_model.search_count(
+                    [
+                        ("employee_id", "=", profile.employee_id.id),
+                        ("tax_year", "=", profile.tax_year),
+                    ]
+                )
+            )
+            if transition_profiles and {
+                "residency_scope",
+                "residency_source",
+                "tax_subject_start_date",
+            }.intersection(vals):
+                for profile in transition_profiles:
+                    changed = False
+                    for key in (
+                        "residency_scope",
+                        "residency_source",
+                        "tax_subject_start_date",
+                    ):
+                        if key not in vals:
+                            continue
+                        current = profile[key]
+                        new_value = vals[key]
+                        if key == "tax_subject_start_date":
+                            current = fields.Date.to_date(current)
+                            new_value = fields.Date.to_date(new_value)
+                        if current != new_value:
+                            changed = True
+                            break
+                    if changed:
+                        raise UserError(
+                            self.env._(
+                                "The reviewed residency transition is fixed after "
+                                "confirmed PPh 26 payments."
+                            )
+                        )
         if (
             "ptkp_code" in vals
             or "tax_id_number" in vals

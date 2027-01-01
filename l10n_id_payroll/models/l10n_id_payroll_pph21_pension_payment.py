@@ -337,6 +337,7 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
             ("monthly_ter", "Monthly TER on Pension Gross"),
             ("final_reconciliation", "Pension Final Reconciliation"),
             ("article17_full", "Article 17 on Full Withdrawal Gross"),
+            ("pph26", "PPh 26 on Pension Gross"),
         ],
         readonly=True,
         groups="l10n_id_payroll.group_pph21_user",
@@ -702,16 +703,17 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
                     "pension payment before confirming it."
                 )
             )
-        version = self.env[
-            "l10n.id.payroll.pph21.statutory.year"
-        ]._get_active_version(self.tax_year)
-        if version != self.statutory_version_id:
-            raise UserError(
-                self.env._(
-                    "The active PPh 21 statutory table changed after calculation; "
-                    "recalculate the pension payment before confirming it."
+        if self.calculation_method != "pph26":
+            version = self.env[
+                "l10n.id.payroll.pph21.statutory.year"
+            ]._get_active_version(self.tax_year)
+            if version != self.statutory_version_id:
+                raise UserError(
+                    self.env._(
+                        "The active PPh 21 statutory table changed after calculation; "
+                        "recalculate the pension payment before confirming it."
+                    )
                 )
-            )
         mapping.employer_id._lock_npwp_identity()
         self.with_context(
             l10n_id_pph21_pension_payment_action_token=_PENSION_PAYMENT_ACTION_TOKEN
@@ -734,6 +736,7 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
         self.ensure_one()
         classification = self.classification_id
         classification.check_access("read")
+        classification._get_route_state()
         if not self.company_id or not self.payment_date or not (
             self.payment_reference or ""
         ).strip():
@@ -782,9 +785,13 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
                     "recipient classification."
                 )
             )
-        version = self.env[
-            "l10n.id.payroll.pph21.statutory.year"
-        ]._get_active_version(self.tax_year)
+        version = (
+            False
+            if classification.residency_scope == "non_resident"
+            else self.env[
+                "l10n.id.payroll.pph21.statutory.year"
+            ]._get_active_version(self.tax_year)
+        )
         if self.payment_type == "periodic_pension":
             return self._get_periodic_pension_values(
                 classification, mapping, version, currency, gross_amount
@@ -802,6 +809,10 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
     ):
         profile = self.profile_id
         profile.check_access("read")
+        if classification.residency_scope == "non_resident":
+            return self._get_pph26_periodic_pension_values(
+                classification, mapping, currency, gross_amount, profile
+            )
         if (
             classification.recipient_category != "ongoing_pension_income"
             or classification.residency_scope != "domestic_resident"
@@ -996,9 +1007,109 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
         )
         return values
 
+    def _get_pph26_periodic_pension_values(
+        self, classification, mapping, currency, gross_amount, profile
+    ):
+        if (
+            classification.recipient_category != "ongoing_pension_income"
+            or classification.payment_pattern != "monthly"
+            or classification.route_state != "pph26_periodic_pension"
+        ):
+            raise UserError(
+                classification.block_reason
+                or self.env._("Review the non-resident pension classification.")
+            )
+        if (
+            profile.partner_id != classification.partner_id
+            or profile.employer_id != classification.employer_id
+            or profile.tax_year != self.tax_year
+        ):
+            raise UserError(
+                self.env._(
+                    "The pension tax profile must match the recipient, payer, and "
+                    "payment year."
+                )
+            )
+        if not (profile.pension_provider_name or "").strip() or not (
+            profile.pension_provider_reference or ""
+        ).strip() or not (profile.pension_provider_source or "").strip():
+            raise UserError(
+                self.env._(
+                    "Record the pension provider, provider reference, and provider "
+                    "evidence."
+                )
+            )
+        payment_date = fields.Date.to_date(self.payment_date)
+        if not (
+            fields.Date.to_date(profile.tax_subject_start_date)
+            <= payment_date
+            <= fields.Date.to_date(profile.tax_subject_end_date)
+            and fields.Date.to_date(profile.pension_period_start_date)
+            <= payment_date
+            <= fields.Date.to_date(profile.pension_period_end_date)
+        ):
+            raise UserError(
+                self.env._(
+                    "The payment date must fall within the reviewed pension and tax "
+                    "obligation periods."
+                )
+            )
+        if self._religious_contribution_claimed():
+            raise UserError(
+                self.env._(
+                    "PPh 26 pension withholding uses gross income and does not apply "
+                    "a pension religious-contribution deduction."
+                )
+            )
+        self._check_period_payment_is_unique()
+        values = self._base_snapshot_values(
+            classification,
+            mapping,
+            False,
+            payment_date,
+            gross_amount,
+            profile=profile,
+        )
+        values.update(
+            classification._get_pph26_result_values(
+                payment_date, gross_amount, currency
+            )
+        )
+        values.update(
+            {
+                "taxable_gross": gross_amount,
+                "taxable_base": gross_amount,
+                "calculation_method": "pph26",
+                "is_final_period_snapshot": False,
+                "ter_category": False,
+                "ter_rate_percent": 0,
+                "pension_cost_amount": 0,
+                "annual_taxable_gross": 0,
+                "annual_permitted_deduction": 0,
+                "annual_net_income": 0,
+                "annualized_net_income": 0,
+                "taxable_amount": 0,
+                "tax_subject_months": 0,
+                "prior_withholding_amount": 0,
+                "ptkp_code_snapshot": False,
+                "ptkp_source_snapshot": False,
+                "ptkp_review_state_snapshot": False,
+                "ptkp_amount_snapshot": 0,
+                "religious_contribution_claimed_snapshot": False,
+                "religious_contribution_claimed_amount": 0,
+                "religious_contribution_eligible_amount": 0,
+                "religious_contribution_deductible_amount": 0,
+            }
+        )
+        return values
+
     def _get_partial_withdrawal_values(
         self, classification, mapping, version, currency, gross_amount
     ):
+        if classification.residency_scope == "non_resident":
+            return self._get_pph26_partial_withdrawal_values(
+                classification, mapping, currency, gross_amount
+            )
         if (
             classification.recipient_category
             != "pension_benefit_withdrawal_during_employment"
@@ -1023,7 +1134,9 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
             self.withdrawal_source_evidence or ""
         ).strip():
             raise UserError(
-                self.env._("Record the pension program and withdrawal source evidence.")
+                self.env._(
+                    "Record the pension program and withdrawal source evidence."
+                )
             )
         if not (self.current_employment_evidence or "").strip():
             raise UserError(
@@ -1047,10 +1160,14 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
             lambda version_record: (
                 version_record.company_id == self.company_id
                 and version_record.contract_date_start
-                and fields.Date.to_date(version_record.contract_date_start) <= payment_date
+                and fields.Date.to_date(
+                    version_record.contract_date_start
+                ) <= payment_date
                 and (
                     not version_record.contract_date_end
-                    or fields.Date.to_date(version_record.contract_date_end) >= payment_date
+                    or fields.Date.to_date(
+                        version_record.contract_date_end
+                    ) >= payment_date
                 )
             )
         )
@@ -1099,6 +1216,119 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
         )
         return values
 
+    def _get_pph26_partial_withdrawal_values(
+        self, classification, mapping, currency, gross_amount
+    ):
+        if (
+            classification.recipient_category
+            != "pension_benefit_withdrawal_during_employment"
+            or classification.payment_pattern != "one_time"
+            or classification.route_state != "pph26_pension_withdrawal"
+        ):
+            raise UserError(
+                classification.block_reason
+                or self.env._(
+                    "Review the non-resident pension withdrawal classification."
+                )
+            )
+        if self.profile_id:
+            raise UserError(
+                self.env._(
+                    "Current-employee pension withdrawals use employee and payment "
+                    "evidence, not the pensioner periodic profile."
+                )
+            )
+        if not (self.withdrawal_program_name or "").strip() or not (
+            self.withdrawal_source_evidence or ""
+        ).strip():
+            raise UserError(
+                self.env._(
+                    "Record the pension program and withdrawal source evidence."
+                )
+            )
+        if not (self.current_employment_evidence or "").strip():
+            raise UserError(
+                self.env._("Record evidence that the recipient remains employed.")
+            )
+        employee = self.employee_id
+        if (
+            not employee
+            or not employee.active
+            or employee.work_contact_id != classification.partner_id
+            or employee.company_id != self.company_id
+        ):
+            raise UserError(
+                self.env._(
+                    "Link the recipient to their active employee record in the paying "
+                    "company before calculating a pension withdrawal."
+                )
+            )
+        payment_date = fields.Date.to_date(self.payment_date)
+        active_versions = employee.version_ids.filtered(
+            lambda version_record: (
+                version_record.company_id == self.company_id
+                and version_record.contract_date_start
+                and fields.Date.to_date(
+                    version_record.contract_date_start
+                ) <= payment_date
+                and (
+                    not version_record.contract_date_end
+                    or fields.Date.to_date(
+                        version_record.contract_date_end
+                    ) >= payment_date
+                )
+            )
+        )
+        if len(active_versions) != 1:
+            raise UserError(
+                self.env._(
+                    "The recipient must have one current employee contract version on "
+                    "the pension withdrawal date."
+                )
+            )
+        if self._religious_contribution_claimed():
+            raise UserError(
+                self.env._(
+                    "PPh 26 pension withholding uses gross income and does not apply "
+                    "a pension religious-contribution deduction."
+                )
+            )
+        values = self._base_snapshot_values(
+            classification,
+            mapping,
+            False,
+            payment_date,
+            gross_amount,
+        )
+        values.update(
+            classification._get_pph26_result_values(
+                payment_date, gross_amount, currency
+            )
+        )
+        values.update(
+            {
+                "taxable_gross": gross_amount,
+                "taxable_base": gross_amount,
+                "calculation_method": "pph26",
+                "is_final_period_snapshot": False,
+                "ter_category": False,
+                "ter_rate_percent": 0,
+                "pension_cost_amount": 0,
+                "annual_taxable_gross": 0,
+                "annual_permitted_deduction": 0,
+                "annual_net_income": 0,
+                "annualized_net_income": 0,
+                "taxable_amount": 0,
+                "tax_subject_months": 0,
+                "prior_withholding_amount": 0,
+                "ptkp_code_snapshot": False,
+                "ptkp_source_snapshot": False,
+                "ptkp_review_state_snapshot": False,
+                "ptkp_amount_snapshot": 0,
+            }
+        )
+        return values
+
     def _base_snapshot_values(
         self, classification, mapping, version, payment_date, gross_amount, profile=None
     ):
@@ -1106,8 +1336,8 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
             "employer_mapping_id": mapping.id,
             "employer_npwp_snapshot": normalize_npwp(mapping.employer_id.npwp),
             "nitku_snapshot": mapping.nitku,
-            "statutory_version_id": version.id,
-            "statutory_version_code": version.code,
+            "statutory_version_id": version.id if version else False,
+            "statutory_version_code": version.code if version else False,
             "recipient_partner_snapshot_id": classification.partner_id.id,
             "classification_id_snapshot": classification.id,
             "classification_employer_snapshot_id": classification.employer_id.id,

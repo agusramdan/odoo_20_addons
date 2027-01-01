@@ -56,7 +56,7 @@
                             <field name="payment_reference" readonly="state == 'confirmed'" />
                             <field
                                 name="classification_id"
-                                domain="[('route_state', '=', 'bukan_pegawai_service_payment'), ('company_id', '=', company_id), ('tax_year', '=', tax_year)]"
+                                domain="[('route_state', 'in', ['bukan_pegawai_service_payment', 'pph26_bukan_pegawai']), ('company_id', '=', company_id), ('tax_year', '=', tax_year)]"
                                 options="{'no_create': True}"
                                 readonly="state == 'confirmed'"
                             />

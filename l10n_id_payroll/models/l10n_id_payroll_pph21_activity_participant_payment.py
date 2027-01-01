@@ -69,7 +69,10 @@ class L10nIdPayrollPph21ActivityParticipantPayment(models.Model):
     _order = "payment_date desc, id desc"
     _check_company_auto = True
 
-    _CALCULATION_METHODS = [("article17_full", "Article 17 on Full Activity Gross")]
+    _CALCULATION_METHODS = [
+        ("article17_full", "Article 17 on Full Activity Gross"),
+        ("pph26", "PPh 26 on Activity Gross"),
+    ]
     _PARTICIPANT_ROLES = [
         ("activity_participant", "Activity Participant / Award Recipient"),
         ("speaker", "Speaker or Presenter"),
@@ -466,16 +469,17 @@ class L10nIdPayrollPph21ActivityParticipantPayment(models.Model):
                 )
             )
         self._check_same_payer_permanent_employee(mapping.employer_id)
-        version = self.env[
-            "l10n.id.payroll.pph21.statutory.year"
-        ]._get_active_version(self.tax_year)
-        if version != self.statutory_version_id:
-            raise UserError(
-                self.env._(
-                    "The active PPh 21 statutory table changed after calculation; "
-                    "recalculate the payment before confirming it."
+        if self.calculation_method != "pph26":
+            version = self.env[
+                "l10n.id.payroll.pph21.statutory.year"
+            ]._get_active_version(self.tax_year)
+            if version != self.statutory_version_id:
+                raise UserError(
+                    self.env._(
+                        "The active PPh 21 statutory table changed after calculation; "
+                        "recalculate the payment before confirming it."
+                    )
                 )
-            )
         mapping.employer_id._lock_npwp_identity()
         self.with_context(
             l10n_id_pph21_activity_payment_action_token=_ACTIVITY_PAYMENT_ACTION_TOKEN
@@ -564,22 +568,29 @@ class L10nIdPayrollPph21ActivityParticipantPayment(models.Model):
                 classification.block_reason
                 or self.env._("Review the recipient classification.")
             )
-        if (
+        route_state = classification._get_route_state()
+        is_pph26 = (
+            classification.recipient_category == "activity_participant"
+            and classification.residency_scope == "non_resident"
+            and route_state == "pph26_activity_participant"
+        )
+        if not is_pph26 and (
             classification.recipient_category != "activity_participant"
             or classification.residency_scope != "domestic_resident"
-            or classification.route_state != "activity_participant"
+            or route_state != "activity_participant"
         ):
             raise UserError(
                 self.env._(
-                    "Only a reviewed domestic-resident activity-participant "
-                    "classification has a supported activity-participant route."
+                    "Only a reviewed activity-participant classification has a "
+                    "supported activity-participant route."
                 )
             )
         if classification.partner_id.is_company:
             raise UserError(
                 self.env._("An activity participant must be an individual recipient.")
             )
-        self._validate_tax_id(classification)
+        if not is_pph26:
+            self._validate_tax_id(classification)
         idr = self.env.ref("base.IDR")
         if self.company_id.currency_id != idr:
             raise UserError(
@@ -606,6 +617,52 @@ class L10nIdPayrollPph21ActivityParticipantPayment(models.Model):
                 )
             )
         self._check_same_payer_permanent_employee(mapping.employer_id)
+        if is_pph26:
+            values = classification._get_pph26_result_values(
+                self.payment_date,
+                gross_amount,
+                currency,
+            )
+            values.update(
+                {
+                    "employer_mapping_id": mapping.id,
+                    "employer_npwp_snapshot": normalize_npwp(
+                        mapping.employer_id.npwp
+                    ),
+                    "nitku_snapshot": mapping.nitku,
+                    "taxable_gross": gross_amount,
+                    "recipient_partner_snapshot_id": classification.partner_id.id,
+                    "classification_employer_snapshot_id": (
+                        classification.employer_id.id
+                    ),
+                    "classification_tax_year_snapshot": classification.tax_year,
+                    "recipient_category_snapshot": classification.recipient_category,
+                    "residency_scope_snapshot": classification.residency_scope,
+                    "payment_pattern_snapshot": classification.payment_pattern,
+                    "residency_source_snapshot": classification.residency_source,
+                    "recipient_category_source_snapshot": (
+                        classification.recipient_category_source
+                    ),
+                    "payment_pattern_source_snapshot": (
+                        classification.payment_pattern_source
+                    ),
+                    "tax_id_state_snapshot": classification.tax_id_state,
+                    "tax_id_type_snapshot": classification.tax_id_type or False,
+                    "tax_id_number_snapshot": classification.tax_id_number or False,
+                    "tax_id_source_snapshot": classification.tax_id_source,
+                    "payment_reference_snapshot": self.payment_reference,
+                    "payment_date_snapshot": self.payment_date,
+                    "gross_amount_snapshot": gross_amount,
+                    "activity_title_snapshot": self.activity_title,
+                    "activity_date_snapshot": self.activity_date,
+                    "activity_source_snapshot": self.activity_source,
+                    "participant_role_snapshot": self.participant_role,
+                    "participant_role_source_snapshot": self.participant_role_source,
+                    "payment_claim_snapshot": self.payment_claim,
+                    "payment_claim_source_snapshot": self.payment_claim_source,
+                }
+            )
+            return values
         version = self.env[
             "l10n.id.payroll.pph21.statutory.year"
         ]._get_active_version(self.tax_year)

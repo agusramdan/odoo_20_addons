@@ -19,7 +19,25 @@ class PayrollPayslip(models.Model):
                     "Set the PPh 21 payment or due date before calculating withholding."
                 )
             )
-        profile = self.env["l10n.id.payroll.pph21.employee.profile"]._get_for_employee(
+        profile_model = self.env["l10n.id.payroll.pph21.employee.profile"]
+        profiles = profile_model.search(
+            [
+                ("employee_id", "=", self.employee_id.id),
+                ("tax_year", "=", payment_date.year),
+            ],
+            limit=2,
+        )
+        if len(profiles) == 1 and profiles.residency_scope == "non_resident":
+            profile = profile_model._get_for_pph26_employee(
+                self.employee_id, payment_date
+            )
+            classification, employer_mapping = (
+                self._l10n_id_pph26_recipient_classification(profile, payment_date)
+            )
+            return self._l10n_id_pph26_withholding_values(
+                lines_dict, profile, classification, employer_mapping
+            )
+        profile = profile_model._get_for_employee(
             self.employee_id,
             payment_date.year,
         )

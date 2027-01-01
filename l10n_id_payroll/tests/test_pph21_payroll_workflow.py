@@ -1,7 +1,7 @@
 from datetime import date
 
 from odoo import Command
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import Form, tagged
 
 from odoo.addons.base.tests.common import BaseCommon
@@ -177,6 +177,10 @@ class TestPph21PayrollWorkflow(BaseCommon):
         treaty_valid_to=None,
         include_unsupported_income=False,
         include_classification=True,
+        employee_category="permanent",
+        recipient_category=None,
+        classification_payment_pattern=None,
+        payment_method="monthly",
     ):
         company = self.env.company
         idr = self.env.ref("base.IDR")
@@ -199,7 +203,7 @@ class TestPph21PayrollWorkflow(BaseCommon):
             profile_form.tax_year = 2026
             profile_form.tax_subject_start_date = date(2026, 1, 1)
             profile_form.tax_subject_end_date = date(2026, 12, 31)
-            profile_form.employee_category = "permanent"
+            profile_form.employee_category = employee_category
             profile_form.recipient_category_source = (
                 "Employment classification review, 2026"
             )
@@ -222,10 +226,17 @@ class TestPph21PayrollWorkflow(BaseCommon):
                 profile_form.pph26_treaty_eligibility_reviewed = True
         profile = profile_form.save()
 
+        employer_suffix = {
+            "monthly": "01",
+            "daily": "02",
+            "weekly": "03",
+            "unit": "04",
+            "job_completion": "05",
+        }[payment_method]
         employer = self.env["l10n.id.payroll.pph21.employer"].create(
             {
-                "name": "PPh 26 Employer",
-                "npwp": "123456789012345",
+                "name": f"PPh 26 Employer {payment_method}",
+                "npwp": f"1234567890123{employer_suffix}",
                 "user_ids": [Command.set(self.env.user.ids)],
             }
         )
@@ -233,7 +244,7 @@ class TestPph21PayrollWorkflow(BaseCommon):
             {
                 "employer_id": employer.id,
                 "company_id": company.id,
-                "nitku": "1234567890123456789012",
+                "nitku": f"12345678901234567890{employer_suffix}",
                 "date_start": date(2026, 1, 1),
                 "date_end": date(2026, 12, 31),
             }
@@ -249,21 +260,42 @@ class TestPph21PayrollWorkflow(BaseCommon):
                     "tax_year": 2026,
                     "residency_scope": "non_resident",
                     "residency_source": "T07 residency review, 2026",
-                    "recipient_category": "permanent_employee",
+                    "recipient_category": recipient_category
+                    or (
+                        "permanent_employee"
+                        if employee_category == "permanent"
+                        else "non_permanent_employee"
+                    ),
                     "recipient_category_source": (
                         "T07 employee category review, 2026"
                     ),
-                    "payment_pattern": "monthly",
-                    "payment_pattern_source": "T07 payment schedule review, 2026",
+                    "payment_pattern": classification_payment_pattern
+                    or payment_method,
+                    "payment_pattern_source": (
+                        "T07 payment schedule review, 2026"
+                        if payment_method == "monthly"
+                        else f"T07 {payment_method} review, 2026"
+                    ),
                 }
             )
         income_category = self.env["payroll.salary.rule.category"].create(
-            {"name": "PPh 26 Gross Pay", "code": "PPH26_GROSS"}
+            {
+                "name": f"PPh 26 {payment_method} Gross Pay",
+                "code": (
+                    "PPH26_GROSS"
+                    if payment_method == "monthly"
+                    else f"PPH26_{payment_method.upper()}_GROSS"
+                ),
+            }
         )
         income_rule = self.env["payroll.salary.rule"].create(
             {
-                "name": "PPh 26 Gross Pay",
-                "code": "PPH26_GROSS_PAY",
+                "name": f"PPh 26 {payment_method} Gross Pay",
+                "code": (
+                    "PPH26_GROSS_PAY"
+                    if payment_method == "monthly"
+                    else f"PPH26_{payment_method.upper()}_GROSS_PAY"
+                ),
                 "sequence": 10,
                 "category_id": income_category.id,
                 "condition_select": "none",
@@ -295,7 +327,7 @@ class TestPph21PayrollWorkflow(BaseCommon):
         )
         structure = self.env["payroll.structure"].create(
             {
-                "name": "PPh 26 Monthly Workflow Structure",
+                "name": f"PPh 26 {payment_method} Workflow Structure",
                 "rule_ids": [Command.set(rule_ids + [withholding_rule.id])],
             }
         )
@@ -308,11 +340,14 @@ class TestPph21PayrollWorkflow(BaseCommon):
         )
         with Form(payslip_model) as payslip_form:
             payslip_form.l10n_id_pph21_payment_date = date(2026, 1, 31)
-            payslip_form.l10n_id_pph21_payment_method = "monthly"
+            payslip_form.l10n_id_pph21_payment_method = payment_method
             payslip_form.l10n_id_pph21_payment_method_source = (
                 "January payroll schedule"
+                if payment_method == "monthly"
+                else f"January {payment_method} payroll schedule"
             )
-        return payslip_form.save(), profile
+        payslip = payslip_form.save()
+        return payslip, profile
 
     def test_nonresident_monthly_payslip_uses_pph26_gross_route(self):
         payslip, _profile = self._make_nonresident_pph26_payslip()
@@ -367,6 +402,185 @@ class TestPph21PayrollWorkflow(BaseCommon):
         )
         self.assertEqual(len(snapshot.source_line_ids), 1)
         self.assertEqual(snapshot.source_line_ids.rule_code, "PPH26_GROSS_PAY")
+
+    def test_nonresident_nonpermanent_daily_weekly_unit_job_payments_use_pph26(
+        self,
+    ):
+        for payment_method in ("daily", "weekly", "unit", "job_completion"):
+            with self.subTest(payment_method=payment_method):
+                payslip, _profile = self._make_nonresident_pph26_payslip(
+                    employee_category="non_permanent",
+                    payment_method=payment_method,
+                )
+                classification = self.env[
+                    "l10n.id.payroll.pph21.recipient.classification"
+                ].search(
+                    [
+                        ("partner_id", "=", payslip.employee_id.work_contact_id.id),
+                        ("company_id", "=", payslip.company_id.id),
+                        ("tax_year", "=", 2026),
+                    ]
+                )
+
+                self.assertEqual(
+                    classification.route_state, "pph26_nonmonthly_employee"
+                )
+                payslip.action_payslip_done()
+
+                snapshot = payslip.l10n_id_pph26_snapshot_ids
+                withholding_line = payslip.line_ids.filtered(
+                    lambda line: line.l10n_id_pph26_result_kind == "withholding"
+                )
+                self.assertEqual(len(snapshot), 1)
+                self.assertEqual(snapshot.recipient_category, "non_permanent_employee")
+                self.assertEqual(snapshot.payment_method, payment_method)
+                self.assertEqual(
+                    snapshot.recipient_classification_payment_pattern, payment_method
+                )
+                self.assertEqual(snapshot.taxable_gross, 5_000_000)
+                self.assertEqual(snapshot.withholding_amount, 1_000_000)
+                self.assertEqual(withholding_line.total, -1_000_000)
+
+    def test_nonresident_irregular_commissioner_uses_pph26_gross_on_payslip(self):
+        payslip, _profile = self._make_nonresident_pph26_payslip(
+            recipient_category="commissioner_supervisor",
+            classification_payment_pattern="irregular",
+        )
+        classification = self.env[
+            "l10n.id.payroll.pph21.recipient.classification"
+        ].search(
+            [
+                ("partner_id", "=", payslip.employee_id.work_contact_id.id),
+                ("company_id", "=", payslip.company_id.id),
+                ("tax_year", "=", 2026),
+            ]
+        )
+
+        self.assertEqual(classification.route_state, "pph26_commissioner")
+        payslip.action_payslip_done()
+
+        snapshot = payslip.l10n_id_pph26_snapshot_ids
+        withholding_line = payslip.line_ids.filtered(
+            lambda line: line.l10n_id_pph26_result_kind == "withholding"
+        )
+        self.assertEqual(snapshot.recipient_category, "commissioner_supervisor")
+        self.assertEqual(
+            snapshot.recipient_classification_payment_pattern, "irregular"
+        )
+        self.assertEqual(withholding_line.total, -1_000_000)
+
+    def test_midyear_residency_transition_preserves_pph26_without_pph21_credit(self):
+        pph26_payslip, profile = self._make_nonresident_pph26_payslip()
+        pph26_payslip.action_payslip_done()
+        pph26_snapshot = pph26_payslip.l10n_id_pph26_snapshot_ids
+        self.assertEqual(len(pph26_snapshot), 1)
+        self.assertEqual(pph26_snapshot.withholding_amount, 1_000_000)
+
+        classification = self.env[
+            "l10n.id.payroll.pph21.recipient.classification"
+        ].search(
+            [
+                ("partner_id", "=", pph26_payslip.employee_id.work_contact_id.id),
+                ("company_id", "=", pph26_payslip.company_id.id),
+                ("tax_year", "=", 2026),
+            ]
+        )
+        with self.assertRaisesRegex(
+            UserError, "Review the non-resident to domestic-resident transition"
+        ):
+            profile.write({"residency_scope": "domestic_resident"})
+
+        transition_date = date(2026, 2, 1)
+        reader = self.env["res.users"].create(
+            {
+                "name": "Residency Transition Reader",
+                "login": "residency-transition-reader",
+                "company_ids": [Command.set(pph26_payslip.company_id.ids)],
+                "group_ids": [Command.set(self.env.ref("base.group_user").ids)],
+            }
+        )
+        with self.assertRaises(AccessError):
+            profile.with_user(reader).write(
+                {
+                    "residency_scope": "domestic_resident",
+                    "residency_source": "Transition review RT-2026-01",
+                    "tax_subject_start_date": transition_date,
+                }
+            )
+        profile.write(
+            {
+                "residency_scope": "domestic_resident",
+                "residency_source": "Residency transition review RT-2026-01",
+                "tax_subject_start_date": transition_date,
+                "ptkp_code": "TK/0",
+                "ptkp_review_state": "reviewed",
+            }
+        )
+        classification.write(
+            {
+                "residency_scope": "domestic_resident",
+                "residency_source": "Residency transition review RT-2026-01",
+            }
+        )
+        self.assertEqual(profile.residency_scope, "domestic_resident")
+        self.assertEqual(profile.tax_subject_start_date, transition_date)
+        self.assertEqual(len(pph26_payslip.l10n_id_pph26_snapshot_ids), 1)
+        self.assertEqual(pph26_payslip.l10n_id_pph26_snapshot_ids, pph26_snapshot)
+
+        company = pph26_payslip.company_id
+        income_category = self.env["payroll.salary.rule.category"].create(
+            {"name": "Transition Domestic Taxable", "code": "RT26_TAXABLE"}
+        )
+        income_rule = self.env["payroll.salary.rule"].create(
+            {
+                "name": "Transition Domestic Taxable Pay",
+                "code": "RT26_TAXABLE_PAY",
+                "sequence": 10,
+                "category_id": income_category.id,
+                "condition_select": "none",
+                "amount_select": "code",
+                "amount_python_compute": "result = 5000000",
+                "l10n_id_pph21_classification": "taxable_income",
+            }
+        )
+        structure = self.env["payroll.structure"].create(
+            {
+                "name": "Residency Transition Domestic Structure",
+                "rule_ids": [
+                    Command.set(
+                        [
+                            income_rule.id,
+                            self.env.ref(
+                                "l10n_id_payroll.salary_rule_pph21_withholding"
+                            ).id,
+                        ]
+                    )
+                ],
+            }
+        )
+        december_payslip_model = self.env["payroll.payslip"].with_company(
+            company
+        ).with_context(
+            default_employee_id=pph26_payslip.employee_id.id,
+            default_contract_id=pph26_payslip.contract_id.id,
+            default_struct_id=structure.id,
+            default_date_from=date(2026, 12, 1),
+            default_date_to=date(2026, 12, 31),
+        )
+        with Form(december_payslip_model) as payslip_form:
+            payslip_form.l10n_id_pph21_payment_date = date(2026, 12, 31)
+            payslip_form.l10n_id_pph21_payment_method = "monthly"
+            payslip_form.l10n_id_pph21_payment_method_source = (
+                "December payroll schedule"
+            )
+        domestic_payslip = payslip_form.save()
+        domestic_payslip.action_payslip_done()
+
+        pph21_snapshot = domestic_payslip.l10n_id_pph21_snapshot_ids
+        self.assertEqual(len(pph21_snapshot), 1)
+        self.assertEqual(pph21_snapshot.calculation_method, "final_reconciliation")
+        self.assertEqual(pph21_snapshot.prior_withholding_amount, 0)
+        self.assertEqual(pph26_snapshot.withholding_amount, 1_000_000)
 
     def test_ended_contract_with_current_profile_blocks_monthly_pph26(self):
         payslip, _profile = self._make_nonresident_pph26_payslip()

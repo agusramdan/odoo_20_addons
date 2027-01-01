@@ -48,7 +48,7 @@
                             <field name="payment_reference" readonly="state == 'confirmed'" />
                             <field
                                 name="classification_id"
-                                domain="[('route_state', '=', 'activity_participant'), ('company_id', '=', company_id), ('tax_year', '=', tax_year)]"
+                                domain="[('route_state', 'in', ['activity_participant', 'pph26_activity_participant']), ('company_id', '=', company_id), ('tax_year', '=', tax_year)]"
                                 options="{'no_create': True}"
                                 readonly="state == 'confirmed'"
                             />

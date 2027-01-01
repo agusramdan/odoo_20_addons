@@ -182,6 +182,40 @@ class TestPph21PensionPayment(BaseCommon):
         with self.assertRaisesRegex(UserError, "confirmed pension payment cannot be changed"):
             payment.write({"gross_amount": 12_000_000})
 
+    def test_nonresident_periodic_pension_uses_pph26_gross(self):
+        _, partner, employer, classification, profile = self._make_profile()
+        classification.write(
+            {
+                "residency_scope": "non_resident",
+                "residency_source": "Tax residence certificate NR-PENSION-2026",
+            }
+        )
+        payment = self._make_payment(profile, classification)
+
+        payment.action_calculate()
+
+        self.assertEqual(payment.state, "calculated")
+        self.assertEqual(payment.partner_id, partner)
+        self.assertEqual(payment.employer_id, employer)
+        self.assertEqual(payment.calculation_method, "pph26")
+        self.assertEqual(payment.recipient_category_snapshot, "ongoing_pension_income")
+        self.assertEqual(payment.payment_pattern_snapshot, "monthly")
+        self.assertEqual(payment.taxable_gross, 10_000_000)
+        self.assertEqual(payment.taxable_base, 10_000_000)
+        self.assertEqual(payment.withholding_amount, 2_000_000)
+        self.assertIn("20%", payment.legal_basis_snapshot)
+        self.assertEqual(payment.residency_scope_snapshot, "non_resident")
+        self.assertEqual(payment.employer_npwp_snapshot, "0345678901234567")
+        self.assertEqual(payment.nitku_snapshot, "3456789012345678901234")
+        self.assertEqual(
+            payment.residency_source_snapshot,
+            "Tax residence certificate NR-PENSION-2026",
+        )
+
+        payment.action_confirm()
+        self.assertEqual(payment.state, "confirmed")
+
+
     def test_december_period_reconciles_annual_pension_cost_and_prior_withholding(self):
         _, _, _, classification, profile = self._make_profile()
         for month in range(1, 12):
@@ -423,3 +457,59 @@ class TestPph21PensionPayment(BaseCommon):
 
         self.assertEqual(payment.state, "draft")
         self.assertEqual(payment.withholding_amount, 0)
+
+    def test_nonresident_current_employee_withdrawal_uses_full_pph26_gross(self):
+        company = self.env.company
+        employee = self.env["hr.employee"].with_company(company).create(
+            {"name": "Non-Resident Pension Participant", "company_id": company.id}
+        )
+        employee.version_id.write({"contract_date_start": date(2026, 1, 1)})
+        _, partner, employer, classification, _ = self._make_profile(
+            recipient_category="pension_benefit_withdrawal_during_employment",
+            payment_pattern="one_time",
+            partner=employee.work_contact_id,
+            create_profile=False,
+        )
+        self.assertEqual(partner, employee.work_contact_id)
+        classification.write(
+            {
+                "residency_scope": "non_resident",
+                "residency_source": "Tax residence certificate NR-WD-2026",
+            }
+        )
+        payment = self.env["l10n.id.payroll.pph21.pension.payment"].create(
+            {
+                "classification_id": classification.id,
+                "company_id": company.id,
+                "employee_id": employee.id,
+                "payment_type": "partial_withdrawal",
+                "payment_reference": "Pension withdrawal NR-WD-01",
+                "payment_date": date(2026, 4, 30),
+                "source_evidence": "Withdrawal voucher NR-WD-01",
+                "withdrawal_program_name": "Employer Pension Program",
+                "withdrawal_source_evidence": "Benefit statement NR-BS-01",
+                "current_employment_evidence": "Active employee contract NR-CT-01",
+                "gross_amount": 200_000_000,
+            }
+        )
+
+        payment.action_calculate()
+
+        self.assertEqual(payment.state, "calculated")
+        self.assertEqual(payment.employer_id, employer)
+        self.assertEqual(payment.calculation_method, "pph26")
+        self.assertEqual(
+            payment.recipient_category_snapshot,
+            "pension_benefit_withdrawal_during_employment",
+        )
+        self.assertEqual(payment.payment_pattern_snapshot, "one_time")
+        self.assertEqual(payment.taxable_gross, 200_000_000)
+        self.assertEqual(payment.taxable_base, 200_000_000)
+        self.assertEqual(payment.withholding_amount, 40_000_000)
+        self.assertIn("20%", payment.legal_basis_snapshot)
+        self.assertEqual(payment.residency_scope_snapshot, "non_resident")
+        self.assertEqual(payment.employer_npwp_snapshot, "0345678901234567")
+        self.assertEqual(payment.nitku_snapshot, "3456789012345678901234")
+
+        payment.action_confirm()
+        self.assertEqual(payment.state, "confirmed")

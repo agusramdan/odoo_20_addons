@@ -139,6 +139,42 @@ class TestActivityParticipantPayment(BaseCommon):
         ):
             employer.write({"npwp": "456789012345678"})
 
+    def test_nonresident_activity_award_uses_pph26_on_full_gross(self):
+        _, partner, employer, classification = self._make_classification()
+        classification.write(
+            {
+                "residency_scope": "non_resident",
+                "residency_source": "Tax residence certificate NR-ACT-2026",
+            }
+        )
+        payment = self._make_payment(classification)
+
+        payment.action_calculate()
+
+        self.assertEqual(payment.state, "calculated")
+        self.assertEqual(payment.partner_id, partner)
+        self.assertEqual(payment.employer_id, employer)
+        self.assertEqual(payment.calculation_method, "pph26")
+        self.assertEqual(payment.taxable_gross, 200_000_000)
+        self.assertEqual(payment.taxable_base, 200_000_000)
+        self.assertIn("20%", payment.legal_basis_snapshot)
+        self.assertIn("domestic law", payment.legal_basis_snapshot)
+        self.assertEqual(payment.withholding_amount, 40_000_000)
+        self.assertEqual(payment.residency_scope_snapshot, "non_resident")
+        self.assertEqual(
+            payment.residency_source_snapshot,
+            "Tax residence certificate NR-ACT-2026",
+        )
+        self.assertEqual(payment.recipient_category_snapshot, "activity_participant")
+        self.assertEqual(payment.payment_pattern_snapshot, "one_time")
+        self.assertEqual(payment.recipient_partner_snapshot_id, partner)
+        self.assertEqual(payment.classification_employer_snapshot_id, employer)
+        self.assertEqual(payment.nitku_snapshot, "3456789012345678901234")
+
+        payment.action_confirm()
+        self.assertEqual(payment.state, "confirmed")
+        self.assertEqual(payment.recipient_category_snapshot, "activity_participant")
+
     def test_activity_award_blocks_missing_activity_context(self):
         _, _, _, classification = self._make_classification()
         payment = self._make_payment(

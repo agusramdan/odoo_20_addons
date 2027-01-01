@@ -394,13 +394,6 @@ class PayrollPayslip(models.Model):
                     "Set the payment method before calculating withholding."
                 )
             )
-        if payment_method != "monthly":
-            raise UserError(
-                self.env._(
-                    "PPh 21 and PPh 26 v1 support monthly payment contexts only."
-                )
-            )
-
         payment_date = fields.Date.to_date(self.l10n_id_pph21_payment_date)
         if not payment_date:
             raise UserError(
@@ -436,6 +429,13 @@ class PayrollPayslip(models.Model):
                 profile,
                 classification,
                 employer_mapping,
+            )
+        if payment_method != "monthly":
+            raise UserError(
+                self.env._(
+                    "PPh 21 v1 supports monthly payment contexts here; use the "
+                    "daily or weekly employee route for non-monthly payments."
+                )
             )
         profile = profile_model._get_for_employee(
             self.employee_id,
@@ -579,13 +579,37 @@ class PayrollPayslip(models.Model):
             )
 
         classification = classifications
+        route_state = classification._get_route_state()
         expected_category = {
             "permanent": "permanent_employee",
             "non_permanent": "non_permanent_employee",
         }.get(profile.employee_category)
+        is_commissioner = (
+            classification.recipient_category == "commissioner_supervisor"
+        )
+        if is_commissioner:
+            if self.l10n_id_pph21_payment_method != "monthly":
+                raise UserError(
+                    self.env._(
+                        "Irregular commissioner or supervisor PPh 26 uses a monthly "
+                        "payslip payment method."
+                    )
+                )
+            expected_category = "commissioner_supervisor"
+            expected_pattern = "irregular"
+            expected_route = "pph26_commissioner"
+        else:
+            expected_pattern = self.l10n_id_pph21_payment_method
+            expected_route = (
+                "pph26_monthly"
+                if expected_pattern == "monthly"
+                else "pph26_nonmonthly_employee"
+            )
         if (
             classification.residency_scope != profile.residency_scope
             or classification.recipient_category != expected_category
+            or classification.payment_pattern != expected_pattern
+            or route_state != expected_route
         ):
             raise UserError(
                 self.env._(
@@ -608,12 +632,6 @@ class PayrollPayslip(models.Model):
                     "calculating withholding."
                 )
             )
-        if classification.payment_pattern != "monthly":
-            raise UserError(
-                self.env._(
-                    "PPh 26 supports monthly payment classifications only."
-                )
-            )
         return classification, employer_mapping
 
     def _l10n_id_pph26_withholding_values(
@@ -621,10 +639,6 @@ class PayrollPayslip(models.Model):
     ):
         self.ensure_one()
         payment_date = fields.Date.to_date(self.l10n_id_pph21_payment_date)
-        if self.l10n_id_pph21_payment_method != "monthly":
-            raise UserError(
-                self.env._("PPh 26 v1 supports monthly payroll payments only.")
-            )
         payment_method_source = (
             self.l10n_id_pph21_payment_method_source or ""
         ).strip()

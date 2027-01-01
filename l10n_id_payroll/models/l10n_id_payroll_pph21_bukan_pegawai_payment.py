@@ -62,7 +62,10 @@ class L10nIdPayrollPph21BukanPegawaiPayment(models.Model):
     _order = "payment_date desc, id desc"
     _check_company_auto = True
 
-    _CALCULATION_METHODS = [("article17_half", "Article 17 on Half Service Gross")]
+    _CALCULATION_METHODS = [
+        ("article17_half", "Article 17 on Half Service Gross"),
+        ("pph26", "PPh 26 on Supported Gross"),
+    ]
     _SERVICE_KINDS = [
         ("catering", "Catering Service"),
         (
@@ -470,16 +473,17 @@ class L10nIdPayrollPph21BukanPegawaiPayment(models.Model):
                     "the payment before confirming it."
                 )
             )
-        version = self.env[
-            "l10n.id.payroll.pph21.statutory.year"
-        ]._get_active_version(self.tax_year)
-        if version != self.statutory_version_id:
-            raise UserError(
-                self.env._(
-                    "The active PPh 21 statutory table changed after calculation; "
-                    "recalculate the payment before confirming it."
+        if self.calculation_method != "pph26":
+            version = self.env[
+                "l10n.id.payroll.pph21.statutory.year"
+            ]._get_active_version(self.tax_year)
+            if version != self.statutory_version_id:
+                raise UserError(
+                    self.env._(
+                        "The active PPh 21 statutory table changed after calculation; "
+                        "recalculate the payment before confirming it."
+                    )
                 )
-            )
         mapping.employer_id._lock_npwp_identity()
         self.with_context(
             l10n_id_pph21_service_payment_action_token=_SERVICE_PAYMENT_ACTION_TOKEN
@@ -529,22 +533,29 @@ class L10nIdPayrollPph21BukanPegawaiPayment(models.Model):
                 classification.block_reason
                 or self.env._("Review the recipient classification.")
             )
-        if (
+        route_state = classification._get_route_state()
+        is_pph26 = (
+            classification.recipient_category == "bukan_pegawai"
+            and classification.residency_scope == "non_resident"
+            and route_state == "pph26_bukan_pegawai"
+        )
+        if not is_pph26 and (
             classification.recipient_category != "bukan_pegawai"
             or classification.residency_scope != "domestic_resident"
-            or classification.route_state != "bukan_pegawai_service_payment"
+            or route_state != "bukan_pegawai_service_payment"
         ):
             raise UserError(
                 self.env._(
-                    "Only a reviewed domestic-resident Bukan Pegawai classification "
-                    "has a supported Bukan Pegawai service-payment route."
+                    "Only a reviewed Bukan Pegawai classification has a supported "
+                    "service-payment route."
                 )
             )
         if classification.partner_id.is_company:
             raise UserError(
                 self.env._("Bukan Pegawai must be an individual recipient.")
             )
-        self._validate_tax_id(classification)
+        if not is_pph26:
+            self._validate_tax_id(classification)
         idr = self.env.ref("base.IDR")
         if self.company_id.currency_id != idr:
             raise UserError(
@@ -579,6 +590,42 @@ class L10nIdPayrollPph21BukanPegawaiPayment(models.Model):
                     "recipient classification."
                 )
             )
+        if is_pph26:
+            values = classification._get_pph26_result_values(
+                self.payment_date,
+                service_gross_base,
+                currency,
+            )
+            values.update(
+                {
+                    "employer_mapping_id": mapping.id,
+                    "employer_npwp_snapshot": normalize_npwp(
+                        mapping.employer_id.npwp
+                    ),
+                    "nitku_snapshot": mapping.nitku,
+                    "recipient_partner_snapshot_id": classification.partner_id.id,
+                    "classification_employer_snapshot_id": (
+                        classification.employer_id.id
+                    ),
+                    "classification_tax_year_snapshot": classification.tax_year,
+                    "service_gross_base": service_gross_base,
+                    "recipient_category_snapshot": classification.recipient_category,
+                    "residency_scope_snapshot": classification.residency_scope,
+                    "payment_pattern_snapshot": classification.payment_pattern,
+                    "residency_source_snapshot": classification.residency_source,
+                    "recipient_category_source_snapshot": (
+                        classification.recipient_category_source
+                    ),
+                    "payment_pattern_source_snapshot": (
+                        classification.payment_pattern_source
+                    ),
+                    "tax_id_state_snapshot": classification.tax_id_state,
+                    "tax_id_type_snapshot": classification.tax_id_type or False,
+                    "tax_id_number_snapshot": classification.tax_id_number or False,
+                    "tax_id_source_snapshot": classification.tax_id_source,
+                }
+            )
+            return values
         version = self.env[
             "l10n.id.payroll.pph21.statutory.year"
         ]._get_active_version(self.tax_year)

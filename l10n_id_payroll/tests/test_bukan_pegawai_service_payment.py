@@ -122,6 +122,44 @@ class TestBukanPegawaiServicePayment(BaseCommon):
         with self.assertRaisesRegex(UserError, "confirmed Bukan Pegawai payment"):
             payment.write({"gross_amount": 15_000_000})
 
+    def test_nonresident_service_payment_uses_pph26_on_supported_gross(self):
+        _, partner, employer, classification = self._make_classification()
+        classification.write(
+            {
+                "residency_scope": "non_resident",
+                "residency_source": "Tax residence certificate NR-2026-01",
+            }
+        )
+        payment = self._make_payment(classification)
+
+        payment.action_calculate()
+
+        self.assertEqual(payment.state, "calculated")
+        self.assertEqual(payment.partner_id, partner)
+        self.assertEqual(payment.employer_id, employer)
+        self.assertEqual(payment.service_gross_base, 12_000_000)
+        self.assertEqual(payment.taxable_base, 12_000_000)
+        self.assertEqual(payment.calculation_method, "pph26")
+        self.assertIn("20%", payment.legal_basis_snapshot)
+        self.assertIn("domestic law", payment.legal_basis_snapshot)
+        self.assertEqual(payment.tax_amount_before_multiplier, 2_400_000)
+        self.assertEqual(payment.withholding_amount, 2_400_000)
+        self.assertEqual(payment.result_amount, -2_400_000)
+        self.assertEqual(payment.residency_scope_snapshot, "non_resident")
+        self.assertEqual(
+            payment.residency_source_snapshot,
+            "Tax residence certificate NR-2026-01",
+        )
+        self.assertEqual(payment.recipient_category_snapshot, "bukan_pegawai")
+        self.assertEqual(payment.payment_pattern_snapshot, "one_time")
+        self.assertEqual(payment.recipient_partner_snapshot_id, partner)
+        self.assertEqual(payment.classification_employer_snapshot_id, employer)
+        self.assertEqual(payment.nitku_snapshot, "2345678901234567890123")
+
+        payment.action_confirm()
+        self.assertEqual(payment.state, "confirmed")
+        self.assertEqual(payment.recipient_partner_snapshot_id, partner)
+
     def test_service_payment_blocks_unsupported_exclusion_without_invoice(self):
         _, _, _, classification = self._make_classification()
         payment = self._make_payment(

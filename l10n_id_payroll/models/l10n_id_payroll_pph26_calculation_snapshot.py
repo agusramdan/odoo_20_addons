@@ -77,12 +77,19 @@ class L10nIdPayrollPph26CalculationSnapshot(models.Model):
         [
             ("permanent_employee", "Permanent Employee"),
             ("non_permanent_employee", "Non-Permanent Employee"),
+            ("commissioner_supervisor", "Commissioner or Supervisor"),
         ],
         required=True,
         groups="l10n_id_payroll.group_pph21_user",
     )
     payment_method = fields.Selection(
-        [("monthly", "Monthly")],
+        [
+            ("monthly", "Monthly"),
+            ("daily", "Daily"),
+            ("weekly", "Weekly"),
+            ("unit", "By Unit"),
+            ("job_completion", "By Job Completion"),
+        ],
         required=True,
         groups="l10n_id_payroll.group_pph21_user",
     )
@@ -122,7 +129,14 @@ class L10nIdPayrollPph26CalculationSnapshot(models.Model):
         groups="l10n_id_payroll.group_pph21_user",
     )
     recipient_classification_payment_pattern = fields.Selection(
-        [("monthly", "Monthly")],
+        [
+            ("monthly", "Monthly"),
+            ("daily", "Daily"),
+            ("weekly", "Weekly"),
+            ("unit", "By Unit"),
+            ("job_completion", "By Job Completion"),
+            ("irregular", "Irregular"),
+        ],
         groups="l10n_id_payroll.group_pph21_user",
     )
     recipient_classification_payment_pattern_source = fields.Char(
@@ -241,16 +255,33 @@ class L10nIdPayrollPph26CalculationSnapshot(models.Model):
             )
         for values in vals_list:
             payment_date = fields.Date.to_date(values.get("payment_date"))
+            category = values.get("recipient_category")
+            method = values.get("payment_method")
+            pattern = values.get("recipient_classification_payment_pattern")
+            supported_route = (
+                category == "permanent_employee"
+                and method == "monthly"
+                and pattern == "monthly"
+            ) or (
+                category == "non_permanent_employee"
+                and method in ("monthly", "daily", "weekly", "unit", "job_completion")
+                and pattern == method
+            ) or (
+                category == "commissioner_supervisor"
+                and method == "monthly"
+                and pattern == "irregular"
+            )
             if (
                 values.get("residency_scope") != "non_resident"
-                or values.get("payment_method") != "monthly"
+                or not supported_route
                 or not payment_date
                 or payment_date.year != values.get("tax_year")
             ):
                 raise UserError(
                     self.env._(
-                        "A PPh 26 snapshot requires a non-resident monthly payment "
-                        "with a matching tax year."
+                        "A PPh 26 snapshot requires an explicitly supported "
+                        "non-resident category and payment pattern with a matching "
+                        "tax year."
                     )
                 )
             treatment = values.get("pph26_treatment")

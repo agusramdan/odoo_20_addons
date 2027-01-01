@@ -156,6 +156,35 @@ class TestPph21FormerEmployeePayment(BaseCommon):
         self.assertEqual(payment.gross_amount_snapshot, 60_000_000)
         self.assertEqual(payment.withholding_amount, 3_000_000)
 
+    def test_nonresident_former_employee_payment_uses_pph26_on_current_gross(self):
+        company, employer, employee, employment, mapping, payment = (
+            self._make_payment()
+        )
+        payment.classification_id.write(
+            {
+                "residency_scope": "non_resident",
+                "residency_source": "Tax residence certificate NR-FE-2026",
+            }
+        )
+
+        payment.action_calculate()
+
+        self.assertEqual(payment.state, "calculated")
+        self.assertEqual(payment.calculation_method, "pph26")
+        self.assertEqual(payment.taxable_gross, 60_000_000)
+        self.assertIn("20%", payment.legal_basis_snapshot)
+        self.assertIn("domestic law", payment.legal_basis_snapshot)
+        self.assertEqual(payment.withholding_amount, 12_000_000)
+        self.assertEqual(payment.employer_id, employer)
+        self.assertEqual(payment.company_id, company)
+        self.assertEqual(payment.former_employee_snapshot, employee)
+        self.assertEqual(payment.former_employment_snapshot, employment)
+
+        payment.action_confirm()
+        self.assertEqual(payment.state, "confirmed")
+        self.assertEqual(payment.employer_mapping_id_snapshot, mapping)
+        self.assertEqual(payment.employer_npwp_snapshot, "0345678901234567")
+
     def test_article17_combines_branches_only_in_the_same_masa_pajak(self):
         company, employer, employee, employment, mapping, first = self._make_payment(
             payment_date=date(2026, 4, 1)

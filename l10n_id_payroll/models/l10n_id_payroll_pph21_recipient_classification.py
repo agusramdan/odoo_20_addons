@@ -122,6 +122,13 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
             ("needs_review", "Needs Review"),
             ("employee_profile", "Use Employee PPh 21 Profile"),
             ("pph26_monthly", "Use Monthly PPh 26 Employee Route"),
+            ("pph26_nonmonthly_employee", "Use Non-Monthly Employee PPh 26 Route"),
+            ("pph26_commissioner", "Use Commissioner or Supervisor PPh 26 Route"),
+            ("pph26_bukan_pegawai", "Use Bukan Pegawai PPh 26 Route"),
+            ("pph26_activity_participant", "Use Activity Participant PPh 26 Route"),
+            ("pph26_periodic_pension", "Use Periodic Pension PPh 26 Route"),
+            ("pph26_pension_withdrawal", "Use Pension Withdrawal PPh 26 Route"),
+            ("pph26_former_employee", "Use Former Employee PPh 26 Route"),
             ("commissioner_monthly_ter", "Commissioner Monthly TER"),
             ("unsupported", "Unsupported Route"),
             ("bukan_pegawai_service_payment", "Bukan Pegawai Service Payment"),
@@ -209,11 +216,67 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
                     classification.block_reason = (
                         "Use the employee PPh 26 profile and monthly payment method."
                     )
+                elif (
+                    classification.recipient_category == "non_permanent_employee"
+                    and classification.payment_pattern
+                    in supported_payment_patterns - {"monthly"}
+                ):
+                    classification.route_state = "pph26_nonmonthly_employee"
+                    classification.block_reason = (
+                        "Use the non-permanent employee payslip route for this "
+                        "PPh 26 payment pattern."
+                    )
+                elif (
+                    classification.recipient_category == "commissioner_supervisor"
+                    and classification.payment_pattern == "irregular"
+                ):
+                    classification.route_state = "pph26_commissioner"
+                    classification.block_reason = (
+                        "Use the commissioner or supervisor payslip route for "
+                        "irregular PPh 26 income."
+                    )
+                elif classification.recipient_category == "bukan_pegawai":
+                    classification.route_state = "pph26_bukan_pegawai"
+                    classification.block_reason = (
+                        "Use a Bukan Pegawai service-payment record for PPh 26."
+                    )
+                elif classification.recipient_category == "activity_participant":
+                    classification.route_state = "pph26_activity_participant"
+                    classification.block_reason = (
+                        "Use an activity-participant payment record for PPh 26."
+                    )
+                elif (
+                    classification.recipient_category == "ongoing_pension_income"
+                    and classification.payment_pattern == "monthly"
+                ):
+                    classification.route_state = "pph26_periodic_pension"
+                    classification.block_reason = (
+                        "Use the periodic pension payment workflow for PPh 26."
+                    )
+                elif (
+                    classification.recipient_category
+                    == "pension_benefit_withdrawal_during_employment"
+                    and classification.payment_pattern == "one_time"
+                ):
+                    classification.route_state = "pph26_pension_withdrawal"
+                    classification.block_reason = (
+                        "Use the current-employee pension withdrawal workflow "
+                        "for PPh 26."
+                    )
+                elif (
+                    classification.recipient_category == "former_employee"
+                    and classification.payment_pattern == "irregular"
+                    and classification.former_employee_id
+                ):
+                    classification.route_state = "pph26_former_employee"
+                    classification.block_reason = (
+                        "Use a former-employee irregular payment record for PPh 26."
+                    )
                 else:
                     classification.route_state = "unsupported"
                     classification.block_reason = (
-                        "PPh 26 supports monthly payments to permanent or "
-                        "non-permanent employees only."
+                        "This non-resident recipient category and payment pattern "
+                        "has no supported PPh 26 route."
                     )
             elif classification.residency_scope != "domestic_resident":
                 classification.route_state = "unsupported"
@@ -247,6 +310,12 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
                     "Use the employee PPh 21 profile and payslip payment method "
                     "for the existing employee route."
                 )
+
+    def _get_route_state(self):
+        self.ensure_one()
+        # Recompute on use so new routes work on existing databases without -u.
+        self._compute_route_state()
+        return self.route_state
 
     def _set_payment_route(self):
         self.ensure_one()
@@ -314,6 +383,41 @@ class L10nIdPayrollPph21RecipientClassification(models.Model):
             self.block_reason = (
                 "Withholding for this recipient category is not supported yet."
             )
+
+    def _get_pph26_result_values(self, payment_date, gross_amount, currency):
+        self.ensure_one()
+        payment_date = fields.Date.to_date(payment_date)
+        gross_amount = currency.round(gross_amount)
+        if not payment_date:
+            raise UserError(
+                self.env._(
+                    "Set the PPh 26 payment date before calculating withholding."
+                )
+            )
+        if self.residency_scope != "non_resident":
+            raise UserError(
+                self.env._("PPh 26 requires an explicitly classified non-resident.")
+            )
+        if not (self.residency_source or "").strip():
+            raise UserError(
+                self.env._("Record tax residency evidence before calculating PPh 26.")
+            )
+        rate_percent = 20.0
+        withholding_amount = currency.round(gross_amount * rate_percent / 100)
+        return {
+            "calculation_method": "pph26",
+            "taxable_base": gross_amount,
+            "tax_id_multiplier": 1.0,
+            "statutory_version_id": False,
+            "statutory_version_code": False,
+            "tax_amount_before_multiplier": withholding_amount,
+            "withholding_amount": withholding_amount,
+            "result_amount": -withholding_amount,
+            "legal_basis_snapshot": (
+                "PMK 168/2023 Article 14; final PPh 26 on gross at 20% under "
+                "domestic law."
+            ),
+        }
 
     @api.constrains("tax_year")
     def _check_tax_year(self):
