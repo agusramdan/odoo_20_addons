@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pph21_former_employee_payment_list" model="ir.ui.view">
+        <field name="name">pph21.former.employee.payment.list</field>
+        <field name="model">l10n.id.payroll.pph21.former.employee.payment</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state == 'confirmed'">
+                <field name="payment_date"/>
+                <field name="payment_reference"/>
+                <field name="partner_id"/>
+                <field name="former_employment_id"/>
+                <field name="payment_type"/>
+                <field name="gross_amount"/>
+                <field name="withholding_amount"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="pph21_former_employee_payment_form" model="ir.ui.view">
+        <field name="name">pph21.former.employee.payment.form</field>
+        <field name="model">l10n.id.payroll.pph21.former.employee.payment</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_calculate" type="object" string="Calculate"
+                        class="btn-primary" invisible="state == 'confirmed'"/>
+                    <button name="action_confirm" type="object" string="Confirm"
+                        class="btn-primary" invisible="state != 'calculated'"/>
+                    <field name="state" widget="statusbar"
+                        statusbar_visible="draft,calculated,confirmed"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="classification_id"/>
+                            <field name="former_employee_id" readonly="1"/>
+                            <field name="former_employment_id"/>
+                            <field name="former_employment_evidence"/>
+                            <field name="company_id"/>
+                        </group>
+                        <group>
+                            <field name="payment_type"/>
+                            <field name="payment_type_evidence"/>
+                            <field name="payment_reference"/>
+                            <field name="payment_date"/>
+                            <field name="gross_amount"/>
+                            <field name="source_evidence"/>
+                        </group>
+                    </group>
+                    <group string="Withholding Result">
+                        <field name="tax_year"/>
+                        <field name="taxable_gross"/>
+                        <field name="calculation_method"/>
+                        <field name="tax_id_multiplier"/>
+                        <field name="tax_amount_before_multiplier"/>
+                        <field name="withholding_amount"/>
+                        <field name="result_amount"/>
+                        <field name="statutory_version_code"/>
+                    </group>
+                    <notebook>
+                        <page string="Audit Snapshot">
+                            <group>
+                                <group string="Former Employment">
+                                    <field name="former_employee_snapshot"/>
+                                    <field name="former_employment_snapshot"/>
+                                    <field name="former_employment_company_snapshot"/>
+                                    <field name="former_employment_start_date_snapshot"/>
+                                    <field name="former_employment_end_date_snapshot"/>
+                                    <field name="former_employment_evidence_snapshot"/>
+                                    <field name="former_employer_mapping_id_snapshot"/>
+                                    <field name="former_employer_npwp_snapshot"/>
+                                    <field name="former_employer_nitku_snapshot"/>
+                                </group>
+                                <group string="Payment and Paying Employer">
+                                    <field name="payment_type_snapshot"/>
+                                    <field name="payment_type_evidence_snapshot"/>
+                                    <field name="gross_amount_snapshot"/>
+                                    <field name="source_evidence_snapshot"/>
+                                    <field name="employer_mapping_id_snapshot"/>
+                                    <field name="employer_npwp_snapshot"/>
+                                    <field name="employer_nitku_snapshot"/>
+                                    <field name="legal_basis_snapshot"/>
+                                </group>
+                                <group string="Classification Evidence">
+                                    <field name="recipient_category_snapshot"/>
+                                    <field name="residency_scope_snapshot"/>
+                                    <field name="payment_pattern_snapshot"/>
+                                    <field name="residency_source_snapshot"/>
+                                    <field name="recipient_category_source_snapshot"/>
+                                    <field name="payment_pattern_source_snapshot"/>
+                                    <field name="tax_id_state_snapshot"/>
+                                    <field name="tax_id_type_snapshot"/>
+                                    <field name="tax_id_number_snapshot"/>
+                                    <field name="tax_id_source_snapshot"/>
+                                </group>
+                                <group string="Processing">
+                                    <field name="calculated_by_id"/>
+                                    <field name="calculated_at"/>
+                                    <field name="confirmed_by_id"/>
+                                    <field name="confirmed_at"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="pph21_former_employee_payment_action" model="ir.actions.act_window">
+        <field name="name">Former Employee Payments</field>
+        <field name="res_model">l10n.id.payroll.pph21.former.employee.payment</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem
+        id="pph21_former_employee_payment_menu"
+        name="Former Employee Payments"
+        parent="payroll.payroll_menu_root"
+        action="pph21_former_employee_payment_action"
+        groups="l10n_id_payroll.group_pph21_user"
+        sequence="66"
+    />
+</odoo>

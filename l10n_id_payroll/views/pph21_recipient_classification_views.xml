@@ -19,6 +19,7 @@
                             <field name="residency_scope"/>
                             <field name="recipient_category"/>
                             <field name="payment_pattern"/>
+                                    <field name="former_employee_id"/>
                             <field name="review_state" readonly="1"/>
                             <field name="route_state" readonly="1"/>
                             <field name="block_reason" readonly="1"/>
@@ -35,6 +36,7 @@
                                     <field name="recipient_category"/>
                                     <field name="recipient_category_source"/>
                                     <field name="payment_pattern"/>
+                                    <field name="former_employee_id"/>
                                     <field name="payment_pattern_source"/>
                                     <field name="tax_id_state"/>
                                     <field name="tax_id_type"/>

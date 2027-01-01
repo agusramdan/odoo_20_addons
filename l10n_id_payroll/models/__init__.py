@@ -120,3 +120,4 @@ from . import pph21_thr_payroll_payslip
 from . import pph21_bukan_pegawai_payment
 from . import activity_participant_payment
 from . import pph21_pension_payment
+from . import pph21_former_employee_payment

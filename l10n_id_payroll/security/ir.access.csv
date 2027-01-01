@@ -199,3 +199,5 @@ restriction_pph21_activity_participant_payment_scope,Activity participant paymen
 access_pph21_pension_profile_user,Pension tax profile: assigned employer,l10n.id.payroll.pph21.pension.profile,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
 access_pph21_pension_payment_user,Pension payment: assigned employer,l10n.id.payroll.pph21.pension.payment,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
 restriction_pph21_pension_payment_scope,Pension payment: accessible company and employer,l10n.id.payroll.pph21.pension.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
+access_pph21_former_employee_payment_user,Former employee payment: assigned employer,l10n.id.payroll.pph21.former.employee.payment,l10n_id_payroll.group_pph21_user,crud,"[('employer_id.user_ids', 'in', [user.id])]"
+restriction_pph21_former_employee_payment_scope,Former employee payment: accessible company and employer,l10n.id.payroll.pph21.former.employee.payment,,crud,"[('company_id', 'in', company_ids), ('employer_id.user_ids', 'in', [user.id])]"
