@@ -24,14 +24,14 @@ services:
       db:
         condition: service_healthy
     user: odoo
-    command: ["odoo", "-c", "/etc/odoo/odoo.conf"]
+    command: ["odoo", "-c", "/etc/odoo/odoo.conf", "--http-interface=0.0.0.0"]
     volumes:
       - ${HOST_PROJECT_PATH:?Set HOST_PROJECT_PATH in .env.compose}/odoo.conf:/etc/odoo/odoo.conf:ro
-      - ${HOST_PROJECT_PATH:?Set HOST_PROJECT_PATH in .env.compose}:/mnt/extra-addons:rw
+      - ${HOST_PROJECT_PATH:?Set HOST_PROJECT_PATH in .env.compose}:/mnt/extra-addons:ro
       - odoo-data:/var/lib/odoo
     ports:
-      - "127.0.0.1:${ODOO_HTTP_PORT:?Set ODOO_HTTP_PORT in .env.compose}:8069"
-      - "127.0.0.1:${ODOO_LP_PORT:?Set ODOO_LP_PORT in .env.compose}:8072"
+      - "8069:8069"
+      - "8072:8072"
     networks:
       default:
         aliases:

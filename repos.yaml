@@ -1,0 +1,9 @@
+# OCA/payroll branch 20.0 with PR 325, followed by dependent PR 319.
+# git-aggregator operates on repository refs; the pip-only subdirectory fragment is omitted.
+./.runtime/git-aggregator/payroll:
+  remotes:
+    oca: https://github.com/OCA/payroll.git
+  merges:
+    - oca 20.0
+    - oca refs/pull/325/head
+    - oca refs/pull/319/head
