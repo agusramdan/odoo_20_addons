@@ -1,0 +1,6 @@
+<odoo>
+    <record id="demo_hr_employee_indonesian_payroll" model="hr.employee">
+        <field name="name">Demo Employee - Indonesian Payroll</field>
+        <field name="company_id" ref="base.main_company"/>
+    </record>
+</odoo>

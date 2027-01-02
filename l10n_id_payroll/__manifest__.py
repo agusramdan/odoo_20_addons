@@ -85,4 +85,7 @@
         "views/thr_group_report_views.xml",
         "views/menus.xml",
     ],
+    "demo": [
+        "demo/hr_employee_demo.xml",
+    ],
 }
