@@ -94,7 +94,4 @@
         <field name="view_id" ref="bpjs_ket_group_report_view_form"/>
         <field name="target">current</field>
     </record>
-    <menuitem id="bpjs_ket_group_report_menu" parent="payroll.payroll_menu_root"
-              action="bpjs_ket_group_report_action"
-              groups="l10n_id_payroll.group_statutory_reporting_user"/>
 </odoo>

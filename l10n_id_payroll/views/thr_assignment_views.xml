@@ -111,12 +111,4 @@
         <field name="view_mode">list,form</field>
         <field name="context">{}</field>
     </record>
-    <menuitem
-        id="thr_assignment_menu"
-        name="THR Worker Assignments"
-        parent="payroll.payroll_menu_root"
-        action="thr_assignment_action"
-        sequence="71"
-        groups="payroll.group_payroll_user,payroll.group_payroll_manager,hr.group_hr_manager"
-    />
 </odoo>

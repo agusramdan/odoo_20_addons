@@ -113,12 +113,4 @@
         <field name="res_model">l10n.id.payroll.thr.event</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem
-        id="thr_event_menu"
-        name="THR Holiday Occurrences"
-        parent="payroll.payroll_menu_root"
-        action="thr_event_action"
-        sequence="70"
-        groups="payroll.group_payroll_user,payroll.group_payroll_manager,hr.group_hr_manager"
-    />
 </odoo>

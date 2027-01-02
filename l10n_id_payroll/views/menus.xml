@@ -1,0 +1,269 @@
+<odoo>
+    <menuitem id="payroll_l10n_id" name="Indonesia"
+              parent="payroll.payroll_menu_root" sequence="65"/>
+    <menuitem
+        id="pph21_menu_root"
+        name="PPh 21"
+        parent="payroll_l10n_id"
+        sequence="70"
+        groups="l10n_id_payroll.group_pph21_user"
+    />
+    <menuitem
+        id="payroll_report_menu"
+        name="Report"
+        parent="payroll.payroll_menu_root"
+        sequence="75"
+    />
+    <menuitem id="pph21_report_menu" name="PPH"
+              parent="payroll_report_menu" sequence="10"
+              groups="l10n_id_payroll.group_pph21_user"/>
+    <menuitem id="bpjs_report_menu" name="BPJS"
+              parent="payroll_report_menu" sequence="20"/>
+    <menuitem id="payroll_l10n_id_localization_menu" name="Indonesia Localization"
+              parent="payroll.payroll_menu_configuration" sequence="80"/>
+    <menuitem id="bpjs_configuration_menu" name="BPJS"
+              parent="payroll_l10n_id_localization_menu" sequence="50"/>
+    <menuitem id="payroll_l10n_id_thr_configuration_menu" name="THR"
+              parent="payroll_l10n_id_localization_menu" sequence="60"/>
+    <menuitem id="bpjs_kes_configuration_menu" name="BPJS Kesehatan"
+              parent="bpjs_configuration_menu" sequence="10"/>
+    <menuitem id="bpjs_ket_configuration_menu" name="BPJS Ketenagakerjaan"
+              parent="bpjs_configuration_menu" sequence="20"/>
+    <menuitem
+        id="pph21_employer_menu"
+        name="Withholding Employers"
+        parent="pph21_menu_root"
+        action="pph21_employer_action"
+        sequence="10"
+        groups="l10n_id_payroll.group_pph21_user"
+    />
+    <menuitem id="statutory_reporting_menu" name="Statutory Reporting"
+              parent="payroll_l10n_id" sequence="80"
+              groups="l10n_id_payroll.group_statutory_reporting_user,l10n_id_payroll.group_statutory_reporting_manager" />
+    <menuitem id="statutory_scope_menu" name="Reporting Scopes"
+              parent="statutory_reporting_menu" action="statutory_scope_action" sequence="10"
+              groups="l10n_id_payroll.group_statutory_reporting_user,l10n_id_payroll.group_statutory_reporting_manager" />
+    <menuitem id="statutory_employer_menu" name="Legal Employers"
+              parent="statutory_reporting_menu" action="statutory_employer_action" sequence="20"
+              groups="l10n_id_payroll.group_statutory_reporting_manager" />
+    <menuitem id="statutory_company_mapping_menu" name="Company Mappings"
+              parent="statutory_reporting_menu" action="statutory_company_mapping_action" sequence="30"
+              groups="l10n_id_payroll.group_statutory_reporting_manager" />
+    <menuitem
+        id="thr_payslip_menu"
+        name="THR Payslips"
+        parent="payroll_l10n_id"
+        action="thr_payslip_action"
+        sequence="72"
+        groups="payroll.group_payroll_user,payroll.group_payroll_manager,hr.group_hr_manager"
+    />
+    <menuitem id="l10n_id_bpjs_ket_reconciliation_wizard_menu"
+              name="BPJS Ketenagakerjaan Reconciliation"
+              parent="bpjs_report_menu" sequence="40"
+              action="l10n_id_bpjs_ket_reconciliation_wizard_action"
+              groups="payroll.group_payroll_user,payroll.group_payroll_manager"/>
+    <menuitem
+        id="pph21_thr_classification_menu"
+        name="THR Tax Classifications"
+        parent="l10n_id_payroll.pph21_menu_root"
+        action="pph21_thr_classification_action"
+        sequence="25"
+        groups="l10n_id_payroll.group_pph21_user"
+    />
+    <menuitem
+        id="bpjs_ket_company_month_review_menu"
+        name="BPJS Contribution Month Reviews"
+        parent="bpjs_ket_configuration_menu"
+        action="bpjs_ket_company_month_review_action"
+        sequence="30"
+        groups="payroll.group_payroll_manager"
+    />
+    <menuitem id="bpjs_kes_bill_reconciliation_menu"
+              parent="bpjs_report_menu" sequence="20"
+              action="bpjs_kes_bill_reconciliation_action"
+              groups="group_bpjs_kes_bill_reconciliation_user"/>
+    <menuitem
+        id="thr_employer_policy_menu"
+        name="THR Employer Policies"
+        parent="payroll_l10n_id_thr_configuration_menu"
+        action="thr_employer_policy_action"
+        sequence="70"
+        groups="payroll.group_payroll_user,hr.group_hr_manager"
+    />
+    <menuitem id="bp21_export_menu" parent="pph21_report_menu"
+              action="bp21_export_action" sequence="30"/>
+    <menuitem id="bp21_batch_menu" parent="pph21_report_menu"
+              action="bp21_batch_action" sequence="40"/>
+    <menuitem id="bp21_template_menu" parent="base.menu_administration"
+              action="bp21_template_action" groups="base.group_system" sequence="86"/>
+    <menuitem id="bpa1_export_menu" parent="pph21_report_menu" action="bpa1_export_action" sequence="50"/>
+    <menuitem id="bpa1_batch_menu" parent="pph21_report_menu" action="bpa1_batch_action" sequence="60"/>
+    <menuitem id="bpa1_mapping_menu" parent="pph21_menu_root" action="bpa1_mapping_action" sequence="24"/>
+    <menuitem id="bpa1_template_menu" parent="base.menu_administration" action="bpa1_template_action" groups="base.group_system" sequence="86"/>
+    <menuitem id="bpjs_ket_group_report_menu" parent="bpjs_report_menu" sequence="60"
+              action="bpjs_ket_group_report_action"
+              groups="l10n_id_payroll.group_statutory_reporting_user"/>
+    <menuitem
+        id="pph21_bpjs_kes_classification_menu"
+        name="BPJS Kesehatan PPh Treatment"
+        parent="bpjs_kes_configuration_menu"
+        action="pph21_bpjs_kes_classification_action"
+        sequence="60"
+        groups="l10n_id_payroll.group_pph21_user"
+    />
+    <menuitem
+        id="pph21_statutory_year_menu"
+        name="PPh 21 Statutory Tables"
+        parent="payroll_l10n_id_localization_menu"
+        action="pph21_statutory_year_action"
+        sequence="30"
+        groups="l10n_id_payroll.group_pph21_user"
+    />
+    <menuitem
+        id="pph21_statutory_version_menu"
+        name="PPh 21 Table Versions"
+        parent="payroll_l10n_id_localization_menu"
+        action="pph21_statutory_version_action"
+        sequence="40"
+        groups="l10n_id_payroll.group_pph21_user"
+    />
+    <menuitem
+        id="payroll_overtime_evidence_menu"
+        name="Overtime Evidence"
+        parent="payroll_l10n_id"
+        action="payroll_overtime_evidence_action"
+        sequence="73"
+        groups="payroll.group_payroll_user,payroll.group_payroll_manager,hr.group_hr_user,hr.group_hr_manager"
+    />
+    <menuitem id="bpmp_export_menu" parent="pph21_report_menu"
+              action="bpmp_export_action" sequence="10"/>
+    <menuitem id="bpmp_batch_menu" parent="pph21_report_menu"
+              action="bpmp_batch_action" sequence="20"/>
+    <menuitem id="bpmp_template_menu" parent="base.menu_administration"
+              action="bpmp_template_action" groups="base.group_system" sequence="85"/>
+    <menuitem id="bpjs_ket_operation_menu" parent="payroll_l10n_id"
+              action="bpjs_ket_operation_action" groups="hr.group_hr_user,group_bpjs_ket_admin"/>
+    <menuitem
+        id="pph21_activity_participant_payment_menu"
+        name="Activity Participant Payments"
+        parent="payroll_l10n_id"
+        action="pph21_activity_participant_payment_action"
+        groups="l10n_id_payroll.group_pph21_user"
+        sequence="66"
+    />
+    <menuitem
+        id="pph21_pension_profile_menu"
+        name="Pension Tax Profiles"
+        parent="payroll_l10n_id"
+        action="pph21_pension_profile_action"
+        groups="l10n_id_payroll.group_pph21_user"
+        sequence="66"
+    />
+    <menuitem
+        id="pph21_pension_payment_menu"
+        name="Pension Payments"
+        parent="payroll_l10n_id"
+        action="pph21_pension_payment_action"
+        groups="l10n_id_payroll.group_pph21_user"
+        sequence="67"
+    />
+    <menuitem
+        id="l10n_id_payroll_monthly_structure_menu"
+        name="Indonesian Monthly Salary Structure"
+        parent="payroll_l10n_id_localization_menu"
+        action="l10n_id_payroll_monthly_structure_setup_action"
+        sequence="20"
+        groups="payroll.group_payroll_manager"
+    />
+    <menuitem id="l10n_id_payroll_minimum_wage_menu" name="Regional Minimum Wages"
+              parent="payroll_l10n_id_localization_menu" action="l10n_id_payroll_minimum_wage_action"
+              sequence="10"
+              groups="payroll.group_payroll_manager"/>
+    <menuitem
+        id="thr_event_menu"
+        name="THR Holiday Occurrences"
+        parent="payroll_l10n_id_thr_configuration_menu"
+        action="thr_event_action"
+        sequence="70"
+        groups="payroll.group_payroll_user,payroll.group_payroll_manager,hr.group_hr_manager"
+    />
+    <menuitem id="bpjs_ket_bill_reconciliation_menu"
+              parent="bpjs_report_menu" sequence="50"
+              action="bpjs_ket_bill_reconciliation_action"
+              groups="l10n_id_payroll.group_bpjs_ket_bill_reconciliation_user"/>
+    <menuitem
+        id="pph21_former_employee_payment_menu"
+        name="Former Employee Payments"
+        parent="payroll_l10n_id"
+        action="pph21_former_employee_payment_action"
+        groups="l10n_id_payroll.group_pph21_user"
+        sequence="66"
+    />
+    <menuitem
+        id="thr_wage_review_menu"
+        name="THR Wage Reviews"
+        parent="payroll_l10n_id"
+        action="thr_wage_review_action"
+        sequence="71"
+        groups="payroll.group_payroll_user"
+    />
+    <menuitem id="thr_group_report_menu" parent="payroll_l10n_id"
+              action="thr_group_report_action"
+              groups="l10n_id_payroll.group_statutory_reporting_user"/>
+    <menuitem
+        id="thr_assignment_menu"
+        name="THR Worker Assignments"
+        parent="payroll_l10n_id"
+        action="thr_assignment_action"
+        sequence="71"
+        groups="payroll.group_payroll_user,payroll.group_payroll_manager,hr.group_hr_manager"
+    />
+    <menuitem id="bpjs_kes_operation_menu" parent="payroll_l10n_id"
+              action="bpjs_kes_operation_action"
+              groups="hr.group_hr_user,group_bpjs_kes_admin"/>
+    <menuitem id="l10n_id_bpjs_kes_reconciliation_wizard_menu"
+              name="BPJS Kesehatan Reconciliation"
+              parent="bpjs_report_menu" sequence="10"
+              action="l10n_id_bpjs_kes_reconciliation_wizard_action"
+              groups="payroll.group_payroll_user,payroll.group_payroll_manager"/>
+    <menuitem id="l10n_id_bpjs_kes_participation_menu" name="BPJS Kesehatan Participation"
+              parent="bpjs_kes_configuration_menu" action="l10n_id_bpjs_kes_participation_action" sequence="10"
+              groups="hr.group_hr_user,payroll.group_payroll_manager"/>
+    <menuitem id="l10n_id_bpjs_kes_floor_policy_menu" name="BPJS Kesehatan Wage Floor Policies"
+              parent="bpjs_kes_configuration_menu" action="l10n_id_bpjs_kes_floor_policy_action" sequence="30"
+              groups="payroll.group_payroll_manager"/>
+    <menuitem id="l10n_id_bpjs_kes_parameter_menu" name="BPJS Kesehatan Statutory Parameters"
+              parent="bpjs_kes_configuration_menu" action="l10n_id_bpjs_kes_parameter_action" sequence="40"
+              groups="payroll.group_payroll_manager"/>
+    <menuitem id="l10n_id_bpjs_kes_parameter_audit_menu" name="BPJS Kesehatan Parameter Change Log"
+              parent="bpjs_kes_configuration_menu" action="l10n_id_bpjs_kes_parameter_audit_action" sequence="50"
+              groups="payroll.group_payroll_manager"/>
+    <menuitem
+        id="pph21_bukan_pegawai_payment_menu"
+        name="Bukan Pegawai Payments"
+        parent="payroll_l10n_id"
+        action="pph21_bukan_pegawai_payment_action"
+        groups="l10n_id_payroll.group_pph21_user"
+        sequence="65"
+    />
+    <menuitem id="bpjs_kes_group_report_menu" parent="bpjs_report_menu" sequence="30"
+              action="bpjs_kes_group_report_action"
+              groups="l10n_id_payroll.group_statutory_reporting_user"/>
+    <menuitem id="bpjs_ket_employer_size_menu" name="BPJS Employer Size" parent="bpjs_ket_configuration_menu" action="bpjs_ket_employer_size_action" sequence="10" groups="payroll.group_payroll_manager"/>
+    <menuitem id="bpjs_ket_risk_class_menu" name="BPJS JKK Risk Class" parent="bpjs_ket_configuration_menu" action="bpjs_ket_risk_class_action" sequence="20" groups="payroll.group_payroll_manager"/>
+    <menuitem id="bpjs_ket_parameter_menu" name="BPJS Statutory Parameters" parent="bpjs_ket_configuration_menu" action="bpjs_ket_parameter_action" sequence="50" groups="payroll.group_payroll_manager"/>
+    <menuitem id="bpjs_ket_parameter_audit_menu" name="BPJS Parameter Change Log" parent="bpjs_ket_configuration_menu" action="bpjs_ket_parameter_audit_action" sequence="60" groups="payroll.group_payroll_manager"/>
+    <menuitem id="l10n_id_bpjs_kes_additional_family_menu"
+              name="BPJS Kesehatan Additional Family"
+              parent="bpjs_kes_configuration_menu" sequence="20"
+              action="l10n_id_bpjs_kes_additional_family_action"
+              groups="hr.group_hr_user,payroll.group_payroll_manager"/>
+    <menuitem
+        id="pph21_bpjs_ket_mapping_menu"
+        name="BPJS Ketenagakerjaan Tax Mappings"
+        parent="bpjs_ket_configuration_menu"
+        action="pph21_bpjs_ket_mapping_action"
+        sequence="40"
+        groups="l10n_id_payroll.group_pph21_user"
+    />
+</odoo>

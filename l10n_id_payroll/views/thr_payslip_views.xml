@@ -147,12 +147,4 @@
         <field name="domain">[('l10n_id_thr_event_id', '!=', False)]</field>
         <field name="context">{}</field>
     </record>
-    <menuitem
-        id="thr_payslip_menu"
-        name="THR Payslips"
-        parent="payroll.payroll_menu_root"
-        action="thr_payslip_action"
-        sequence="72"
-        groups="payroll.group_payroll_user,payroll.group_payroll_manager,hr.group_hr_manager"
-    />
 </odoo>

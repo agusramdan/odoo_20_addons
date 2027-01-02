@@ -6,7 +6,7 @@
     "category": "Payroll",
     "license": "LGPL-3",
     "maintainers": ["agusramdan"],
-    "depends": ["hr", "payroll", "mail"],
+    "depends": ["base","web", "mail","hr", "payroll"],
     "data": [
         "security/statutory_reporting_security.xml",
         "security/bpjs_kes_operation_security.xml",
@@ -83,5 +83,6 @@
         "views/thr_payslip_views.xml",
         "views/payroll_overtime_evidence_views.xml",
         "views/thr_group_report_views.xml",
+        "views/menus.xml",
     ],
 }

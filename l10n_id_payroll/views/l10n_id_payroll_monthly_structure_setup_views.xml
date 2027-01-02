@@ -28,12 +28,4 @@
         <field name="view_id" ref="l10n_id_payroll_monthly_structure_setup_view_form" />
         <field name="target">new</field>
     </record>
-    <menuitem
-        id="l10n_id_payroll_monthly_structure_menu"
-        name="Indonesian Monthly Salary Structure"
-        parent="payroll.payroll_menu_configuration"
-        action="l10n_id_payroll_monthly_structure_setup_action"
-        sequence="30"
-        groups="payroll.group_payroll_manager"
-    />
 </odoo>

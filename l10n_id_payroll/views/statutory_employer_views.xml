@@ -203,16 +203,4 @@
         <field name="view_mode">list,form</field>
     </record>
 
-    <menuitem id="statutory_reporting_menu" name="Statutory Reporting"
-              parent="payroll.payroll_menu_root" sequence="80"
-              groups="l10n_id_payroll.group_statutory_reporting_user,l10n_id_payroll.group_statutory_reporting_manager" />
-    <menuitem id="statutory_scope_menu" name="Reporting Scopes"
-              parent="statutory_reporting_menu" action="statutory_scope_action" sequence="10"
-              groups="l10n_id_payroll.group_statutory_reporting_user,l10n_id_payroll.group_statutory_reporting_manager" />
-    <menuitem id="statutory_employer_menu" name="Legal Employers"
-              parent="statutory_reporting_menu" action="statutory_employer_action" sequence="20"
-              groups="l10n_id_payroll.group_statutory_reporting_manager" />
-    <menuitem id="statutory_company_mapping_menu" name="Company Mappings"
-              parent="statutory_reporting_menu" action="statutory_company_mapping_action" sequence="30"
-              groups="l10n_id_payroll.group_statutory_reporting_manager" />
 </odoo>

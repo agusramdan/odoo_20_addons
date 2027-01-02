@@ -103,14 +103,6 @@
         <field name="res_model">l10n.id.payroll.overtime.evidence</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem
-        id="payroll_overtime_evidence_menu"
-        name="Overtime Evidence"
-        parent="payroll.payroll_menu_root"
-        action="payroll_overtime_evidence_action"
-        sequence="73"
-        groups="payroll.group_payroll_user,payroll.group_payroll_manager,hr.group_hr_user,hr.group_hr_manager"
-    />
     <record id="payroll_payslip_view_form_overtime_evidence" model="ir.ui.view">
         <field name="name">payroll.payslip.form.overtime.evidence</field>
         <field name="model">payroll.payslip</field>

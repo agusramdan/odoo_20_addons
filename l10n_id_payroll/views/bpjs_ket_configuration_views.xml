@@ -33,7 +33,6 @@
         <field name="res_model">l10n.id.bpjs.ket.employer.size</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="bpjs_ket_employer_size_menu" name="BPJS Employer Size" parent="payroll.payroll_menu_configuration" action="bpjs_ket_employer_size_action" groups="payroll.group_payroll_manager"/>
 
     <record id="bpjs_ket_risk_class_view_list" model="ir.ui.view">
         <field name="name">l10n.id.bpjs.ket.risk.class.list</field>
@@ -68,7 +67,6 @@
         <field name="res_model">l10n.id.bpjs.ket.risk.class</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="bpjs_ket_risk_class_menu" name="BPJS JKK Risk Class" parent="payroll.payroll_menu_configuration" action="bpjs_ket_risk_class_action" groups="payroll.group_payroll_manager"/>
 
     <record id="bpjs_ket_parameter_view_list" model="ir.ui.view">
         <field name="name">l10n.id.bpjs.ket.parameter.list</field>
@@ -151,7 +149,6 @@
         <field name="res_model">l10n.id.bpjs.ket.parameter</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="bpjs_ket_parameter_menu" name="BPJS Statutory Parameters" parent="payroll.payroll_menu_configuration" action="bpjs_ket_parameter_action" groups="payroll.group_payroll_manager"/>
 
     <record id="bpjs_ket_parameter_audit_view_list" model="ir.ui.view">
         <field name="name">l10n.id.bpjs.ket.parameter.audit.list</field>
@@ -188,5 +185,4 @@
         <field name="res_model">l10n.id.bpjs.ket.parameter.audit</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="bpjs_ket_parameter_audit_menu" name="BPJS Parameter Change Log" parent="payroll.payroll_menu_configuration" action="bpjs_ket_parameter_audit_action" groups="payroll.group_payroll_manager"/>
 </odoo>

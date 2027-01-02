@@ -153,12 +153,4 @@
         <field name="res_model">l10n.id.payroll.thr.wage.review</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem
-        id="thr_wage_review_menu"
-        name="THR Wage Reviews"
-        parent="payroll.payroll_menu_root"
-        action="thr_wage_review_action"
-        sequence="71"
-        groups="payroll.group_payroll_user"
-    />
 </odoo>

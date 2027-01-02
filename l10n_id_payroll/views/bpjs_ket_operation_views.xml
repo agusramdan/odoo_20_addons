@@ -140,6 +140,4 @@
         <field name="res_model">l10n.id.bpjs.ket.operation</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="bpjs_ket_operation_menu" parent="payroll.payroll_menu_root"
-              action="bpjs_ket_operation_action" groups="hr.group_hr_user,group_bpjs_ket_admin"/>
 </odoo>
