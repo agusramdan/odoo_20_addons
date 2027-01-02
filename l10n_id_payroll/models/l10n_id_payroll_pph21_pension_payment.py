@@ -106,7 +106,7 @@ _PENSION_PAYMENT_RESULT_FIELDS = {
     "religious_contribution_recipient_name_snapshot",
     "religious_contribution_recipient_npwp_snapshot",
     "religious_contribution_recipient_authorized_snapshot",
-    "religious_contribution_recipient_authorization_evidence_snapshot",
+    "religious_contribution_recipient_authz_evidence_record_snapshot",
     "religious_contribution_obligation_amount_snapshot",
     "religious_contribution_obligation_evidence_snapshot",
     "religious_contribution_no_fiscal_loss_evidence_snapshot",
@@ -531,7 +531,8 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
     religious_contribution_recipient_name_snapshot = fields.Char(readonly=True)
     religious_contribution_recipient_npwp_snapshot = fields.Char(readonly=True)
     religious_contribution_recipient_authorized_snapshot = fields.Boolean(readonly=True)
-    religious_contribution_recipient_authorization_evidence_snapshot = fields.Char(
+    religious_contribution_recipient_authz_evidence_record_snapshot = fields.Char(
+        string="Religious Contribution Recipient Authorization Evidence Snapshot",
         readonly=True
     )
     religious_contribution_obligation_amount_snapshot = fields.Monetary(
@@ -1387,7 +1388,7 @@ class L10nIdPayrollPph21PensionPayment(models.Model):
             "religious_contribution_recipient_authorized_snapshot": (
                 self.religious_contribution_recipient_authorized
             ),
-            "religious_contribution_recipient_authorization_evidence_snapshot": (
+            "religious_contribution_recipient_authz_evidence_record_snapshot": (
                 self.religious_contribution_recipient_authorization_evidence or False
             ),
             "religious_contribution_obligation_amount_snapshot": (
